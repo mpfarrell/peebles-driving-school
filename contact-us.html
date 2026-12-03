@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact Us | Peebles Driving School</title>
+  <meta name="description" content="Get in touch with Martin or Ian at Peebles Driving School to enquire about manual lessons, automatic lessons, or ADI instructor training.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand-logo" aria-label="Peebles Driving School Home">
+        <img src="images/peebles_driving_school_logo.jpg" alt="Peebles Driving School Logo">
+      </a>
+
+      <button class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation menu">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <nav class="site-nav" id="primary-nav" aria-label="Main Navigation">
+        <ul class="nav-list">
+          <li><a href="index.html" class="nav-link">Home</a></li>
+          <li class="dropdown">
+            <button class="dropdown-toggle" aria-expanded="false">Instructors ▾</button>
+            <ul class="dropdown-menu">
+              <li><a href="martin.html">Martin (Manual &amp; Auto)</a></li>
+              <li><a href="ian.html">Ian (Manual &amp; ADI Training)</a></li>
+            </ul>
+          </li>
+          <li><a href="instructor-training.html" class="nav-link">Instructor Training</a></li>
+          <li><a href="resources.html" class="nav-link">Resources</a></li>
+          <li><a href="contact-us.html" class="nav-link nav-cta active">Contact Us</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-banner">
+      <div class="container">
+        <span class="eyebrow">Get In Touch</span>
+        <h1>Contact Us</h1>
+        <p>Send an enquiry directly to Martin or Ian below, letting us know your location, preferred transmission (manual or automatic), and general availability.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="card form-card">
+          <form id="contactForm" action="send-message.php" method="POST">
+            <div class="form-group">
+              <label for="name">Your Name *</label>
+              <input type="text" id="name" name="name" class="form-control" required autocomplete="name" placeholder="e.g. Sarah Johnston">
+            </div>
+
+            <div class="form-group">
+              <label for="email">Email Address *</label>
+              <input type="email" id="email" name="email" class="form-control" required autocomplete="email" placeholder="e.g. sarah@example.com">
+            </div>
+
+            <div class="form-group">
+              <label for="phone">Phone Number <span style="font-weight: 500; color: var(--text-muted);">(Optional)</span></label>
+              <input type="tel" id="phone" name="phone" class="form-control" autocomplete="tel" placeholder="e.g. 07700 900077">
+            </div>
+
+            <div class="form-group">
+              <label for="instructor">Who would you like to contact? *</label>
+              <select id="instructor" name="instructor" class="form-control" required>
+                <option value="martin">Martin (Manual &amp; Automatic Lessons)</option>
+                <option value="ian">Ian (Manual Lessons &amp; Instructor Training)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="message">Your Message *</label>
+              <textarea id="message" name="message" class="form-control" required placeholder="Tell us where you live (e.g. Peebles, Innerleithen), whether you want manual or automatic lessons, and any previous driving experience..."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Send Message</button>
+
+            <div id="formStatus" class="form-status" role="status" aria-live="polite"></div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>Peebles Driving School</h4>
+          <p>DVSA Approved Driving Instructors offering manual and automatic lessons across Peebles and the Scottish Borders.</p>
+        </div>
+        <div>
+          <h4>Quick Links</h4>
+          <ul class="footer-links">
+            <li><a href="martin.html">Martin — Instructor Profile</a></li>
+            <li><a href="ian.html">Ian — Instructor Profile</a></li>
+            <li><a href="instructor-training.html">ADI Instructor Training</a></li>
+            <li><a href="resources.html">Learner Resources</a></li>
+            <li><a href="contact-us.html">Contact &amp; Enquiries</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Policies</h4>
+          <ul class="footer-links">
+            <li><a href="terms-of-business.html">Terms of Business</a></li>
+            <li><a href="cancellation-and-no-show-policy.html">Cancellation &amp; No-Show Policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 Peebles Driving School. All rights reserved.</span>
+        <span>Peebles, Scottish Borders</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
