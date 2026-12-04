@@ -17,7 +17,7 @@
   <div id="global-header"></div>
 
   <main>
-    <!-- Hero Section with Responsive Peebles Image -->
+<!-- Hero Section with Responsive Peebles Image -->
     <section class="hero">
       <div class="hero-media">
         <picture>
@@ -27,7 +27,7 @@
         </picture>
         <div class="hero-overlay" aria-hidden="true"></div>
 
-        <div class="container">
+        <div class="container hero-inner">
           <div class="hero-content">
             <span class="eyebrow">Peebles &amp; The Scottish Borders</span>
             <h1>Calm, Tailored Driving Lessons Built Around You</h1>
@@ -37,6 +37,9 @@
               <a href="services.html" class="btn btn-secondary">Explore Our Lessons</a>
             </div>
           </div>
+
+          <!-- Floating Google Rating Badge (Injected via js/layout.js from js/reviews.js) -->
+          <div id="hero-rating-badge"></div>
         </div>
       </div>
     </section>
@@ -80,15 +83,7 @@
             <span class="eyebrow">Local Coverage</span>
             <h2>Areas We Cover</h2>
             <p>We provide door-to-door pick-up across Peebles and surrounding Tweeddale communities, preparing you thoroughly for practical driving tests at Peebles and surrounding test centres.</p>
-            <div class="area-tags">
-              <span class="area-tag">Peebles</span>
-              <span class="area-tag">Innerleithen</span>
-              <span class="area-tag">Walkerburn</span>
-              <span class="area-tag">Cardrona</span>
-              <span class="area-tag">Eddleston</span>
-              <span class="area-tag">West Linton</span>
-              <span class="area-tag">Galashiels Test Area</span>
-            </div>
+            <div class="area-tags"></div>
           </div>
 
           <div class="card">
@@ -112,8 +107,8 @@
             <h3 style="margin-bottom: 0.4rem;">Practice Makes Perfect: A Guide for the Supervising Driver</h3>
             <p style="margin-bottom: 1rem; color: var(--text-muted);">Written by our instructor <strong>Ian</strong> to help parents and family members support learner drivers safely between professional lessons.</p>
             <div class="hero-actions">
-              <a href="https://www.amazon.co.uk/Practice-makes-perfect-supervising-driver/dp/B0GTN595B6" target="_blank" rel="noopener noreferrer" class="btn btn-primary">View on Amazon UK &rarr;</a>
-              <a href="resources.html" class="btn btn-secondary">More Learner Resources</a>
+              <a href="https://www.amazon.co.uk/Practice-makes-perfect-supervising-driver/dp/B0GTN595B6" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Buy on Amazon UK &rarr;</a>
+              <a href="resources.html#dvsa-resources" class="btn btn-secondary">More Learner Resources</a>
             </div>
           </div>
         </div>
@@ -122,7 +117,8 @@
   </main>
 
   <div id="global-footer"></div>
-  
+
+  <script src="js/reviews.js"></script>
   <script src="js/layout.js"></script> 
   <script src="js/main.js"></script>
 </body>

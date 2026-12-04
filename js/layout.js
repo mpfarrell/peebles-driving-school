@@ -4,8 +4,10 @@
 // QUICK MAINTENANCE GUIDE:
 //   - Section 1: Browser tab favicons (no edits normally needed)
 //   - Section 2: Lesson prices (edit numbers in PDS_PRICES to update all pages)
-//   - Section 3: Homepage special offer banner (edit window.PDS_OFFER to run/stop promos)
-//   - Section 4: Top navigation menu & footer links (edit headerHTML / footerHTML)
+//   - Section 3: Areas covered (edit values in PDS_AREAS to add/remove areas from main page)
+//   - Section 4: Homepage special offer banner (edit window.PDS_OFFER to run/stop promos)
+//   - Section 5: Trustpilot review widget (edit window.PDS_TRUSTPILOT to toggle/paste snippet)
+//   - Section 6: Top navigation menu & footer links (edit headerHTML / footerHTML)
 // ==========================================================================
 
 (function () {
@@ -58,13 +60,36 @@
     }
   });
 
-  // ===========================================================================================================
-  // 3. Special Offer Banner & Contact Form Integration (index.html & contact-us.html)
+  // ========================================================================
+  // 3. Coverage Areas List (Populates <div class="area-tags"> on index.html)
+  // HOW TO EDIT: Add, edit, or remove town names inside single quotes ('...').
+  // ========================================================================
+  const PDS_AREAS = [
+    'Peebles',
+    'Cardrona',
+    'Innerleithen',
+    'Walkerburn',
+    'Eddleston',
+    'West Linton',
+    'Skirling',
+    'Galashiels Test Area'
+  ];
+
+  document.querySelectorAll('.area-tags').forEach(function (container) {
+    container.innerHTML = PDS_AREAS
+      .map(function (area) {
+        return '<span class="area-tag">' + area + '</span>';
+      })
+      .join('');
+  });
+
+  // ========================================================================
+  // 4. Special Offer Banner & Contact Form Integration (index.html & contact-us.html)
   // HOW TO EDIT: Only change the text inside the single quotes ('...').
   // Keep the commas at the end of each line. If you use an apostrophe (like pupil's), write it as pupil\'s.
-  // ===========================================================================================================
+  // ========================================================================
   window.PDS_OFFER = {
-    active: true,                                                              // Master switch: true = show offer on site, false = hide offer everywhere
+    active: true,                                                               // Master switch: true = show offer on site, false = hide offer everywhere
     expiryDate: '2027-01-31',                                                   // Auto-hide date in 'YYYY-MM-DD' format (valid until 23:59:59 on that day). Use '' for no end date
     id: 'jan-2027-anniversary-offer',                                           // Unique URL code for this offer (letters, numbers & hyphens only — no spaces)
     name: '25 Year Anniversary Offer',                                          // Short offer title used on the Contact Us form banner & pre-filled email message
@@ -72,7 +97,10 @@
     badge: '25 Year Anniversary Offer',                                         // Coloured pill label at the top-left of the homepage offer card
     headline: 'Purchase a 5 hour lesson block for January and get 25% off',     // Main bold heading displayed on the homepage offer card
     text: 'Lessons must be used in January 2027',                               // Smaller supporting line beneath the main heading on the homepage card
-    ctaLabel: 'Claim Offer',                                                    // Text shown inside the button on the homepage offer card
+    buttons: [                                                                  // Claim buttons on homepage card (add/remove rows for manual-only, automatic-only, or both)
+      { label: 'Claim Offer (Manual Lessons)', instructor: 'ian', style: 'sage' },
+      { label: 'Claim Offer (Automatic Lessons)', instructor: 'martin', style: 'sage' }
+    ],
     rulesLabel: 'Offer Terms & Rules',                                          // Label on the clickable/hoverable info pill next to the badge
     rules: [                                                                    // Bullet points shown inside the Terms & Rules pop-up (one line per rule, in quotes + comma)
       'Valid for new pupils booking their first lesson with Peebles Driving School.',
@@ -84,11 +112,17 @@
     get title() {
       return this.offerPrice ? `${this.name} (${this.offerPrice})` : this.name;
     },
-    get ctaLink() {
-      return `contact-us.html?offer=${encodeURIComponent(this.id)}`;
+    getButtonLink(instructorKey) {
+      const base = `contact-us.html?offer=${encodeURIComponent(this.id)}`;
+      return instructorKey ? `${base}&instructor=${encodeURIComponent(instructorKey)}` : base;
     },
-    get formMessage() {
-      return `Hi, I would like to claim the ${this.title}.\n\nPreferred gearbox (Manual / Automatic): \nPostcode: `;
+    getFormMessage(instructorKey) {
+      const gearboxNote = instructorKey === 'ian'
+        ? 'Preferred gearbox: Manual (Ian)'
+        : instructorKey === 'martin'
+          ? 'Preferred gearbox: Automatic (Martin)'
+          : 'Preferred gearbox (Manual / Automatic): ';
+      return `Hi, I would like to claim the ${this.title}.\n\n${gearboxNote}\nPostcode: `;
     },
     get isLive() {
       if (!this.active) return false;
@@ -116,6 +150,19 @@
          </details>`
       : '';
 
+    const buttonsHTML = (offer.buttons && offer.buttons.length)
+      ? `<div class="promo-card-action">
+           ${offer.buttons.map(btn => {
+             const btnClass = btn.style === 'sage'
+               ? 'btn btn-sage'
+               : btn.style === 'secondary'
+                 ? 'btn btn-secondary'
+                 : 'btn btn-primary';
+             return `<a href="${offer.getButtonLink(btn.instructor)}" class="${btnClass}">${btn.label} &rarr;</a>`;
+           }).join('')}
+         </div>`
+      : '';
+
     promoTarget.outerHTML = `
       <section class="promo-section" aria-label="Special Offer">
         <div class="container">
@@ -129,19 +176,179 @@
                 <h2 class="promo-card-title">${offer.headline || offer.title}</h2>
                 <p class="promo-card-text">${offer.text}</p>
               </div>
-              ${offer.ctaLabel && offer.ctaLink
-                ? `<div class="promo-card-action">
-                     <a href="${offer.ctaLink}" class="btn btn-primary">${offer.ctaLabel} &rarr;</a>
-                   </div>`
-                : ''}
+              ${buttonsHTML}
             </div>
           </div>
         </div>
       </section>`;
   }
 
+
   // ========================================================================
-  // 4. Shared Site Header & Footer Navigation (Injected into All Pages)
+  // 5. Self-Hosted Google Reviews Renderer (Reads data from js/reviews.js)
+  // ========================================================================
+  const revData = window.PDS_REVIEWS;
+
+  if (revData) {
+    const overallStars = revData.renderStars(revData.stars);
+    const countLabel = revData.totalCount === 1 ? '1 review on Google' : `${revData.totalCount} reviews on Google`;
+
+    // 1. Inject Floating Hero Rating Card on index.html
+    const heroBadgeTarget = document.getElementById('hero-rating-badge');
+    if (heroBadgeTarget && revData.active) {
+      heroBadgeTarget.outerHTML = `
+        <a href="${revData.reviewsPageUrl}" class="hero-rating-card" aria-label="Rated ${revData.rating} out of 5 based on ${countLabel}. Read pupil reviews.">
+          <div class="hero-rating-top">
+            <span class="hero-rating-score">${revData.rating}</span>
+            <span class="hero-rating-stars" aria-hidden="true">${overallStars}</span>
+          </div>
+          <div class="hero-rating-meta">Based on <strong>${countLabel}</strong></div>
+          <span class="hero-rating-cta">Read pupil reviews &rarr;</span>
+        </a>`;
+    }
+
+    // 2. Populate Banner Eyebrow & Top "Leave a Review" Link on reviews.html
+    const bannerEyebrow = document.getElementById('reviews-banner-eyebrow');
+    if (bannerEyebrow) {
+      bannerEyebrow.textContent = `${revData.rating} ${overallStars} Rated on Google`;
+    }
+
+    const googleCta = document.getElementById('google-profile-cta');
+    if (googleCta && revData.googleProfileUrl) {
+      googleCta.href = revData.googleProfileUrl;
+    }
+
+    // 3. Render Paginated Native Review Cards on reviews.html with Auto "See more" / "See less"
+    const reviewsGridTarget = document.getElementById('reviews-grid');
+    const paginationTarget = document.getElementById('reviews-pagination');
+
+    if (reviewsGridTarget && Array.isArray(revData.items)) {
+      const perPage = Math.max(1, Number(revData.perPage) || 6);
+      const totalPages = Math.max(1, Math.ceil(revData.items.length / perPage));
+      let currentReviewPage = 1;
+
+      function initReviewToggles() {
+        reviewsGridTarget.querySelectorAll('.card').forEach(function (card) {
+          const body = card.querySelector('.review-body');
+          const toggle = card.querySelector('.review-toggle');
+          if (!body || !toggle) return;
+
+          if (toggle.getAttribute('aria-expanded') === 'true') return;
+
+          body.classList.add('is-clamped');
+          const isOverflowing = body.scrollHeight > body.clientHeight + 4;
+
+          if (isOverflowing) {
+            toggle.hidden = false;
+          } else {
+            body.classList.remove('is-clamped');
+            toggle.hidden = true;
+          }
+        });
+      }
+
+      function renderPaginationControls() {
+        if (!paginationTarget) return;
+        if (totalPages <= 1) {
+          paginationTarget.hidden = true;
+          paginationTarget.innerHTML = '';
+          return;
+        }
+
+        paginationTarget.hidden = false;
+        let buttonsHTML = `<button type="button" class="page-btn" data-page="${currentReviewPage - 1}" ${currentReviewPage === 1 ? 'disabled' : ''}>&larr; Prev</button>`;
+
+        for (let p = 1; p <= totalPages; p++) {
+          const isCurrent = p === currentReviewPage;
+          buttonsHTML += `<button type="button" class="page-btn${isCurrent ? ' is-active' : ''}" data-page="${p}" ${isCurrent ? 'aria-current="page"' : ''}>${p}</button>`;
+        }
+
+        buttonsHTML += `<button type="button" class="page-btn" data-page="${currentReviewPage + 1}" ${currentReviewPage === totalPages ? 'disabled' : ''}>Next &rarr;</button>`;
+        paginationTarget.innerHTML = buttonsHTML;
+      }
+
+      function renderReviewsPage(pageNum, shouldScroll) {
+        currentReviewPage = Math.max(1, Math.min(totalPages, pageNum));
+        const startIdx = (currentReviewPage - 1) * perPage;
+        const pageItems = revData.items.slice(startIdx, startIdx + perPage);
+
+        reviewsGridTarget.innerHTML = pageItems.map(function (item) {
+          const itemStarCount = item.stars !== undefined ? item.stars : revData.stars;
+          const itemStars = revData.renderStars(itemStarCount);
+          const badgeLabel = item.category || 'Learner Review';
+
+          const paragraphs = String(item.text || '')
+            .trim()
+            .split(/\n\s*\n|\n/)
+            .map(function (p) { return p.trim(); })
+            .filter(Boolean);
+
+          const bodyHTML = paragraphs.map(function (para, idx) {
+            const prefix = idx === 0 ? '&ldquo;' : '';
+            const suffix = idx === paragraphs.length - 1 ? '&rdquo;' : '';
+            return `<p style="margin-bottom: 0.75rem;">${prefix}${para}${suffix}</p>`;
+          }).join('');
+
+          return `
+            <article class="card card-accent-top">
+              <div class="service-card-header">
+                <span class="eyebrow">${badgeLabel}</span>
+                <span class="review-stars" aria-label="${itemStarCount} out of 5 stars">${itemStars}</span>
+              </div>
+              <div class="review-body is-clamped">${bodyHTML}</div>
+              <button type="button" class="review-toggle" aria-expanded="false" hidden>See more &darr;</button>
+              <div class="hero-actions" style="font-size: 0.9rem; color: var(--text-muted); font-weight: 700;">
+                <span>${item.author} &bull; ${item.date} &bull; Verified on Google</span>
+              </div>
+            </article>`;
+        }).join('');
+
+        renderPaginationControls();
+        requestAnimationFrame(initReviewToggles);
+
+        if (shouldScroll) {
+          reviewsGridTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+
+      reviewsGridTarget.addEventListener('click', function (e) {
+        const toggle = e.target.closest('.review-toggle');
+        if (!toggle) return;
+        const body = toggle.previousElementSibling;
+        const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+
+        if (isExpanded) {
+          body.classList.add('is-clamped');
+          toggle.setAttribute('aria-expanded', 'false');
+          toggle.innerHTML = 'See more &darr;';
+        } else {
+          body.classList.remove('is-clamped');
+          toggle.setAttribute('aria-expanded', 'true');
+          toggle.innerHTML = 'See less &uarr;';
+        }
+      });
+
+      if (paginationTarget) {
+        paginationTarget.addEventListener('click', function (e) {
+          const btn = e.target.closest('.page-btn');
+          if (!btn || btn.disabled) return;
+          const targetPage = Number(btn.getAttribute('data-page'));
+          if (targetPage && targetPage !== currentReviewPage) {
+            renderReviewsPage(targetPage, true);
+          }
+        });
+      }
+
+      renderReviewsPage(1, false);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(initReviewToggles);
+      }
+      window.addEventListener('resize', initReviewToggles);
+    }
+  }
+
+  // ========================================================================
+  // 6. Shared Site Header & Footer Navigation (Injected into All Pages)
   // ========================================================================
   const currentPage = window.location.pathname.split('/').pop() || 'index.html';
 

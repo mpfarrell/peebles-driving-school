@@ -17,6 +17,7 @@
   --brand-brown: #5B432C;
   --brand-brown-dark: #43301E;
   --brand-sage: #6B8453;
+  --brand-sage-dark: #576D43;
   --brand-sage-light: #EBF0E6;
   --brand-terracotta: #C84B27;
   --brand-terracotta-dark: #A63B1C;
@@ -354,7 +355,9 @@ h3 { font-size: 1.3rem; }
   }
 }
 
+/* Anchors the mobile popover cleanly beneath both pills without covering the toggle */
 .promo-card-meta {
+  position: relative;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -387,12 +390,20 @@ h3 { font-size: 1.3rem; }
 }
 
 .promo-card-action {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
   flex-shrink: 0;
 }
 
-/* Info Popover (Supports Hover on Desktop + Tap/Click on Mobile) */
+.promo-card-action .btn {
+  width: 100%;
+  white-space: nowrap;
+}
+
+/* Offer Terms & Rules Toggle Pill */
 .promo-rules {
-  position: relative;
+  position: static;
   display: inline-block;
 }
 
@@ -405,21 +416,16 @@ h3 { font-size: 1.3rem; }
   font-weight: 700;
   color: var(--brand-brown);
   background-color: var(--bg-tint);
-  border: 1px solid var(--border-subtle);
+  border: 1.5px solid var(--border-subtle);
   border-radius: 999px;
-  padding: 0.22rem 0.7rem 0.22rem 0.35rem;
+  padding: 0.22rem 0.75rem 0.22rem 0.35rem;
   cursor: pointer;
   user-select: none;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
 .promo-rules summary::-webkit-details-marker {
   display: none;
-}
-
-.promo-rules summary:hover {
-  border-color: var(--brand-terracotta);
-  background-color: var(--bg-page);
 }
 
 .promo-info-icon {
@@ -435,15 +441,30 @@ h3 { font-size: 1.3rem; }
   font-weight: 800;
   font-style: italic;
   font-family: Georgia, serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+/* Active / Open State: Switch pill to Tweed Sage so toggle state is unmistakable */
+.promo-rules[open] summary {
+  background-color: var(--brand-sage);
+  border-color: var(--brand-sage);
+  color: #FFFFFF;
+}
+
+.promo-rules[open] .promo-info-icon {
+  background-color: #FFFFFF;
+  color: var(--brand-sage);
+}
+
+/* Popover Card (Full card width on mobile, 360px anchored card on desktop) */
 .promo-popover {
   display: none;
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
+  right: 0;
+  width: 100%;
   z-index: 50;
-  width: min(360px, 84vw);
   background-color: var(--bg-surface);
   color: var(--text-main);
   border: 1px solid var(--border-subtle);
@@ -470,10 +491,38 @@ h3 { font-size: 1.3rem; }
   color: var(--text-muted);
 }
 
-/* Show popover when clicked/tapped open OR hovered on desktop */
-.promo-rules[open] .promo-popover,
-.promo-rules:hover .promo-popover {
+/* Open when tapped/clicked via <details open> */
+.promo-rules[open] .promo-popover {
   display: block;
+}
+
+/* Desktop mouse/trackpad hover support (excluded on touch devices so mobile tap toggles cleanly) */
+@media (hover: hover) {
+  .promo-rules:hover summary {
+    background-color: var(--brand-sage);
+    border-color: var(--brand-sage);
+    color: #FFFFFF;
+  }
+
+  .promo-rules:hover .promo-info-icon {
+    background-color: #FFFFFF;
+    color: var(--brand-sage);
+  }
+
+  .promo-rules:hover .promo-popover {
+    display: block;
+  }
+}
+
+@media (min-width: 768px) {
+  .promo-rules {
+    position: relative;
+  }
+
+  .promo-popover {
+    right: auto;
+    width: 360px;
+  }
 }
 
 /* ==========================================================================
@@ -483,10 +532,10 @@ h3 { font-size: 1.3rem; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
-  padding: 0.75rem 1.5rem;
+  min-height: 46px;
+  padding: 0.65rem 1.1rem;
   font-family: var(--font-sans);
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 800;
   border-radius: var(--radius-sm);
   border: 2px solid transparent;
@@ -515,6 +564,17 @@ h3 { font-size: 1.3rem; }
 .btn-secondary:hover {
   background-color: var(--brand-brown);
   color: #FFFFFF;
+}
+
+.btn-sage {
+  background-color: var(--brand-sage);
+  color: #FFFFFF;
+}
+
+.btn-sage:hover {
+  background-color: var(--brand-sage-dark);
+  color: #FFFFFF;
+  transform: translateY(-1px);
 }
 
 .btn-whatsapp {
@@ -627,6 +687,86 @@ h3 { font-size: 1.3rem; }
   }
 }
 
+.hero-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5rem;
+  padding: 2.5rem 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .hero-inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3.5rem 1.25rem;
+  }
+
+  .hero-content {
+    padding: 0;
+  }
+}
+
+/* Floating Translucent Hero Rating Card */
+.hero-rating-card {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  background: rgba(46, 34, 22, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-top: 3px solid var(--brand-sage);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.35rem;
+  color: #FFFFFF;
+  box-shadow: var(--shadow-md);
+  flex-shrink: 0;
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.hero-rating-card:hover {
+  background: rgba(46, 34, 22, 0.88);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #FFFFFF;
+  transform: translateY(-2px);
+}
+
+.hero-rating-top {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.hero-rating-score {
+  font-size: 1.65rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #FFFFFF;
+}
+
+.hero-rating-stars,
+.review-stars {
+  color: #FBBF24;
+  letter-spacing: 0.08em;
+  font-size: 1.15rem;
+}
+
+.hero-rating-meta {
+  font-size: 0.92rem;
+  color: #F5F2EA;
+}
+
+.hero-rating-cta {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #CFE0BE;
+  margin-top: 0.2rem;
+}
+
 /* ==========================================================================
    6. Subpage Banner Header (All Pages Except index.html)
    ========================================================================== */
@@ -681,15 +821,34 @@ h3 { font-size: 1.3rem; }
 @media (min-width: 768px) {
   .grid-2 { grid-template-columns: repeat(2, 1fr); }
   .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .card {
+    padding: 1.6rem;
+  }
 }
 
 .card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 1.75rem;
+  padding: 1.35rem;
   box-shadow: var(--shadow-sm);
   min-width: 0;
+}
+
+/* Keep the header row full-width inside flex-column cards */
+.card > .service-card-header {
+  width: 100%;
+}
+
+/* Push the final element/button wrapper to the bottom edge so buttons align horizontally across rows */
+.card > .hero-actions:last-child,
+.card > .btn:last-child {
+  margin-top: auto !important;
+  margin-bottom: 0;
+  padding-top: 1.25rem;
 }
 
 .card-accent-top {
@@ -808,9 +967,9 @@ h3 { font-size: 1.3rem; }
   background-color: var(--bg-tint);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 1.5rem;
-  margin-top: 1.75rem;
-  margin-bottom: 1.75rem;
+  padding: 1.25rem;
+  margin-top: 1.5rem;
+  margin-bottom: 1.5rem;
 }
 
 .direct-contact-box h3 {
@@ -1048,4 +1207,137 @@ textarea.form-control {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+/* ==========================================================================
+   14. Review Card Truncation ("See more" / "See less") & Top CTA Strip
+   ========================================================================== */
+.review-body {
+  position: relative;
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+.review-body.is-clamped {
+  max-height: 6.8rem; /* ~4 lines of text for uniform initial card height */
+  overflow: hidden;
+}
+
+.review-body.is-clamped::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2rem;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), var(--bg-surface) 90%);
+  pointer-events: none;
+}
+
+.review-body p:last-child {
+  margin-bottom: 0 !important;
+}
+
+.review-toggle {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-bottom: 1rem;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--brand-terracotta);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  transition: color 0.2s ease;
+}
+
+.review-toggle[hidden] {
+  display: none;
+}
+
+.review-toggle:hover {
+  color: var(--brand-terracotta-dark);
+  text-decoration: underline;
+}
+
+/* Compact Top "Leave a Review" Card above #reviews-grid on reviews.html */
+.review-cta-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--brand-sage);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 0.9rem 1.35rem;
+  margin-bottom: 1.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+.review-cta-text {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--text-muted);
+}
+
+.review-cta-text strong {
+  color: var(--brand-brown);
+}
+
+.btn-sm {
+  min-height: 38px;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+/* Reviews Pagination Controls */
+.reviews-pagination[hidden] {
+  display: none;
+}
+
+.reviews-pagination {
+  margin-top: 2.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.page-btn {
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0.45rem 0.85rem;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--brand-brown);
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.page-btn:hover:not(:disabled):not(.is-active) {
+  background-color: var(--bg-tint);
+  border-color: var(--brand-brown);
+}
+
+.page-btn.is-active {
+  background-color: var(--brand-sage);
+  border-color: var(--brand-sage);
+  color: #FFFFFF;
+  cursor: default;
+}
+
+.page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

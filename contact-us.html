@@ -10,8 +10,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -34,8 +32,6 @@
           <!-- Left Column: Direct Phone & WhatsApp Card -->
           <div class="card card-accent-top">
             <span class="eyebrow">Call, Text or WhatsApp</span>
-            <h2>Message or Call Directly</h2>
-<span class="eyebrow">Call, Text or WhatsApp</span>
             <h2>Message or Call Directly</h2>
             <p>If you are out and about or prefer a quick chat on your phone, tap below to call or open a direct WhatsApp message with Ian or Martin.</p>
 
@@ -89,11 +85,14 @@
             <p style="margin-bottom: 1.25rem;">Fill in your details below and your enquiry will be sent directly to your chosen instructor.</p>
 
             <form id="contactForm" action="send-message.php" method="POST">
-              <!-- Honeypot Spam Trap (hidden from real users) -->
+              <!-- Honeypot Spam Trap (must match $_POST['website'] in send-message.php) -->
               <div style="position: absolute; left: -9999px;" aria-hidden="true">
-                <label for="website_url">Leave this field blank</label>
-                <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off">
+                <label for="website">Leave this field blank</label>
+                <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
               </div>
+
+              <!-- Speed-Trap Timestamp (populated on page load by js/main.js) -->
+              <input type="hidden" id="form_loaded" name="form_loaded" value="">
 
               <div class="form-group">
                 <label for="name">Your Name *</label>
@@ -136,7 +135,7 @@
 
   <div id="global-footer"></div>
 
-  <script src="js/layout.js"></script> 
+  <script src="js/layout.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
