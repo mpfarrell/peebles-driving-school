@@ -8,39 +8,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a href="index.html" class="brand-logo" aria-label="Peebles Driving School Home">
-        <img src="images/peebles_driving_school_logo.jpg" alt="Peebles Driving School Logo">
-      </a>
-
-      <button class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation menu">
-        <span></span>
-        <span></span>
-        <span></span>
-      </button>
-
-      <nav class="site-nav" id="primary-nav" aria-label="Main Navigation">
-        <ul class="nav-list">
-          <li><a href="index.html" class="nav-link">Home</a></li>
-          <li class="dropdown">
-            <button class="dropdown-toggle" aria-expanded="false">Instructors ▾</button>
-            <ul class="dropdown-menu">
-              <li><a href="martin.html">Martin (Manual &amp; Auto)</a></li>
-              <li><a href="ian.html">Ian (Manual &amp; ADI Training)</a></li>
-            </ul>
-          </li>
-          <li><a href="instructor-training.html" class="nav-link active">Instructor Training</a></li>
-          <li><a href="resources.html" class="nav-link">Resources</a></li>
-          <li><a href="contact-us.html" class="nav-link nav-cta">Contact Us</a></li>
-        </ul>
-      </nav>
-    </div>
-  </header>
+  <div id="global-header"></div>
 
   <main>
     <section class="page-banner">
@@ -90,38 +64,9 @@
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div>
-          <h4>Peebles Driving School</h4>
-          <p>DVSA Approved Driving Instructors offering manual and automatic lessons across Peebles and the Scottish Borders.</p>
-        </div>
-        <div>
-          <h4>Quick Links</h4>
-          <ul class="footer-links">
-            <li><a href="martin.html">Martin — Instructor Profile</a></li>
-            <li><a href="ian.html">Ian — Instructor Profile</a></li>
-            <li><a href="instructor-training.html">ADI Instructor Training</a></li>
-            <li><a href="resources.html">Learner Resources</a></li>
-            <li><a href="contact-us.html">Contact &amp; Enquiries</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4>Policies</h4>
-          <ul class="footer-links">
-            <li><a href="terms-of-business.html">Terms of Business</a></li>
-            <li><a href="cancellation-and-no-show-policy.html">Cancellation &amp; No-Show Policy</a></li>
-          </ul>
-        </div>
-      </div>
-      <div class="footer-bottom">
-        <span>&copy; 2026 Peebles Driving School. All rights reserved.</span>
-        <span>Peebles, Scottish Borders</span>
-      </div>
-    </div>
-  </footer>
-
+  <div id="global-footer"></div>
+  
+  <script src="js/layout.js"></script> 
   <script src="js/main.js"></script>
 </body>
 </html>

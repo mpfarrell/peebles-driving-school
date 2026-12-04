@@ -1,24 +1,35 @@
 /* ==========================================================================
-   Peebles Driving School — Brand Design System
-   Extracted from logo: Warm Cream (#F9F8F3), Earth Brown (#5B432C),
-   Tweed Sage (#6B8453), Salmon Terracotta (#C84B27)
+   Peebles Driving School — Brand Design System & Stylesheet
+   Palette: Warm Cream (#F9F8F3), Earth Brown (#5B432C),
+            Tweed Sage (#6B8453), Salmon Terracotta (#C84B27)
    ========================================================================== */
 
+/* ==========================================================================
+   1. Design Tokens & Custom Properties (Global)
+   ========================================================================== */
 :root {
+  /* Surface & Background Colors */
   --bg-page: #F9F8F3;
   --bg-surface: #FFFFFF;
   --bg-tint: #F1EFE6;
+
+  /* Brand Palette */
   --brand-brown: #5B432C;
   --brand-brown-dark: #43301E;
   --brand-sage: #6B8453;
   --brand-sage-light: #EBF0E6;
   --brand-terracotta: #C84B27;
   --brand-terracotta-dark: #A63B1C;
+  --brand-whatsapp: #1F8B4C;
+  --brand-whatsapp-dark: #186F3C;
+
+  /* Typography & Borders */
   --text-main: #2E261F;
   --text-muted: #5F554C;
   --border-subtle: #E2DDD0;
-
   --font-sans: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Radii, Shadows & Layout */
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 20px;
@@ -27,7 +38,9 @@
   --container-max: 1140px;
 }
 
-/* Reset & Base */
+/* ==========================================================================
+   2. Reset, Base Typography & Anchor Offsets (All Pages)
+   ========================================================================== */
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -35,6 +48,11 @@
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+}
+
+/* Prevent sticky header from covering anchor jump targets (e.g., #pass-plus, #book-online) */
+[id] {
+  scroll-margin-top: 100px;
 }
 
 body {
@@ -84,7 +102,7 @@ h3 { font-size: 1.3rem; }
 }
 
 /* ==========================================================================
-   Header & Mobile-First Navigation
+   3. Sticky Header & Navigation (Injected via js/layout.js on All Pages)
    ========================================================================== */
 .site-header {
   background-color: var(--bg-page);
@@ -104,12 +122,13 @@ h3 { font-size: 1.3rem; }
 }
 
 .brand-logo img {
-  height: 52px;
+  height: 68px;
   width: auto;
   object-fit: contain;
+  mix-blend-mode: multiply;
 }
 
-/* Hamburger Button (44x44px touch target) */
+/* Mobile Hamburger Toggle (44x44px accessible touch target) */
 .nav-toggle {
   display: flex;
   flex-direction: column;
@@ -137,9 +156,11 @@ h3 { font-size: 1.3rem; }
 .nav-toggle[aria-expanded="true"] span:nth-child(1) {
   transform: translateY(7.5px) rotate(45deg);
 }
+
 .nav-toggle[aria-expanded="true"] span:nth-child(2) {
   opacity: 0;
 }
+
 .nav-toggle[aria-expanded="true"] span:nth-child(3) {
   transform: translateY(-7.5px) rotate(-45deg);
 }
@@ -170,15 +191,16 @@ h3 { font-size: 1.3rem; }
   gap: 0.25rem;
 }
 
-.nav-link, .dropdown-toggle {
+.nav-link,
+.dropdown-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
   min-height: 44px;
-  padding: 0.6rem 0.75rem;
+  padding: 0.45rem 0.65rem;
   font-family: var(--font-sans);
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--brand-brown);
   background: none;
@@ -188,12 +210,15 @@ h3 { font-size: 1.3rem; }
   text-align: left;
 }
 
-.nav-link:hover, .dropdown-toggle:hover, .nav-link.active {
+.nav-link:hover,
+.dropdown-toggle:hover,
+.nav-link.active,
+.dropdown-toggle.active {
   background-color: var(--bg-tint);
   color: var(--brand-terracotta);
 }
 
-/* Dropdown Submenu */
+/* Navigation Dropdown Menus (Instructors & Policies) */
 .dropdown-menu {
   list-style: none;
   margin: 0;
@@ -222,6 +247,7 @@ h3 { font-size: 1.3rem; }
   color: var(--brand-brown);
 }
 
+/* Primary Header CTA ("Contact Us") */
 .nav-cta {
   margin-top: 0.75rem;
   text-align: center;
@@ -232,6 +258,12 @@ h3 { font-size: 1.3rem; }
 
 .nav-cta:hover {
   background-color: var(--brand-terracotta-dark) !important;
+}
+
+.site-nav .nav-link.nav-cta.active {
+  background-color: var(--brand-brown);
+  color: #FFFFFF;
+  box-shadow: inset 0 0 0 2px var(--brand-terracotta);
 }
 
 /* Desktop Navigation Breakpoint */
@@ -255,7 +287,8 @@ h3 { font-size: 1.3rem; }
     gap: 0.35rem;
   }
 
-  .nav-link, .dropdown-toggle {
+  .nav-link,
+  .dropdown-toggle {
     width: auto;
     padding: 0.5rem 0.85rem;
     font-size: 0.98rem;
@@ -269,7 +302,7 @@ h3 { font-size: 1.3rem; }
     position: absolute;
     top: calc(100% + 6px);
     left: 0;
-    min-width: 210px;
+    min-width: 220px;
     background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);
@@ -290,7 +323,161 @@ h3 { font-size: 1.3rem; }
 }
 
 /* ==========================================================================
-   Buttons & Badges
+   3b. Special Offer Card & Rules Popover (Injected via js/layout.js on index.html)
+   ========================================================================== */
+.promo-section {
+  padding: 2.25rem 0 0.5rem;
+}
+
+.promo-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 5px solid var(--brand-terracotta);
+  border-radius: var(--radius-md);
+  padding: 1.5rem 1.75rem;
+  box-shadow: var(--shadow-md);
+  position: relative;
+}
+
+.promo-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .promo-card-main {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+  }
+}
+
+.promo-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+}
+
+.promo-badge {
+  background-color: var(--brand-terracotta);
+  color: #FFFFFF;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.promo-card-title {
+  font-size: 1.35rem;
+  color: var(--brand-brown);
+  margin-bottom: 0.35rem;
+}
+
+.promo-card-text {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+.promo-card-action {
+  flex-shrink: 0;
+}
+
+/* Info Popover (Supports Hover on Desktop + Tap/Click on Mobile) */
+.promo-rules {
+  position: relative;
+  display: inline-block;
+}
+
+.promo-rules summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--brand-brown);
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 0.22rem 0.7rem 0.22rem 0.35rem;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.promo-rules summary::-webkit-details-marker {
+  display: none;
+}
+
+.promo-rules summary:hover {
+  border-color: var(--brand-terracotta);
+  background-color: var(--bg-page);
+}
+
+.promo-info-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--brand-brown);
+  color: #FFFFFF;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-style: italic;
+  font-family: Georgia, serif;
+}
+
+.promo-popover {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 50;
+  width: min(360px, 84vw);
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--brand-sage);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  padding: 1rem 1.15rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.promo-popover strong {
+  display: block;
+  color: var(--brand-brown);
+  margin-bottom: 0.45rem;
+  font-size: 0.95rem;
+}
+
+.promo-popover ul {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 0.35rem;
+  color: var(--text-muted);
+}
+
+/* Show popover when clicked/tapped open OR hovered on desktop */
+.promo-rules[open] .promo-popover,
+.promo-rules:hover .promo-popover {
+  display: block;
+}
+
+/* ==========================================================================
+   4. Shared Buttons, Eyebrows & Badges (All Pages)
    ========================================================================== */
 .btn {
   display: inline-flex;
@@ -330,6 +517,21 @@ h3 { font-size: 1.3rem; }
   color: #FFFFFF;
 }
 
+.btn-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: var(--brand-whatsapp);
+  color: #FFFFFF;
+  border: 2px solid var(--brand-whatsapp);
+}
+
+.btn-whatsapp:hover {
+  background-color: var(--brand-whatsapp-dark);
+  border-color: var(--brand-whatsapp-dark);
+  color: #FFFFFF;
+}
+
 .eyebrow {
   display: inline-block;
   font-size: 0.85rem;
@@ -344,7 +546,7 @@ h3 { font-size: 1.3rem; }
 }
 
 /* ==========================================================================
-   Hero Section (Responsive Peebles Photo)
+   5. Home Page Hero Banner (index.html)
    ========================================================================== */
 .hero {
   position: relative;
@@ -407,8 +609,26 @@ h3 { font-size: 1.3rem; }
   gap: 0.85rem;
 }
 
+/* Keep Hero Eyebrow on 1 line & tighten vertical height on mobile */
+@media (max-width: 767px) {
+  .hero-media {
+    min-height: 380px;
+  }
+
+  .hero-content {
+    padding: 2.25rem 0;
+  }
+
+  .hero-content .eyebrow {
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    padding: 0.25rem 0.65rem;
+    white-space: nowrap;
+  }
+}
+
 /* ==========================================================================
-   Page Header (Subpages)
+   6. Subpage Banner Header (All Pages Except index.html)
    ========================================================================== */
 .page-banner {
   background-color: var(--bg-tint);
@@ -418,13 +638,13 @@ h3 { font-size: 1.3rem; }
 
 .page-banner p {
   color: var(--text-muted);
-  max-width: 680px;
+  max-width: 1200px;
   margin-bottom: 0;
   font-size: 1.1rem;
 }
 
 /* ==========================================================================
-   Sections, Cards & Grids
+   7. Content Sections, Grids & Cards (All Pages)
    ========================================================================== */
 .section {
   padding: 3.5rem 0;
@@ -435,7 +655,7 @@ h3 { font-size: 1.3rem; }
 }
 
 .section-header {
-  max-width: 700px;
+  max-width: 1200px;
   margin-bottom: 2.25rem;
 }
 
@@ -451,6 +671,13 @@ h3 { font-size: 1.3rem; }
   gap: 1.5rem;
 }
 
+/* Prevent CSS Grid items from overflowing narrow mobile screens */
+.grid-2 > *,
+.grid-3 > *,
+.profile-grid > * {
+  min-width: 0;
+}
+
 @media (min-width: 768px) {
   .grid-2 { grid-template-columns: repeat(2, 1fr); }
   .grid-3 { grid-template-columns: repeat(3, 1fr); }
@@ -462,13 +689,14 @@ h3 { font-size: 1.3rem; }
   border-radius: var(--radius-md);
   padding: 1.75rem;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 
 .card-accent-top {
   border-top: 4px solid var(--brand-sage);
 }
 
-/* Area Pills */
+/* Local Coverage Area Pills (index.html) */
 .area-tags {
   display: flex;
   flex-wrap: wrap;
@@ -486,7 +714,42 @@ h3 { font-size: 1.3rem; }
   font-size: 0.95rem;
 }
 
-/* Instructor Profile Layout */
+/* ==========================================================================
+   8. Services Page Pricing Badges (services.html)
+   ========================================================================== */
+.service-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+
+.service-card-header .eyebrow {
+  margin-bottom: 0;
+}
+
+.price-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  background-color: var(--bg-tint);
+  color: var(--brand-brown);
+  border: 1.5px solid var(--brand-sage);
+  border-radius: 999px;
+  padding: 0.28rem 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   9. Instructor Profiles & Direct Contact Cards (ian.html, martin.html, contact-us.html)
+   ========================================================================== */
 .profile-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -540,7 +803,95 @@ h3 { font-size: 1.3rem; }
   font-weight: 900;
 }
 
-/* Contact Form */
+/* Nested Phone & WhatsApp Contact Card */
+.direct-contact-box {
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  margin-top: 1.75rem;
+  margin-bottom: 1.75rem;
+}
+
+.direct-contact-box h3 {
+  margin-bottom: 0.2rem;
+}
+
+.contact-role {
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  margin-bottom: 0.75rem;
+}
+
+.phone-number-display {
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin-bottom: 1.15rem;
+}
+
+.phone-number-display a {
+  color: var(--brand-brown);
+  text-decoration: none;
+}
+
+.phone-number-display a:hover {
+  text-decoration: underline;
+}
+
+/* Vertical stack for Ian & Martin contact cards on contact-us.html */
+.direct-contact-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* Subtle Availability Note Callout inside Contact Cards */
+.lesson-note-box {
+  background-color: var(--bg-surface);
+  border: 1px solid rgba(200, 75, 39, 0.25);
+  border-left: 4px solid var(--brand-terracotta);
+  border-radius: var(--radius-sm);
+  padding: 0.95rem 1.15rem;
+  font-size: 0.92rem;
+  color: var(--brand-brown);
+  margin: 0.85rem 0 1.25rem;
+  line-height: 1.5;
+}
+
+/* ==========================================================================
+   10. Book Spotlight Callout (index.html & resources.html)
+   ========================================================================== */
+.book-callout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 1.25rem;
+}
+
+.book-cover-thumb {
+  width: 125px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(46, 34, 22, 0.18);
+  border: 1px solid var(--border-subtle);
+}
+
+@media (min-width: 680px) {
+  .book-callout {
+    flex-direction: row;
+    align-items: center;
+    gap: 2rem;
+  }
+
+  .book-cover-thumb {
+    width: 155px;
+  }
+}
+
+/* ==========================================================================
+   11. Contact Enquiry Form (contact-us.html)
+   ========================================================================== */
 .form-card {
   max-width: 680px;
   margin: 0 auto;
@@ -597,7 +948,9 @@ textarea.form-control {
   border: 1px solid var(--brand-sage);
 }
 
-/* Policy Prose */
+/* ==========================================================================
+   12. Policy & Legal Document Prose (terms-of-business, cancellation, privacy)
+   ========================================================================== */
 .prose-card {
   max-width: 820px;
   margin: 0 auto;
@@ -615,7 +968,7 @@ textarea.form-control {
 }
 
 /* ==========================================================================
-   Footer
+   13. Global Footer & Social Links (Injected via js/layout.js on All Pages)
    ========================================================================== */
 .site-footer {
   margin-top: auto;
@@ -660,6 +1013,31 @@ textarea.form-control {
 .footer-links a:hover {
   color: #FFFFFF;
   text-decoration: underline;
+}
+
+/* Social Media Circular Icon Buttons */
+.footer-social {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1.1rem;
+}
+
+.footer-social a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.footer-social a:hover {
+  background-color: var(--brand-terracotta);
+  color: #FFFFFF;
+  transform: translateY(-2px);
 }
 
 .footer-bottom {

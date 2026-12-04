@@ -61,4 +61,33 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+  // 5. Auto-update Footer Copyright Year
+  const yearSpan = document.getElementById('copyrightYear');
+  if (yearSpan) {
+    yearSpan.textContent = new Date().getFullYear();
+  }
 });
+
+// Pre-fill Contact Form ONLY when an active, unexpired Special Offer matches ?offer=...
+  const urlParams = new URLSearchParams(window.location.search);
+  const offerParam = urlParams.get('offer');
+  const messageField = document.getElementById('message');
+  const currentOffer = window.PDS_OFFER;
+
+  if (
+    offerParam &&
+    messageField &&
+    currentOffer &&
+    currentOffer.isLive &&
+    currentOffer.id === offerParam
+  ) {
+    messageField.value = currentOffer.formMessage || '';
+
+    const form = messageField.closest('form');
+    if (form) {
+      const banner = document.createElement('div');
+      banner.className = 'lesson-note-box';
+      banner.innerHTML = `<strong>Special Offer Applied:</strong> ${currentOffer.title} &mdash; just add your details below and hit send.`;
+      form.insertBefore(banner, form.firstChild);
+    }
+  }
