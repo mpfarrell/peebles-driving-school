@@ -84,88 +84,62 @@
   });
 
   // ========================================================================
-  // 4. Special Offer Banner & Contact Form Integration (index.html & contact-us.html)
-  // HOW TO EDIT: Only change the text inside the single quotes ('...').
-  // Keep the commas at the end of each line. If you use an apostrophe (like pupil's), write it as pupil\'s.
+  // 4. Special Offer Banner Renderer (Reads data from js/offers.js)
   // ========================================================================
-  window.PDS_OFFER = {
-    active: true,                                                               // Master switch: true = show offer on site, false = hide offer everywhere
-    expiryDate: '2027-01-31',                                                   // Auto-hide date in 'YYYY-MM-DD' format (valid until 23:59:59 on that day). Use '' for no end date
-    id: 'jan-2027-anniversary-offer',                                           // Unique URL code for this offer (letters, numbers & hyphens only — no spaces)
-    name: '25 Year Anniversary Offer',                                          // Short offer title used on the Contact Us form banner & pre-filled email message
-    offerPrice: '25% off a 5-hour January lesson block',                        // Discount summary shown in brackets after 'name' on the Contact Us form (leave '' if not needed)
-    badge: '25 Year Anniversary Offer',                                         // Coloured pill label at the top-left of the homepage offer card
-    headline: 'Purchase a 5 hour lesson block for January and get 25% off',     // Main bold heading displayed on the homepage offer card
-    text: 'Lessons must be used in January 2027',                               // Smaller supporting line beneath the main heading on the homepage card
-    buttons: [                                                                  // Claim buttons on homepage card (add/remove rows for manual-only, automatic-only, or both)
-      { label: 'Claim Offer (Manual Lessons)', instructor: 'ian', style: 'sage' },
-      { label: 'Claim Offer (Automatic Lessons)', instructor: 'martin', style: 'sage' }
-    ],
-    rulesLabel: 'Offer Terms & Rules',                                          // Label on the clickable/hoverable info pill next to the badge
-    rules: [                                                                    // Bullet points shown inside the Terms & Rules pop-up (one line per rule, in quotes + comma)
-      'Valid for new pupils booking their first lesson with Peebles Driving School.',
-      'Available for both manual and electric automatic tuition (subject to instructor availability).',
-      'One introductory offer per pupil; standard 24-hour cancellation policy applies.'
-    ],
-
-    // Automatic helpers (Do not edit below this line)
-    get title() {
-      return this.offerPrice ? `${this.name} (${this.offerPrice})` : this.name;
-    },
-    getButtonLink(instructorKey) {
-      const base = `contact-us.html?offer=${encodeURIComponent(this.id)}`;
-      return instructorKey ? `${base}&instructor=${encodeURIComponent(instructorKey)}` : base;
-    },
-    getFormMessage(instructorKey) {
-      const gearboxNote = instructorKey === 'ian'
-        ? 'Preferred gearbox: Manual (Ian)'
-        : instructorKey === 'martin'
-          ? 'Preferred gearbox: Automatic (Martin)'
-          : 'Preferred gearbox (Manual / Automatic): ';
-      return `Hi, I would like to claim the ${this.title}.\n\n${gearboxNote}\nPostcode: `;
-    },
-    get isLive() {
-      if (!this.active) return false;
-      if (!this.expiryDate) return true;
-      const expiryEnd = new Date(`${this.expiryDate}T23:59:59`);
-      return !isNaN(expiryEnd.getTime()) && new Date() <= expiryEnd;
-    }
-  };
-
-  // Render the Special Offer card on index.html if active and not expired
+  
   const promoTarget = document.getElementById('promo-banner');
-  if (promoTarget && window.PDS_OFFER.isLive) {
-    const offer = window.PDS_OFFER;
-    const rulesHTML = (offer.rules && offer.rules.length)
-      ? `<details class="promo-rules">
-           <summary aria-label="View offer terms and rules">
-             <span class="promo-info-icon" aria-hidden="true">i</span> ${offer.rulesLabel || 'Offer Details'}
-           </summary>
-           <div class="promo-popover" role="region" aria-label="Offer Terms and Conditions">
-             <strong>${offer.rulesLabel || 'Offer Details'}</strong>
-             <ul>
-               ${offer.rules.map(rule => `<li>${rule}</li>`).join('')}
-             </ul>
-           </div>
-         </details>`
-      : '';
+  const offerHelpers = window.PDS_OFFER_HELPERS;
 
-    const buttonsHTML = (offer.buttons && offer.buttons.length)
-      ? `<div class="promo-card-action">
-           ${offer.buttons.map(btn => {
-             const btnClass = btn.style === 'sage'
-               ? 'btn btn-sage'
-               : btn.style === 'secondary'
-                 ? 'btn btn-secondary'
-                 : 'btn btn-primary';
-             return `<a href="${offer.getButtonLink(btn.instructor)}" class="${btnClass}">${btn.label} &rarr;</a>`;
-           }).join('')}
-         </div>`
-      : '';
+  if (promoTarget && offerHelpers) {
+    const liveOffers = offerHelpers.getLiveOffers();
 
-    promoTarget.outerHTML = `
-      <section class="promo-section" aria-label="Special Offer">
-        <div class="container">
+    if (liveOffers.length > 0) {
+      const cardsHTML = liveOffers.map(function (offer, idx) {
+        const moreBodyId = `promo-more-body-${idx}`;
+
+        const rulesHTML = (offer.rules && offer.rules.length)
+          ? `<details class="promo-rules">
+               <summary aria-label="View offer terms and rules">
+                 <span class="promo-info-icon" aria-hidden="true">i</span> ${offer.rulesLabel || 'Offer Details'}
+               </summary>
+               <div class="promo-popover" role="region" aria-label="Offer Terms and Conditions">
+                 <strong>${offer.rulesLabel || 'Offer Details'}</strong>
+                 <ul>
+                   ${offer.rules.map(rule => `<li>${rule}</li>`).join('')}
+                 </ul>
+               </div>
+             </details>`
+          : '';
+
+        const moreParagraphs = String(offer.moreText || '')
+          .trim()
+          .split(/\n\s*\n|\n/)
+          .map(p => p.trim())
+          .filter(Boolean);
+
+        const moreHTML = moreParagraphs.length
+          ? `<div id="${moreBodyId}" class="promo-more-body" hidden>
+               ${moreParagraphs.map(p => `<p>${p}</p>`).join('')}
+             </div>
+             <button type="button" class="promo-more-toggle" data-offer-id="${offer.id}" aria-expanded="false" aria-controls="${moreBodyId}">
+               Read more&hellip; &darr;
+             </button>`
+          : '';
+
+        const buttonsHTML = (offer.buttons && offer.buttons.length)
+          ? `<div class="promo-card-action">
+               ${offer.buttons.map(btn => {
+                 const btnClass = btn.style === 'sage'
+                   ? 'btn btn-sage'
+                   : btn.style === 'secondary'
+                     ? 'btn btn-secondary'
+                     : 'btn btn-primary';
+                 return `<a href="${offerHelpers.getButtonLink(offer, btn.instructor)}" class="${btnClass}" data-offer-id="${offer.id}" data-offer-claim="${btn.instructor || 'general'}">${btn.label} &rarr;</a>`;
+               }).join('')}
+             </div>`
+          : '';
+
+        return `
           <div class="promo-card">
             <div class="promo-card-main">
               <div class="promo-card-copy">
@@ -173,16 +147,54 @@
                   <span class="promo-badge">${offer.badge}</span>
                   ${rulesHTML}
                 </div>
-                <h2 class="promo-card-title">${offer.headline || offer.title}</h2>
+                <h2 class="promo-card-title">${offer.headline || offerHelpers.getTitle(offer)}</h2>
                 <p class="promo-card-text">${offer.text}</p>
+                ${moreHTML}
               </div>
               ${buttonsHTML}
             </div>
-          </div>
-        </div>
-      </section>`;
-  }
+          </div>`;
+      }).join('');
 
+      promoTarget.outerHTML = `
+        <section class="promo-section" aria-label="Special Offers">
+          <div class="container promo-stack">
+            ${cardsHTML}
+          </div>
+        </section>`;
+
+      // Wire up all "Read more..." toggles
+      document.querySelectorAll('.promo-more-toggle').forEach(function (toggle) {
+        toggle.addEventListener('click', function () {
+          const targetBody = document.getElementById(toggle.getAttribute('aria-controls'));
+          if (!targetBody) return;
+          const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+
+          if (isExpanded) {
+            targetBody.hidden = true;
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.innerHTML = 'Read more&hellip; &darr;';
+          } else {
+            targetBody.hidden = false;
+            toggle.setAttribute('aria-expanded', 'true');
+            toggle.innerHTML = 'Show less &uarr;';
+            offerHelpers.trackEvent(toggle.getAttribute('data-offer-id'), 'read_more');
+          }
+        });
+      });
+
+      // Track "Claim Offer" button clicks per offer ID
+      document.querySelectorAll('[data-offer-claim]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          offerHelpers.trackEvent(
+            btn.getAttribute('data-offer-id'),
+            'claim',
+            btn.getAttribute('data-offer-claim')
+          );
+        });
+      });
+    }
+  }
 
   // ========================================================================
   // 5. Self-Hosted Google Reviews Renderer (Reads data from js/reviews.js)

@@ -525,6 +525,55 @@ h3 { font-size: 1.3rem; }
   }
 }
 
+/* Optional "Read more..." Benefit Copy & Toggle inside Promo Card */
+.promo-more-toggle {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-top: 0.65rem;
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--brand-terracotta);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  transition: color 0.2s ease;
+}
+
+.promo-more-toggle:hover {
+  color: var(--brand-terracotta-dark);
+  text-decoration: underline;
+}
+
+.promo-more-body[hidden] {
+  display: none;
+}
+
+.promo-more-body {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  font-size: 0.96rem;
+  line-height: 1.6;
+}
+
+.promo-more-body p {
+  margin: 0 0 0.65rem;
+}
+
+.promo-more-body p:last-child {
+  margin-bottom: 0;
+}
+
+.promo-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
 /* ==========================================================================
    4. Shared Buttons, Eyebrows & Badges (All Pages)
    ========================================================================== */

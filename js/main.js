@@ -81,15 +81,15 @@ document.addEventListener('DOMContentLoaded', () => {
 // 2c. Pre-fill Message & Show Banner ONLY if ?offer=... matches a live, unexpired offer
   const offerParam = urlParams.get('offer');
   const instructorParam = urlParams.get('instructor');
-  const currentOffer = window.PDS_OFFER;
+  const offerHelpers = window.PDS_OFFER_HELPERS;
+  const matchedOffer = (offerParam && offerHelpers) ? offerHelpers.findById(offerParam) : null;
+
   if (
-    offerParam &&
+    matchedOffer &&
     messageField &&
-    currentOffer &&
-    currentOffer.isLive &&
-    currentOffer.id === offerParam
+    offerHelpers.isLive(matchedOffer)
   ) {
-    messageField.value = currentOffer.getFormMessage(instructorParam);
+    messageField.value = offerHelpers.getFormMessage(matchedOffer, instructorParam);
 
     if (contactForm) {
       const gearboxLabel = instructorParam === 'ian'
@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
           : '';
       const banner = document.createElement('div');
       banner.className = 'lesson-note-box';
-      banner.innerHTML = `<strong>Special Offer Applied:</strong> ${currentOffer.title}${gearboxLabel} &mdash; just add your details below and hit send.`;
+      banner.innerHTML = `<strong>Special Offer Applied:</strong> ${offerHelpers.getTitle(matchedOffer)}${gearboxLabel} &mdash; just add your details below and hit send.`;
       contactForm.insertBefore(banner, contactForm.firstChild);
     }
   }
