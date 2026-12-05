@@ -1,0 +1,14 @@
+# Force HTTPS and www (Uncomment once SSL certificate is active on GoDaddy)
+# RewriteEngine On
+# RewriteCond %{HTTPS} off [OR]
+# RewriteCond %{HTTP_HOST} !^www\.peeblesdrivingschool\.com$ [NC]
+# RewriteRule ^(.*)$ https://www.peeblesdrivingschool.com/$1 [L,R=301]
+
+# Cache self-hosted fonts & images
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType image/webp "access plus 6 months"
+  ExpiresByType image/jpeg "access plus 6 months"
+  ExpiresByType image/png "access plus 6 months"
+</IfModule>

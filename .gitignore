@@ -1,0 +1,13 @@
+# Secrets & live analytics data
+api/config.php
+api/offer-metrics.json
+*.log
+
+# VS Code workspace & local settings
+pds-site.code-workspace
+.vscode/
+
+# Windows & macOS system files
+Thumbs.db
+Desktop.ini
+.DS_Store

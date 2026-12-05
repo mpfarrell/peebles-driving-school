@@ -1,3 +1,11 @@
-<Files "offer-metrics.json">
+# Disable directory listing inside /api/
+Options -Indexes
+
+# Block direct HTTP access to JSON data, logs, and config.php
+<FilesMatch "\.(json|log)$">
+  Require all denied
+</FilesMatch>
+
+<Files "config.php">
   Require all denied
 </Files>

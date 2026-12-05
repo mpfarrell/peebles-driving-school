@@ -5,6 +5,38 @@
    ========================================================================== */
 
 /* ==========================================================================
+   Font Family: Nunito (Google Fonts) — self-hosted to avoid preconnect & FOUT/FOIT issues
+   ========================================================================== */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/nunito-v32-latin-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/nunito-v32-latin-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/nunito-v32-latin-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('../fonts/nunito-v32-latin-800.woff2') format('woff2');
+}
+
+/* ==========================================================================
    1. Design Tokens & Custom Properties (Global)
    ========================================================================== */
 :root {

@@ -2,33 +2,10 @@
 // js/offers.js — Single Source of Truth for Special Offers (index.html & contact-us.html)
 // ==========================================================================
 
-/*   {
-    active: true,
-    expiryDate: '2027-01-31',
-    id: 'jan-2027-anniversary-offer',
-    name: '25 Year Anniversary Offer',
-    offerPrice: '25% off a 5-hour January lesson block',
-    badge: '25 Year Anniversary Offer',
-    headline: 'Purchase a 5 hour lesson block for January and get 25% off',
-    text: 'Lessons must be used in January 2027',
-    moreText: `Starting the new year with a structured 5-hour block helps build momentum quickly—giving you consistent weekly practice across local Peebles routes and Galashiels test roads while saving 25% off our standard hourly rate.
-
-Whether you are completely new behind the wheel or brushing up ahead of your practical test, we tailor every hour around your pace.`,
-    buttons: [
-      { label: 'Claim Offer (Manual Lessons)', instructor: 'ian', style: 'sage' },
-      { label: 'Claim Offer (Automatic Lessons)', instructor: 'martin', style: 'sage' }
-    ],
-    rulesLabel: 'Offer Terms & Rules',
-    rules: [
-      'Valid for new pupils booking their first lesson with Peebles Driving School.',
-      'Available for both manual and electric automatic tuition (subject to instructor availability).',
-      'One introductory offer per pupil; standard 24-hour cancellation policy applies.'
-    ]
-  } */
-
 window.PDS_OFFERS = [
   {
     active: true,
+    startDate: '2027-01-01',
     expiryDate: '2027-01-31',
     id: 'jan-2027-anniversary-offer',
     name: '25 Year Anniversary Offer',
@@ -53,6 +30,7 @@ Whether you are completely new behind the wheel or brushing up ahead of your pra
 
   {
     active: true,
+    startDate: '2027-01-01',
     expiryDate: '2027-02-28',
     id: 'automatic_block_offer',
     name: 'Automatic Lesson Block Offer',
@@ -60,23 +38,20 @@ Whether you are completely new behind the wheel or brushing up ahead of your pra
     badge: '£50 OFF',
     headline: 'Purchase a 10 hour lesson block and get £50 off',
     text: 'Lessons must be used before 31st March 2027',
-    moreText: `Whether you are starting from scratch or switching from manual to automatic, a 10-hour block keeps your weekly progress moving steadily while saving £50.
+    moreText: `Booking a 10-hour block gives you structured, consistent weekly driving in our Renault Zoe electric automatic—without gears or clutch control to worry about, you can focus 100% on hazard perception, road positioning, and junctions right from the start.
 
-You'll get calm, structured tuition in our electric Renault Zoe covering everything from local town driving in Peebles and Innerleithen to full mock tests on Galashiels test routes.`,
+Ideal for beginners building solid foundations or learners working towards test readiness across Peebles and the Galashiels test routes, while saving £50 compared to single-hour bookings.`,
     buttons: [
-      // { label: 'Claim Offer (Manual Lessons)', instructor: 'ian', style: 'sage' },
       { label: 'Claim Offer (Automatic Lessons)', instructor: 'martin', style: 'sage' }
     ],
     rulesLabel: 'Offer Terms & Rules',
     rules: [
       'Valid for new and existing pupils with Peebles Driving School.',
-      'Existing pupils with a credit balance must use those hours before the discounted hours are used',
+      'Existing pupils with a credit balance must use those hours before the discounted hours are used.',
       'Subject to instructor availability.',
       'Standard 24-hour cancellation policy applies.'
     ]
   }
-
-  // Add a comma above and paste additional concurrent offer objects here
 ];
 
 // Shared helpers & tracking (Do not edit below this line)
@@ -85,9 +60,19 @@ window.PDS_OFFER_HELPERS = {
 
   isLive(offer) {
     if (!offer || !offer.active) return false;
-    if (!offer.expiryDate) return true;
-    const expiryEnd = new Date(`${offer.expiryDate}T23:59:59`);
-    return !isNaN(expiryEnd.getTime()) && new Date() <= expiryEnd;
+    const now = new Date();
+
+    if (offer.startDate) {
+      const startBegin = new Date(`${offer.startDate}T00:00:00`);
+      if (isNaN(startBegin.getTime()) || now < startBegin) return false;
+    }
+
+    if (offer.expiryDate) {
+      const expiryEnd = new Date(`${offer.expiryDate}T23:59:59`);
+      if (isNaN(expiryEnd.getTime()) || now > expiryEnd) return false;
+    }
+
+    return true;
   },
   getLiveOffers() {
     return (window.PDS_OFFERS || []).filter(o => this.isLive(o));
