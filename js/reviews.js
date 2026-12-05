@@ -21,7 +21,7 @@
 
 window.PDS_REVIEWS = {
   active: true,                // true = show floating hero badge on index.html; false = hide it
-  rating: '4.9',               // Overall score shown on hero badge & reviews.html banner
+  rating: '5.0',               // Overall score shown on hero badge & reviews.html banner
   stars: 5,                    // Number of filled stars (1–5) shown on hero badge & reviews.html banner
   reviewCountOverride: 11,   // Leave null to count 'items' automatically, or set a number (e.g. 9)
   perPage: 6,                  // Reviews shown per page on reviews.html (pagination hides automatically if total <= perPage)

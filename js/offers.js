@@ -59,7 +59,7 @@ Whether you are completely new behind the wheel or brushing up ahead of your pra
     offerPrice: '£50 off a 10-hour lesson block for automatic tuition',
     badge: '£50 OFF',
     headline: 'Purchase a 10 hour lesson block and get £50 off',
-    text: 'Lessons must be used in before 31st March 2027',
+    text: 'Lessons must be used before 31st March 2027',
     moreText: `Whether you are starting from scratch or switching from manual to automatic, a 10-hour block keeps your weekly progress moving steadily while saving £50.
 
 You'll get calm, structured tuition in our electric Renault Zoe covering everything from local town driving in Peebles and Innerleithen to full mock tests on Galashiels test routes.`,
