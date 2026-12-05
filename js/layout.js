@@ -415,8 +415,13 @@
     <div class="container">
       <div class="footer-grid">
         <div>
-          <h4>Peebles Driving School</h4>
-          <p>DVSA Approved Driving Instructors offering manual and automatic lessons across Peebles and the Scottish Borders.</p>
+          <div class="footer-brand-row">
+            <img src="images/pds-emblem.webp" alt="Peebles Driving School circular salmon crest" class="footer-emblem" width="72" height="72" loading="lazy">
+            <div>
+              <h4>Peebles Driving School</h4>
+              <p>DVSA Approved Driving Instructors offering manual and automatic lessons across Peebles and the Scottish Borders.</p>
+            </div>
+          </div>
           <div class="footer-social" aria-label="Social Media Links">
             <a href="https://www.facebook.com/IanCrossDrivingLessons" target="_blank" rel="noopener noreferrer" aria-label="Peebles Driving School on Facebook">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>

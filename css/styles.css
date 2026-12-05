@@ -1422,3 +1422,31 @@ textarea.form-control {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* Circular Brand Emblem Stamp (Footer & Review CTA Banner) */
+.footer-brand-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.footer-emblem {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.25));
+}
+
+.review-cta-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.review-cta-emblem {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
