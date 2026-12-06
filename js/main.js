@@ -11,6 +11,8 @@
 //   7. Test Route Spotlight Gated Funnel (test-routes.html)
 //   8. Responsive Button Width Equalizer Across Grids & Card Rows
 //   9. Footer Copyright Year Fallback
+//  10. Interactive "Show Me, Tell Me" DVSA Exam Trainer (show-me-tell-me.html)
+//  11. Interactive 6-Point Test Readiness Checklist (test-readiness.html)
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -187,6 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const typeParam = urlParams.get('type');
   const centreParam = urlParams.get('centre');
+  const sourceParam = urlParams.get('source');
   const offerParam = urlParams.get('offer');
   const instructorParam = urlParams.get('instructor');
   const offerHelpers = window.PDS_OFFER_HELPERS;
@@ -291,7 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // ========================================================================
+// ========================================================================
   // 4. Conversion Tracking Helper & Contact Form Submission Logging
   // ========================================================================
   function sendSiteMetric(payloadObj) {
@@ -367,9 +370,19 @@ document.addEventListener('DOMContentLoaded', () => {
       if (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) {
         offerHelpers.trackEvent(matchedOffer.id, 'form_submit', selectedInst);
       }
+
+      // E. Step 3 of the Test Readiness Checklist funnel
+      if (sourceParam === 'readiness') {
+        sendSiteMetric({
+          category: 'readiness_funnel',
+          event: 'form_submit',
+          instructor: typeParam || 'general',
+          page: 'contact-us.html',
+          skip_page: true
+        });
+      }
     });
   }
-
   // ========================================================================
   // 5. Delegated Click Tracking (WhatsApp & Phone Taps via js/instructors.js)
   // ========================================================================
@@ -698,5 +711,136 @@ document.addEventListener('DOMContentLoaded', () => {
     saveConfident();
     renderSmtmCards();
   }
+
+  // ========================================================================
+  // 11. Interactive 6-Point Test Readiness Checklist (test-readiness.html)
+  // ========================================================================
+  const readinessRoot = document.getElementById('readinessChecklist');
+
+  if (readinessRoot) {
+    const checkboxes = Array.from(readinessRoot.querySelectorAll('.readiness-checkbox'));
+    const tierBadge = document.getElementById('readinessTierBadge');
+    const verdictTitle = document.getElementById('readinessVerdictTitle');
+    const verdictCopy = document.getElementById('readinessVerdictCopy');
+    const actionsBox = document.getElementById('readinessActions');
+    const resetBtn = document.getElementById('readinessResetBtn');
+    const STORAGE_KEY = 'pds_readiness_checked';
+    const ENGAGED_KEY = 'pds_readiness_funnel_engaged';
+
+    let currentTier = 'none';
+
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+      if (Array.isArray(saved)) {
+        checkboxes.forEach((cb) => {
+          if (saved.includes(cb.value)) cb.checked = true;
+        });
+      }
+    } catch (e) {}
+
+    function recordReadinessStep1(tierName) {
+      try {
+        if (sessionStorage.getItem(ENGAGED_KEY)) return;
+        sessionStorage.setItem(ENGAGED_KEY, '1');
+      } catch (e) {}
+
+      sendSiteMetric({
+        category: 'readiness_funnel',
+        event: 'checklist_engaged',
+        instructor: tierName,
+        page: 'test-readiness.html',
+        skip_page: true
+      });
+    }
+
+    function updateReadinessUI(isUserInteraction) {
+      const checkedValues = checkboxes.filter((cb) => cb.checked).map((cb) => cb.value);
+      const count = checkedValues.length;
+
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(checkedValues));
+      } catch (e) {}
+
+      checkboxes.forEach((cb) => {
+        const card = cb.closest('.readiness-item');
+        if (card) card.classList.toggle('is-checked', cb.checked);
+      });
+
+      if (resetBtn) resetBtn.hidden = count === 0;
+      if (tierBadge) tierBadge.textContent = `${count} of ${checkboxes.length} Checkpoints Met`;
+
+      if (count === 0) {
+        currentTier = 'none';
+        if (verdictTitle) verdictTitle.textContent = 'Tick Your Current Strengths Above';
+        if (verdictCopy) verdictCopy.textContent = 'Select each statement above that applies to your recent drives to see where you stand and which preparation step will give you the biggest boost before test day.';
+        if (actionsBox) {
+          actionsBox.innerHTML = `
+            <a href="test-routes.html" class="btn btn-sage">Explore Test Route Guidance &rarr;</a>
+            <a href="show-me-tell-me.html" class="btn btn-secondary">Practise &ldquo;Show Me, Tell Me&rdquo; &rarr;</a>
+          `;
+        }
+      } else if (count <= 3) {
+        currentTier = 'building';
+        if (isUserInteraction) recordReadinessStep1(currentTier);
+        if (verdictTitle) verdictTitle.textContent = 'Keep Building Consistency Before Booking';
+        if (verdictCopy) verdictCopy.textContent = 'You have solid foundations in place, but booking a test before all 6 skills feel automatic risks unnecessary test-day stress. Focus on structured lessons and polish your vehicle safety checks first.';
+        if (actionsBox) {
+          actionsBox.innerHTML = `
+            <a href="contact-us.html?source=readiness#enquiry-form" class="btn btn-primary" data-readiness-cta="building">Book an Assessment Lesson &rarr;</a>
+            <a href="show-me-tell-me.html" class="btn btn-secondary">Practise &ldquo;Show Me, Tell Me&rdquo; &rarr;</a>
+          `;
+        }
+      } else if (count <= 5) {
+        currentTier = 'almost_ready';
+        if (isUserInteraction) recordReadinessStep1(currentTier);
+        if (verdictTitle) verdictTitle.textContent = 'Almost Ready — Time for a Full Mock Test';
+        if (verdictCopy) verdictCopy.textContent = 'You are close to test standard! A full 40-minute mock test around Peebles or Galashiels will highlight any remaining habits under realistic examiner conditions.';
+        if (actionsBox) {
+          actionsBox.innerHTML = `
+            <a href="contact-us.html?type=mock&source=readiness#enquiry-form" class="btn btn-primary" data-readiness-cta="almost_ready">Book a Mock Driving Test &rarr;</a>
+            <a href="test-routes.html" class="btn btn-sage">Review Peebles &amp; Galashiels Routes &rarr;</a>
+          `;
+        }
+      } else {
+        currentTier = 'test_ready';
+        if (isUserInteraction) recordReadinessStep1(currentTier);
+        if (verdictTitle) verdictTitle.textContent = 'Test-Ready! Plan Your Practical Test Day';
+        if (verdictCopy) verdictCopy.textContent = 'You have ticked all 6 DVSA readiness standards. Keep your driving sharp with a final pre-test warm-up or arrange Test Day Car Hire with your instructor.';
+        if (actionsBox) {
+          actionsBox.innerHTML = `
+            <a href="contact-us.html?type=testhire&source=readiness#enquiry-form" class="btn btn-primary" data-readiness-cta="test_ready">Enquire About Test Day Car Hire &rarr;</a>
+            <a href="services.html" class="btn btn-secondary">View Test Day Packages &rarr;</a>
+          `;
+        }
+      }
+    }
+
+    if (actionsBox) {
+      actionsBox.addEventListener('click', (e) => {
+        const ctaBtn = e.target.closest('[data-readiness-cta]');
+        if (!ctaBtn) return;
+
+        sendSiteMetric({
+          category: 'readiness_funnel',
+          event: 'cta_click',
+          instructor: ctaBtn.getAttribute('data-readiness-cta') || currentTier,
+          page: 'test-readiness.html',
+          skip_page: true
+        });
+      });
+    }
+
+    checkboxes.forEach((cb) => cb.addEventListener('change', () => updateReadinessUI(true)));
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        checkboxes.forEach((cb) => { cb.checked = false; });
+        updateReadinessUI(false);
+      });
+    }
+
+    updateReadinessUI(false);
+  }
+// everything must be written above this line to avoid errors in the console when the DOM is not fully loaded yet
 });
 

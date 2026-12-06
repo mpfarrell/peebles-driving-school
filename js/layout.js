@@ -409,8 +409,9 @@
             <button class="dropdown-toggle${isActive(['resources.html', 'test-routes.html'])}" aria-expanded="false">Resources ▾</button>
             <ul class="dropdown-menu">
               <li><a href="show-me-tell-me.html" class="${isActive(['show-me-tell-me.html']).trim()}">Show Me, Tell Me Trainer</a></li>
-              <li><a href="resources.html" class="${isActive(['resources.html']).trim()}">Useful Links &amp; Guides</a></li>
+              <li><a href="test-readiness.html" class="${isActive(['test-readiness.html']).trim()}">Test Readiness Checklist</a></li>
               <li><a href="test-routes.html" class="${isActive(['test-routes.html']).trim()}">Test Route Guidance</a></li>
+              <li><a href="resources.html" class="${isActive(['resources.html']).trim()}">Useful Links &amp; Guides</a></li>
             </ul>
           </li>
           <li class="dropdown">

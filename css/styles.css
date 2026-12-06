@@ -25,6 +25,7 @@
      19. Test Centre Spotlights & Mock Test Pitch (test-routes.html)
      20. Accessibility Polish: Skip Link, Focus Rings & Reduced Motion
      21. Show-Me / Tell-Me Progress Bar, Cards, Buttons (show-me-tell-me.html)
+     22. Test Readiness Checklist (test-readiness.html)
    ========================================================================== */
 
 /* ==========================================================================
@@ -1926,4 +1927,71 @@ textarea:focus-visible {
   margin-bottom: 0.5rem;
   font-size: 0.96rem;
   line-height: 1.55;
+}
+
+/* ==========================================================================
+   22. 6-Point Test Readiness Checklist (test-readiness.html)
+   ========================================================================== */
+.readiness-item {
+  cursor: pointer;
+  border-top: 4px solid var(--brand-terracotta);
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+
+.readiness-item:hover {
+  transform: translateY(-2px);
+}
+
+.readiness-item.is-checked {
+  border-top-color: var(--brand-sage);
+  background-color: #FCFBF8;
+}
+
+.readiness-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.readiness-checkbox {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.readiness-box {
+  width: 26px;
+  height: 26px;
+  margin-top: 0.15rem;
+  border-radius: 6px;
+  border: 2px solid var(--brand-brown);
+  background-color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.readiness-item.is-checked .readiness-box {
+  background-color: var(--brand-sage);
+  border-color: var(--brand-sage);
+}
+
+.readiness-item.is-checked .readiness-box::after {
+  content: "✓";
+  color: #FFFFFF;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.readiness-score-header {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
 }

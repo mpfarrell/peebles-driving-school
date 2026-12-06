@@ -214,7 +214,7 @@ if ($isAuthed) {
         }
     }
 
-    // Sample preview fallback for Site-Wide Leads & Mock Test Spotlight Funnel
+// Sample preview fallback for Site-Wide Leads, Mock Test & Readiness Funnels
     if (empty($siteMetrics)) {
         $isDummySite = true;
         $siteMetrics = [
@@ -241,6 +241,11 @@ if ($isAuthed) {
                 'cta_click'      => ['total' => 9,  'peebles' => 5,  'galashiels' => 3, 'general' => 1],
                 'form_submit'    => ['total' => 4,  'peebles' => 2,  'galashiels' => 1, 'general' => 1],
             ],
+            'readiness_funnel' => [
+                'checklist_engaged' => ['total' => 16, 'building' => 6, 'almost_ready' => 7, 'test_ready' => 3],
+                'cta_click'         => ['total' => 7,  'building' => 2, 'almost_ready' => 4, 'test_ready' => 1],
+                'form_submit'       => ['total' => 3,  'general' => 1,  'mock' => 1,         'testhire' => 1],
+            ],
             'daily' => [
                 $todayStr => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 3],
                 $d1       => ['whatsapp' => 6, 'phone' => 2, 'form_submit' => 3],
@@ -248,8 +253,7 @@ if ($isAuthed) {
                 $d10      => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 3],
             ],
         ];
-    }
-}
+    }}
 ?>
 <!DOCTYPE html>
 <html lang="en-GB">
@@ -850,8 +854,18 @@ if ($isAuthed) {
         $mfClickRate  = $mfOpen > 0 ? round(($mfClick / $mfOpen) * 100) . '%' : '—';
         $mfSubmitRate = $mfClick > 0 ? round(($mfSubmit / $mfClick) * 100) . '%' : '—';
         $mfOverall    = $mfOpen > 0 ? round(($mfSubmit / $mfOpen) * 100) . '%' : '—';
+
+        // Test Readiness Checklist 3-step funnel metrics
+        $readyFunnel   = $siteMetrics['readiness_funnel'] ?? [];
+        $rfEngaged     = (int)($readyFunnel['checklist_engaged']['total'] ?? 0);
+        $rfClick       = (int)($readyFunnel['cta_click']['total'] ?? 0);
+        $rfSubmit      = (int)($readyFunnel['form_submit']['total'] ?? 0);
+        $rfClickRate   = $rfEngaged > 0 ? round(($rfClick / $rfEngaged) * 100) . '%' : '—';
+        $rfSubmitRate  = $rfClick > 0 ? round(($rfSubmit / $rfClick) * 100) . '%' : '—';
+        $rfOverall     = $rfEngaged > 0 ? round(($rfSubmit / $rfEngaged) * 100) . '%' : '—';      
       ?>
 
+      
       <!-- ================================================================ -->
       <!-- DASHBOARD HEADER & STICKY SECTION NAVIGATION                     -->
       <!-- ================================================================ -->
@@ -871,7 +885,7 @@ if ($isAuthed) {
         </div>
       </div>
 
-      <nav class="section-nav" aria-label="Dashboard Sections">
+<nav class="section-nav" aria-label="Dashboard Sections">
         <div class="nav-tabs">
           <a href="#sec-overview" class="nav-tab is-active">Overview</a>
           <a href="#sec-offers" class="nav-tab">
@@ -879,6 +893,9 @@ if ($isAuthed) {
           </a>
           <a href="#sec-mock-funnel" class="nav-tab">
             Mock Test Funnel <span class="nav-badge"><?= $mfOpen ?></span>
+          </a>
+          <a href="#sec-readiness-funnel" class="nav-tab">
+            Readiness Funnel <span class="nav-badge"><?= $rfEngaged ?></span>
           </a>
           <a href="#sec-leads" class="nav-tab">
             Direct Leads &amp; Pages <span class="nav-badge"><?= $allLeads ?></span>
@@ -1139,6 +1156,61 @@ if ($isAuthed) {
         </table>
       </div>
 
+      <!-- ================================================================ -->
+      <!-- SECTION 3B: TEST READINESS CHECKLIST FUNNEL (test-readiness.html) -->
+      <!-- ================================================================ -->
+      <div id="sec-readiness-funnel" class="section-heading">
+        <h2>3B. Test Readiness Checklist Funnel (test-readiness.html) <?= infoTip('Tracks learners who tick checkpoints on the 6-Point Readiness Checklist, click a recommended Mock Test / Assessment / Test Hire button, and submit the enquiry form.') ?></h2>
+      </div>
+
+      <div class="card">
+        <div class="funnel-grid">
+          <div class="funnel-step step-1">
+            <div class="funnel-step-num">Step 1 &bull; Engagement</div>
+            <div class="kpi-label">Checklists Started <?= infoTip('Unique browser sessions where a learner ticked at least 1 checkpoint on test-readiness.html.') ?></div>
+            <div class="kpi-val"><?= $rfEngaged ?></div>
+            <div class="kpi-sub">100% of engaged learners</div>
+          </div>
+
+          <div class="funnel-step step-2">
+            <div class="funnel-step-num">Step 2 &bull; Intent</div>
+            <div class="kpi-label">Recommendation CTA Clicks <?= infoTip('Learners who clicked Book a Mock Driving Test, Book an Assessment Lesson, or Enquire About Test Day Car Hire.') ?></div>
+            <div class="kpi-val"><?= $rfClick ?></div>
+            <div class="kpi-sub">Check &rarr; CTA rate: <strong><?= $rfClickRate ?></strong></div>
+          </div>
+
+          <div class="funnel-step step-3">
+            <div class="funnel-step-num">Step 3 &bull; Conversion</div>
+            <div class="kpi-label">Enquiries Sent <?= infoTip('Completed contact form submissions arriving from test-readiness.html.') ?></div>
+            <div class="kpi-val"><?= $rfSubmit ?></div>
+            <div class="kpi-sub">CTA &rarr; Form: <strong><?= $rfSubmitRate ?></strong> &bull; Overall: <strong><?= $rfOverall ?></strong></div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Readiness Tier</th>
+              <th>1. Started in Tier</th>
+              <th>2. Clicked Tier CTA</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ([
+              'building'     => '1–3 Checkpoints (Building Consistency)',
+              'almost_ready' => '4–5 Checkpoints (Almost Ready — Mock Test)',
+              'test_ready'   => '6/6 Checkpoints (Test-Ready — Test Day Hire)',
+            ] as $tKey => $tLabel): ?>
+              <tr>
+                <td><strong><?= htmlspecialchars($tLabel) ?></strong></td>
+                <td><?= (int)($readyFunnel['checklist_engaged'][$tKey] ?? 0) ?></td>
+                <td><?= (int)($readyFunnel['cta_click'][$tKey] ?? 0) ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+      
       <!-- ================================================================ -->
       <!-- SECTION 4: DIRECT LEADS BY INSTRUCTOR & TOP CONVERTING PAGES     -->
       <!-- ================================================================ -->
