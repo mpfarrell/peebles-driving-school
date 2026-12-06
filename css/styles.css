@@ -24,6 +24,7 @@
      18. Persistent Mobile Quick-Action Bar (< 768px)
      19. Test Centre Spotlights & Mock Test Pitch (test-routes.html)
      20. Accessibility Polish: Skip Link, Focus Rings & Reduced Motion
+     21. Show-Me / Tell-Me Progress Bar, Cards, Buttons (show-me-tell-me.html)
    ========================================================================== */
 
 /* ==========================================================================
@@ -1843,4 +1844,86 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+/* ==========================================================================
+   21. "Show Me, Tell Me" DVSA Exam Trainer (show-me-tell-me.html)
+   ========================================================================== */
+.smtm-toolbar {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.smtm-filters,
+.smtm-sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.smtm-progress-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding-top: 0.85rem;
+}
+
+.smtm-status-text {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--brand-brown);
+}
+
+.smtm-card-unconfident {
+  border-top: 4px solid var(--brand-terracotta);
+}
+
+.smtm-card-mastered {
+  border-top: 4px solid var(--brand-sage);
+  background-color: #FCFBF8;
+}
+
+.smtm-master-btn {
+  margin-left: auto;
+  padding: 0.25rem 0.7rem;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--brand-brown);
+  background-color: var(--bg-tint);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.smtm-master-btn:hover {
+  border-color: var(--brand-sage);
+  background-color: var(--brand-sage-light);
+}
+
+.smtm-master-btn.is-mastered {
+  background-color: var(--brand-sage);
+  border-color: var(--brand-sage);
+  color: #FFFFFF;
+}
+
+.smtm-answer-box {
+  width: 100%;
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--brand-sage);
+  border-radius: var(--radius-sm);
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.96rem;
+  line-height: 1.55;
 }

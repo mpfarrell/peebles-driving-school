@@ -527,4 +527,176 @@ document.addEventListener('DOMContentLoaded', () => {
   if (yearSpan) {
     yearSpan.textContent = new Date().getFullYear();
   }
+
+  // ========================================================================
+  // 10. Interactive "Show Me, Tell Me" DVSA Exam Trainer (show-me-tell-me.html)
+  // ========================================================================
+  const smtmGrid = document.getElementById('smtmGrid');
+  const smtmQuestions = window.PDS_SMTM_QUESTIONS;
+
+  if (smtmGrid && Array.isArray(smtmQuestions)) {
+    const filterButtons = document.querySelectorAll('[data-smtm-filter]');
+    const mockPairBtn = document.getElementById('smtmMockPairBtn');
+    const resetBtn = document.getElementById('smtmResetBtn');
+    const statusLabel = document.getElementById('smtmStatusLabel');
+    const confidenceBadge = document.getElementById('smtmConfidenceBadge');
+
+    const STORAGE_KEY = 'pds_smtm_confident';
+    let confidentSet = new Set();
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+      if (Array.isArray(saved)) confidentSet = new Set(saved);
+    } catch (e) {}
+
+    let activeFilter = 'all';
+    let mockSubset = null;
+
+    function saveConfident() {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(confidentSet)));
+      } catch (e) {}
+      if (confidenceBadge) {
+        confidenceBadge.textContent = `${confidentSet.size} / ${smtmQuestions.length} Marked Confident`;
+      }
+    }
+
+    function renderSmtmCards() {
+      const list = mockSubset
+        ? mockSubset
+        : smtmQuestions.filter((q) => activeFilter === 'all' || q.type === activeFilter);
+
+      if (statusLabel) {
+        if (mockSubset) {
+          statusLabel.textContent = 'Test-Day Simulation: 1 random "Tell Me" + 1 random "Show Me" question';
+        } else if (activeFilter === 'tell') {
+          statusLabel.textContent = 'Showing 14 "Tell Me" questions (asked before you start driving)';
+        } else if (activeFilter === 'show') {
+          statusLabel.textContent = 'Showing 7 "Show Me" questions (asked while driving)';
+        } else {
+          statusLabel.textContent = `Showing all ${smtmQuestions.length} official DVSA safety questions`;
+        }
+      }
+
+      smtmGrid.innerHTML = list.map((item) => {
+        const isTell = item.type === 'tell';
+        const badgeText = isTell ? `Tell Me #${item.number}` : `Show Me #${item.number}`;
+        const isMastered = confidentSet.has(item.id);
+        const answerId = `smtm-ans-${item.id}`;
+
+        return `
+          <article class="card ${isMastered ? 'card-accent-top smtm-card-mastered' : 'smtm-card-unconfident'}" data-smtm-id="${item.id}">
+            <div class="service-card-header">
+              <span class="eyebrow">${badgeText}</span>
+              <button type="button"
+                      class="smtm-master-btn${isMastered ? ' is-mastered' : ''}"
+                      data-smtm-master="${item.id}"
+                      aria-pressed="${isMastered ? 'true' : 'false'}">
+                ${isMastered ? '✓ Confident' : 'Mark Confident'}
+              </button>
+            </div>
+            <h3 style="font-size: 1.12rem; margin-bottom: 0.85rem;">${item.question}</h3>
+            <div id="${answerId}" class="smtm-answer-box" hidden>
+              <p style="margin: 0 0 0.5rem;"><strong>Model Answer:</strong> ${item.answer}</p>
+              <p style="margin: 0; font-size: 0.9rem; color: var(--text-muted);"><strong>Instructor Tip:</strong> ${item.tip}</p>
+            </div>
+            <div class="hero-actions" style="width: 100%;">
+              <button type="button"
+                      class="btn btn-sm btn-secondary"
+                      data-smtm-reveal="${answerId}"
+                      aria-expanded="false"
+                      aria-controls="${answerId}">
+                Reveal Model Answer &darr;
+              </button>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    smtmGrid.addEventListener('click', (e) => {
+      const revealBtn = e.target.closest('[data-smtm-reveal]');
+      if (revealBtn) {
+        const target = document.getElementById(revealBtn.getAttribute('data-smtm-reveal'));
+        if (!target) return;
+        const isOpen = revealBtn.getAttribute('aria-expanded') === 'true';
+        target.hidden = isOpen;
+        revealBtn.setAttribute('aria-expanded', String(!isOpen));
+        revealBtn.innerHTML = isOpen ? 'Reveal Model Answer &darr;' : 'Hide Answer &uarr;';
+        return;
+      }
+
+      const masterBtn = e.target.closest('[data-smtm-master]');
+      if (masterBtn) {
+        const qId = masterBtn.getAttribute('data-smtm-master');
+        if (confidentSet.has(qId)) {
+          confidentSet.delete(qId);
+        } else {
+          confidentSet.add(qId);
+        }
+        saveConfident();
+        renderSmtmCards();
+      }
+    });
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        mockSubset = null;
+        if (resetBtn) resetBtn.hidden = true;
+        activeFilter = btn.getAttribute('data-smtm-filter') || 'all';
+
+        filterButtons.forEach((b) => {
+          const isMatch = b === btn;
+          b.classList.toggle('is-active', isMatch);
+          b.classList.toggle('btn-sage', isMatch);
+          b.classList.toggle('btn-secondary', !isMatch);
+          b.setAttribute('aria-pressed', String(isMatch));
+        });
+        renderSmtmCards();
+      });
+    });
+
+    if (mockPairBtn) {
+      mockPairBtn.addEventListener('click', () => {
+        const tellPool = smtmQuestions.filter((q) => q.type === 'tell');
+        const showPool = smtmQuestions.filter((q) => q.type === 'show');
+        const randomTell = tellPool[Math.floor(Math.random() * tellPool.length)];
+        const randomShow = showPool[Math.floor(Math.random() * showPool.length)];
+        mockSubset = [randomTell, randomShow];
+
+        filterButtons.forEach((b) => {
+          b.classList.remove('is-active', 'btn-sage');
+          b.classList.add('btn-secondary');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        if (resetBtn) resetBtn.hidden = false;
+        renderSmtmCards();
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        mockSubset = null;
+        activeFilter = 'all';
+        resetBtn.hidden = true;
+        filterButtons.forEach((b) => {
+          const isAll = b.getAttribute('data-smtm-filter') === 'all';
+          b.classList.toggle('is-active', isAll);
+          b.classList.toggle('btn-sage', isAll);
+          b.classList.toggle('btn-secondary', !isAll);
+          b.setAttribute('aria-pressed', String(isAll));
+        });
+        renderSmtmCards();
+      });
+    }
+
+    // Initialise first filter button style & render
+    filterButtons.forEach((b) => {
+      if (b.getAttribute('data-smtm-filter') === 'all') {
+        b.classList.remove('btn-secondary');
+        b.classList.add('btn-sage');
+      }
+    });
+    saveConfident();
+    renderSmtmCards();
+  }
 });
+
