@@ -416,7 +416,13 @@
       <div class="footer-grid">
         <div>
           <div class="footer-brand-row">
-            <img src="images/pds-emblem.webp" alt="Peebles Driving School circular salmon crest" class="footer-emblem" width="72" height="72" loading="lazy">
+            <img src="images/pds-emblem.webp" 
+              aria-hidden="true"
+              alt="Peebles Driving School circular salmon crest" 
+              class="footer-emblem" 
+              width="72" 
+              height="72" 
+              loading="lazy">
             <div>
               <h4>Peebles Driving School</h4>
               <p>DVSA Approved Driving Instructors offering manual and automatic lessons across Peebles and the Scottish Borders.</p>
@@ -458,13 +464,23 @@
     </div>
   </footer>`;
 
-  // Inject Header & Footer into Page Placeholders
-  const headerTarget = document.getElementById('global-header');
-  if (headerTarget) {
-    headerTarget.outerHTML = headerHTML;
+// Ensure <main> has an anchor ID and tabindex="-1" so Skip Link moves keyboard focus cleanly
+  const mainEl = document.querySelector('main');
+  if (mainEl) {
+    if (!mainEl.id) {
+      mainEl.id = 'main-content';
+    }
+    mainEl.setAttribute('tabindex', '-1');
   }
 
-const footerTarget = document.getElementById('global-footer');
+  // Inject Skip Link, Header & Footer into Page Placeholders
+  const headerTarget = document.getElementById('global-header');
+  if (headerTarget) {
+    const skipTarget = mainEl ? `#${mainEl.id}` : '#main-content';
+    headerTarget.outerHTML = `<a href="${skipTarget}" class="skip-link">Skip to main content</a>\n` + headerHTML;
+  }
+
+  const footerTarget = document.getElementById('global-footer');
   if (footerTarget) {
     footerTarget.outerHTML = footerHTML;
   }

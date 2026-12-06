@@ -1626,3 +1626,67 @@ textarea.form-control {
     cursor: pointer;
   }
 }
+
+/* ==========================================================================
+   17. Accessibility Polish: Skip Link, Focus Rings & Reduced Motion
+   ========================================================================== */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 1rem;
+  z-index: 2000;
+  padding: 0.65rem 1.1rem;
+  background-color: var(--brand-brown);
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 0.9rem;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  transition: top 0.16s ease;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+  outline: 3px solid var(--brand-terracotta);
+  outline-offset: 2px;
+}
+
+main:focus {
+  outline: none;
+}
+
+/* Crisp keyboard focus rings across buttons, links, form fields & toggles */
+.btn:focus-visible,
+.nav-link:focus-visible,
+.dropdown-toggle:focus-visible,
+.nav-toggle:focus-visible,
+.selector-choice:focus-visible,
+.promo-more-toggle:focus-visible,
+.promo-rules summary:focus-visible,
+.mqb-btn:focus-visible,
+.mqb-close:focus-visible,
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--brand-terracotta);
+  outline-offset: 2px;
+}
+
+/* Respect OS-level reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

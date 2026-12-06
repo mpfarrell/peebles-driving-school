@@ -108,11 +108,15 @@
 <!-- Hero Section with Responsive Peebles Image -->
     <section class="hero">
       <div class="hero-media">
-        <picture>
-          <source media="(max-width: 767px)" srcset="images/peebles-hero-mobile.jpg">
-          <source media="(min-width: 768px)" srcset="images/peebles-hero-desktop.jpg">
-          <img src="images/peebles-hero-desktop.jpg" alt="Scenic view of Peebles in the Scottish Borders">
-        </picture>
+<picture>
+       <source media="(max-width: 767px)" srcset="images/peebles-hero-mobile.jpg">
+       <source media="(min-width: 768px)" srcset="images/peebles-hero-desktop.jpg">
+       <img src="images/peebles-hero-desktop.jpg"
+            alt="Scenic view of Peebles in the Scottish Borders"
+            width="1600"
+            height="900"
+            fetchpriority="high">
+     </picture>
         <div class="hero-overlay" aria-hidden="true"></div>
 
         <div class="container hero-inner">
@@ -199,7 +203,12 @@
     <section class="section" style="padding-top: 1.5rem; padding-bottom: 3rem;">
       <div class="container">
         <div class="card book-callout">
-          <img src="images/book-cover.jpg" alt="Practice Makes Perfect: A Guide for the Supervising Driver book cover" class="book-cover-thumb" loading="lazy">
+          <img src="images/book-cover.jpg"
+            alt="Practice Makes Perfect: A Guide for the Supervising Driver book cover"
+            class="book-cover-thumb"
+            width="160"
+            height="240"
+            loading="lazy">
           <div>
             <span class="eyebrow">Private Practice Guide</span>
             <h3 style="margin-bottom: 0.4rem;">Practice Makes Perfect: A Guide for the Supervising Driver</h3>
