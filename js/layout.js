@@ -2,12 +2,13 @@
 // js/layout.js — Site-Wide Configuration & Shared Layout for Peebles Driving School
 //
 // QUICK MAINTENANCE GUIDE:
-//   - Section 1: Browser tab favicons (no edits normally needed)
-//   - Section 2: Lesson prices (edit numbers in PDS_PRICES to update all pages)
-//   - Section 3: Areas covered (edit values in PDS_AREAS to add/remove areas from main page)
-//   - Section 4: Homepage special offer banner (edit window.PDS_OFFER to run/stop promos)
-//   - Section 5: Trustpilot review widget (edit window.PDS_TRUSTPILOT to toggle/paste snippet)
-//   - Section 6: Top navigation menu & footer links (edit headerHTML / footerHTML)
+//   - Section 1: Browser tab favicons & Apple touch icons
+//   - Section 2: Centralised lesson prices (edit PDS_PRICES to update all pages)
+//   - Section 3: Coverage areas list (edit PDS_AREAS to update index.html tags)
+//   - Section 4: Special offer banner renderer (reads data from js/offers.js)
+//   - Section 5: Self-hosted Google reviews renderer (reads data from js/reviews.js)
+//   - Section 6: Shared site header, skip-to-content link & footer navigation
+//   - Section 7: Persistent mobile quick-action bar (< 768px viewports)
 // ==========================================================================
 
 (function () {
@@ -38,7 +39,7 @@
 
   // ========================================================================
   // 2. Centralised Lesson Pricing (Updates Services & Terms of Business)
-  // HOW TO EDIT: Change the numbers below (do not include the £ sign).
+  //    HOW TO EDIT: Change the numbers below (do not include the £ sign).
   // ========================================================================
   const PDS_PRICES = {
     hourly: 45,          // Standard 60-minute lesson rate (referenced in Terms of Business)
@@ -62,7 +63,7 @@
 
   // ========================================================================
   // 3. Coverage Areas List (Populates <div class="area-tags"> on index.html)
-  // HOW TO EDIT: Add, edit, or remove town names inside single quotes ('...').
+  //    HOW TO EDIT: Add, edit, or remove town names inside single quotes ('...').
   // ========================================================================
   const PDS_AREAS = [
     'Peebles',
@@ -86,7 +87,6 @@
   // ========================================================================
   // 4. Special Offer Banner Renderer (Reads data from js/offers.js)
   // ========================================================================
-  
   const promoTarget = document.getElementById('promo-banner');
   const offerHelpers = window.PDS_OFFER_HELPERS;
 
@@ -96,7 +96,9 @@
     if (liveOffers.length > 0) {
       const cardsHTML = liveOffers.map(function (offer, idx) {
         const moreBodyId = `promo-more-body-${idx}`;
+        const actionId = `promo-actions-${idx}`;
 
+        // Optional terms & conditions popover
         const rulesHTML = (offer.rules && offer.rules.length)
           ? `<details class="promo-rules">
                <summary aria-label="View offer terms and rules">
@@ -111,13 +113,15 @@
              </details>`
           : '';
 
+        // Expandable "Read more..." copy
         const moreParagraphs = String(offer.moreText || '')
           .trim()
           .split(/\n\s*\n|\n/)
           .map(p => p.trim())
           .filter(Boolean);
 
-        const moreHTML = moreParagraphs.length
+        const hasMore = moreParagraphs.length > 0;
+        const moreHTML = hasMore
           ? `<div id="${moreBodyId}" class="promo-more-body" hidden>
                ${moreParagraphs.map(p => `<p>${p}</p>`).join('')}
              </div>
@@ -126,8 +130,9 @@
              </button>`
           : '';
 
+        // Claim Offer CTA buttons (gated behind "Read more..." when expandable copy exists)
         const buttonsHTML = (offer.buttons && offer.buttons.length)
-          ? `<div class="promo-card-action">
+          ? `<div id="${actionId}" class="promo-card-action"${hasMore ? ' hidden' : ''}>
                ${offer.buttons.map(btn => {
                  const btnClass = btn.style === 'sage'
                    ? 'btn btn-sage'
@@ -163,19 +168,23 @@
           </div>
         </section>`;
 
-      // Wire up all "Read more..." toggles
+      // Wire up "Read more..." toggles, reveal gated Claim buttons & track Step 1
       document.querySelectorAll('.promo-more-toggle').forEach(function (toggle) {
         toggle.addEventListener('click', function () {
           const targetBody = document.getElementById(toggle.getAttribute('aria-controls'));
+          const card = toggle.closest('.promo-card');
+          const actionGroup = card ? card.querySelector('.promo-card-action') : null;
           if (!targetBody) return;
-          const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
 
+          const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
           if (isExpanded) {
             targetBody.hidden = true;
+            if (actionGroup) actionGroup.hidden = true;
             toggle.setAttribute('aria-expanded', 'false');
             toggle.innerHTML = 'Read more&hellip; &darr;';
           } else {
             targetBody.hidden = false;
+            if (actionGroup) actionGroup.hidden = false;
             toggle.setAttribute('aria-expanded', 'true');
             toggle.innerHTML = 'Show less &uarr;';
             offerHelpers.trackEvent(toggle.getAttribute('data-offer-id'), 'read_more');
@@ -183,7 +192,7 @@
         });
       });
 
-      // Track "Claim Offer" button clicks per offer ID
+      // Track Step 2 ("Claim Offer" button clicks)
       document.querySelectorAll('[data-offer-claim]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           offerHelpers.trackEvent(
@@ -203,9 +212,11 @@
 
   if (revData) {
     const overallStars = revData.renderStars(revData.stars);
-    const countLabel = revData.totalCount === 1 ? '1 review on Google' : `${revData.totalCount} reviews on Google`;
+    const countLabel = revData.totalCount === 1
+      ? '1 review on Google'
+      : `${revData.totalCount} reviews on Google`;
 
-    // 1. Inject Floating Hero Rating Card on index.html
+    // A. Inject Floating Hero Rating Card on index.html
     const heroBadgeTarget = document.getElementById('hero-rating-badge');
     if (heroBadgeTarget && revData.active) {
       heroBadgeTarget.outerHTML = `
@@ -219,7 +230,7 @@
         </a>`;
     }
 
-    // 2. Populate Banner Eyebrow & Top "Leave a Review" Link on reviews.html
+    // B. Populate Banner Eyebrow & "Leave a Review" CTA on reviews.html
     const bannerEyebrow = document.getElementById('reviews-banner-eyebrow');
     if (bannerEyebrow) {
       bannerEyebrow.textContent = `${revData.rating} ${overallStars} Rated on Google`;
@@ -230,7 +241,7 @@
       googleCta.href = revData.googleProfileUrl;
     }
 
-    // 3. Render Paginated Native Review Cards on reviews.html with Auto "See more" / "See less"
+    // C. Render Paginated Native Review Cards on reviews.html
     const reviewsGridTarget = document.getElementById('reviews-grid');
     const paginationTarget = document.getElementById('reviews-pagination');
 
@@ -360,7 +371,7 @@
   }
 
   // ========================================================================
-  // 6. Shared Site Header & Footer Navigation (Injected into All Pages)
+  // 6. Shared Site Header, Skip Link & Footer Navigation (All Pages)
   // ========================================================================
   const currentPage = window.location.pathname.split('/').pop() || 'index.html';
 
@@ -394,7 +405,13 @@
             </ul>
           </li>
           <li><a href="instructor-training.html" class="nav-link${isActive(['instructor-training.html'])}">ADI Training</a></li>
-          <li><a href="resources.html" class="nav-link${isActive(['resources.html'])}">Resources</a></li>
+          <li class="dropdown">
+            <button class="dropdown-toggle${isActive(['resources.html', 'test-routes.html'])}" aria-expanded="false">Resources ▾</button>
+            <ul class="dropdown-menu">
+              <li><a href="resources.html" class="${isActive(['resources.html']).trim()}">Useful Links &amp; Guides</a></li>
+              <li><a href="test-routes.html" class="${isActive(['test-routes.html']).trim()}">Test Route Guidance</a></li>
+            </ul>
+          </li>
           <li class="dropdown">
             <button class="dropdown-toggle${isActive(['terms-of-business.html', 'cancellation-and-no-show-policy.html', 'privacy-policy.html'])}" aria-expanded="false">Policies ▾</button>
             <ul class="dropdown-menu">
@@ -416,12 +433,11 @@
       <div class="footer-grid">
         <div>
           <div class="footer-brand-row">
-            <img src="images/pds-emblem.webp" 
-              aria-hidden="true"
-              alt="Peebles Driving School circular salmon crest" 
-              class="footer-emblem" 
-              width="72" 
-              height="72" 
+            <img src="images/pds-emblem.webp"
+              alt="Peebles Driving School circular salmon crest"
+              class="footer-emblem"
+              width="72"
+              height="72"
               loading="lazy">
             <div>
               <h4>Peebles Driving School</h4>
@@ -445,6 +461,7 @@
             <li><a href="martin.html">Martin — Instructor Profile</a></li>
             <li><a href="instructor-training.html">ADI Instructor Training</a></li>
             <li><a href="resources.html">Learner Resources</a></li>
+            <li><a href="test-routes.html">Test Route Guidance</a></li>
             <li><a href="contact-us.html">Contact &amp; Enquiries</a></li>
           </ul>
         </div>
@@ -464,7 +481,7 @@
     </div>
   </footer>`;
 
-// Ensure <main> has an anchor ID and tabindex="-1" so Skip Link moves keyboard focus cleanly
+  // Ensure <main> has an anchor ID and tabindex="-1" so Skip Link moves keyboard focus cleanly
   const mainEl = document.querySelector('main');
   if (mainEl) {
     if (!mainEl.id) {

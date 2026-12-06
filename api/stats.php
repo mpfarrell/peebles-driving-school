@@ -1,11 +1,23 @@
 <?php
-// api/stats.php — Password-protected analytics dashboard for Peebles Driving School
+// ============================================================================
+// api/stats.php — Password-Protected Conversion & Funnel Analytics Dashboard
+//
+// STRUCTURE:
+//   1. Session Authentication & Password Verification (via api/config.php)
+//   2. Helper Functions (Offer Metadata Parser, Tooltip Badge, Date Formatter)
+//   3. Metrics Loading & Sample Preview Fallback Data
+//   4. Dashboard View (HTML / CSS / Client-Side Filtering & Sorting)
+//      - Section 1 (#sec-overview):    Site-Wide Lead Overview KPIs
+//      - Section 2 (#sec-offers):      Special Offer 3-Step Funnels
+//      - Section 3 (#sec-mock-funnel): Test Route Spotlight 3-Step Funnel
+//      - Section 4 (#sec-leads):       Direct Leads by Instructor & Top Pages
+// ============================================================================
 session_start();
 
 $LOGO_PATH = '../images/PDS-logo-transparent.png';
 
 // ============================================================================
-// Security — Load password from api/config.php (not in version control)
+// 1. Security — Load Password from api/config.php (Excluded from Git)
 // ============================================================================
 $configFile     = __DIR__ . '/config.php';
 $config         = file_exists($configFile) ? require $configFile : [];
@@ -35,8 +47,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {
 $isAuthed = !empty($_SESSION['pds_stats_auth']);
 
 // ============================================================================
-// Helper: Parse offer metadata from ../js/offers.js
+// 2. Helper Functions
 // ============================================================================
+
+/**
+ * Parse offer definitions (ID, name, start/expiry dates, active flag) from ../js/offers.js.
+ */
 function loadOffersMetadata(string $jsPath): array {
     $catalog = [];
     if (!file_exists($jsPath)) {
@@ -70,13 +86,17 @@ function loadOffersMetadata(string $jsPath): array {
     return $catalog;
 }
 
-// Helper: Render accessible hover/focus tooltip badge
+/**
+ * Render an accessible hover/keyboard-focus "?" tooltip badge.
+ */
 function infoTip(string $text): string {
     $safe = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     return '<span class="info-tip" tabindex="0" role="img" aria-label="' . $safe . '" data-tip="' . $safe . '">?</span>';
 }
 
-// Helper: Format YYYY-MM-DD into "DD Mmm YYYY"
+/**
+ * Format an ISO date string (YYYY-MM-DD) into "D Mmm YYYY" (e.g. "6 Dec 2026").
+ */
 function formatHumanDate(string $ymd, string $fallback = ''): string {
     if ($ymd === '') {
         return $fallback;
@@ -85,13 +105,16 @@ function formatHumanDate(string $ymd, string $fallback = ''): string {
     return $dt ? $dt->format('j M Y') : $ymd;
 }
 
-$offerCatalog    = [];
-$metrics         = [];
-$siteMetrics     = [];
-$isDummyOffers   = false;
-$isDummySite     = false;
-$todayStr        = gmdate('Y-m-d');
-$hasLogo         = file_exists(__DIR__ . '/' . $LOGO_PATH);
+// ============================================================================
+// 3. Load Metrics JSON Files & Populate Sample Data if Empty
+// ============================================================================
+$offerCatalog  = [];
+$metrics       = [];
+$siteMetrics   = [];
+$isDummyOffers = false;
+$isDummySite   = false;
+$todayStr      = gmdate('Y-m-d');
+$hasLogo       = file_exists(__DIR__ . '/' . $LOGO_PATH);
 
 if ($isAuthed) {
     $offerCatalog = loadOffersMetadata(__DIR__ . '/../js/offers.js');
@@ -116,7 +139,7 @@ if ($isAuthed) {
     $d2  = gmdate('Y-m-d', strtotime('-3 days'));
     $d10 = gmdate('Y-m-d', strtotime('-12 days'));
 
-    // Dummy fallback for offers
+    // Sample preview fallback for Special Offers (replaced automatically once live metrics exist)
     if (empty($metrics)) {
         $isDummyOffers = true;
         if (!empty($offerCatalog)) {
@@ -151,7 +174,7 @@ if ($isAuthed) {
         }
     }
 
-    // Dummy fallback for site-wide direct leads
+    // Sample preview fallback for Site-Wide Leads & Mock Test Spotlight Funnel
     if (empty($siteMetrics)) {
         $isDummySite = true;
         $siteMetrics = [
@@ -161,14 +184,22 @@ if ($isAuthed) {
                 'form_submit' => 11,
             ],
             'by_instructor' => [
-                'ian'    => ['whatsapp' => 10, 'phone' => 5, 'form_submit' => 5],
-                'martin' => ['whatsapp' => 9,  'phone' => 3, 'form_submit' => 6],
+                'ian'          => ['whatsapp' => 10, 'phone' => 5, 'form_submit' => 5],
+                'adi_training' => ['whatsapp' => 2,  'phone' => 1, 'form_submit' => 2],
+                'martin'       => ['whatsapp' => 9,  'phone' => 3, 'form_submit' => 6],
+                'mock_test'    => ['whatsapp' => 3,  'phone' => 1, 'form_submit' => 4],
             ],
             'by_page' => [
-                'contact-us.html' => ['whatsapp' => 9, 'phone' => 4, 'form_submit' => 11],
-                'index.html'      => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 0],
-                'martin.html'     => ['whatsapp' => 3, 'phone' => 1, 'form_submit' => 0],
-                'ian.html'        => ['whatsapp' => 3, 'phone' => 1, 'form_submit' => 0],
+                'contact-us.html'  => ['whatsapp' => 9, 'phone' => 4, 'form_submit' => 11],
+                'index.html'       => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 0],
+                'test-routes.html' => ['whatsapp' => 3, 'phone' => 1, 'form_submit' => 0],
+                'martin.html'      => ['whatsapp' => 2, 'phone' => 1, 'form_submit' => 0],
+                'ian.html'         => ['whatsapp' => 1, 'phone' => 0, 'form_submit' => 0],
+            ],
+            'mock_funnel' => [
+                'spotlight_open' => ['total' => 24, 'peebles' => 14, 'galashiels' => 10],
+                'cta_click'      => ['total' => 9,  'peebles' => 5,  'galashiels' => 3, 'general' => 1],
+                'form_submit'    => ['total' => 4,  'peebles' => 2,  'galashiels' => 1, 'general' => 1],
             ],
             'daily' => [
                 $todayStr => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 3],
@@ -181,7 +212,7 @@ if ($isAuthed) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -654,6 +685,9 @@ if ($isAuthed) {
 <body>
   <div class="wrap">
     <?php if (!$isAuthed): ?>
+      <!-- ================================================================ -->
+      <!-- LOGIN VIEW                                                       -->
+      <!-- ================================================================ -->
       <div class="card login-box">
         <div class="login-header">
           <?php if ($hasLogo): ?>
@@ -675,6 +709,7 @@ if ($isAuthed) {
       </div>
     <?php else: ?>
       <?php
+        // Prepare and sort Special Offer campaign cards
         $nonLiveCount  = 0;
         $preparedCards = [];
 
@@ -714,15 +749,27 @@ if ($isAuthed) {
             return strcmp($startB, $startA);
         });
 
-        // Site-wide totals
-        $waTotal     = (int)($siteMetrics['totals']['whatsapp'] ?? 0);
-        $phoneTotal  = (int)($siteMetrics['totals']['phone'] ?? 0);
-        $formTotal   = (int)($siteMetrics['totals']['form_submit'] ?? 0);
-        $allLeads    = $waTotal + $phoneTotal + $formTotal;
-        $instLeads   = $siteMetrics['by_instructor'] ?? [];
-        $pageLeads   = $siteMetrics['by_page'] ?? [];
+        // Site-wide totals & breakdowns
+        $waTotal    = (int)($siteMetrics['totals']['whatsapp'] ?? 0);
+        $phoneTotal = (int)($siteMetrics['totals']['phone'] ?? 0);
+        $formTotal  = (int)($siteMetrics['totals']['form_submit'] ?? 0);
+        $allLeads   = $waTotal + $phoneTotal + $formTotal;
+        $instLeads  = $siteMetrics['by_instructor'] ?? [];
+        $pageLeads  = $siteMetrics['by_page'] ?? [];
+
+        // Test Route Spotlight 3-step funnel metrics
+        $mockFunnel   = $siteMetrics['mock_funnel'] ?? [];
+        $mfOpen       = (int)($mockFunnel['spotlight_open']['total'] ?? 0);
+        $mfClick      = (int)($mockFunnel['cta_click']['total'] ?? 0);
+        $mfSubmit     = (int)($mockFunnel['form_submit']['total'] ?? 0);
+        $mfClickRate  = $mfOpen > 0 ? round(($mfClick / $mfOpen) * 100) . '%' : '—';
+        $mfSubmitRate = $mfClick > 0 ? round(($mfSubmit / $mfClick) * 100) . '%' : '—';
+        $mfOverall    = $mfOpen > 0 ? round(($mfSubmit / $mfOpen) * 100) . '%' : '—';
       ?>
 
+      <!-- ================================================================ -->
+      <!-- DASHBOARD HEADER & STICKY SECTION NAVIGATION                     -->
+      <!-- ================================================================ -->
       <div class="topbar">
         <div class="brand-group">
           <?php if ($hasLogo): ?>
@@ -739,12 +786,14 @@ if ($isAuthed) {
         </div>
       </div>
 
-      <!-- Sticky Section Navigation Bar -->
       <nav class="section-nav" aria-label="Dashboard Sections">
         <div class="nav-tabs">
           <a href="#sec-overview" class="nav-tab is-active">Overview</a>
           <a href="#sec-offers" class="nav-tab">
             Offer Funnels <span class="nav-badge"><?= count($preparedCards) ?></span>
+          </a>
+          <a href="#sec-mock-funnel" class="nav-tab">
+            Mock Test Funnel <span class="nav-badge"><?= $mfOpen ?></span>
           </a>
           <a href="#sec-leads" class="nav-tab">
             Direct Leads &amp; Pages <span class="nav-badge"><?= $allLeads ?></span>
@@ -755,15 +804,15 @@ if ($isAuthed) {
 
       <?php if ($isDummyOffers || $isDummySite): ?>
         <div class="dummy-banner" role="status">
-          <strong>Preview Mode (Sample Data):</strong> Real visitor interactions will replace sample figures automatically as soon as visitors expand offers, tap WhatsApp/phone links, or submit the contact form.
+          <strong>Preview Mode (Sample Data):</strong> Real visitor interactions will replace sample figures automatically as soon as visitors expand offers, open test route spotlights, tap WhatsApp/phone links, or submit the contact form.
         </div>
       <?php endif; ?>
 
       <!-- ================================================================ -->
-      <!-- SECTION 1: SITE-WIDE OVERVIEW                                    -->
+      <!-- SECTION 1: SITE-WIDE LEAD OVERVIEW                               -->
       <!-- ================================================================ -->
       <div id="sec-overview" class="section-heading">
-        <h2>Site-Wide Lead Overview (All Time) <?= infoTip('Combined high-intent contact actions recorded across all pages of peeblesdrivingschool.com. Deduplicated once per browser session per channel.') ?></h2>
+        <h2>1. Site-Wide Lead Overview (All Time) <?= infoTip('Combined high-intent contact actions recorded across all pages of peeblesdrivingschool.com. Deduplicated once per browser session per channel.') ?></h2>
       </div>
 
       <div class="card is-terracotta">
@@ -792,10 +841,10 @@ if ($isAuthed) {
       </div>
 
       <!-- ================================================================ -->
-      <!-- SECTION 2: SPECIAL OFFER 3-STEP FUNNELS                          -->
+      <!-- SECTION 2: SPECIAL OFFER 3-STEP CONVERSION FUNNELS               -->
       <!-- ================================================================ -->
       <div id="sec-offers" class="section-heading">
-        <h2>Special Offer Conversion Funnels <?= infoTip('Tracks the full 3-step journey: Step 1 (visitor expands Read more…), Step 2 (clicks Claim Offer), and Step 3 (submits the pre-filled enquiry form).') ?></h2>
+        <h2>2. Special Offer Conversion Funnels <?= infoTip('Tracks the full 3-step journey: Step 1 (visitor expands Read more…), Step 2 (clicks Claim Offer), and Step 3 (submits the pre-filled enquiry form).') ?></h2>
       </div>
 
       <div class="controls-bar" role="region" aria-label="Filter and Sort Offer Funnels">
@@ -874,14 +923,14 @@ if ($isAuthed) {
                 <span class="field-label">Offer:</span><?= htmlspecialchars((string)$card['name']) ?>
               </h3>
               <div class="offer-meta">
-              <span>
-               <span class="field-label">Start:</span>
-               <strong><?= htmlspecialchars(formatHumanDate((string)$card['startDate'], 'Immediate')) ?></strong>
-             </span>
-             <span>
-               <span class="field-label">Expires:</span>
-               <strong><?= htmlspecialchars(formatHumanDate((string)$card['expiryDate'], 'None')) ?></strong>
-             </span>
+                <span>
+                  <span class="field-label">Start:</span>
+                  <strong><?= htmlspecialchars(formatHumanDate((string)$card['startDate'], 'Immediate')) ?></strong>
+                </span>
+                <span>
+                  <span class="field-label">Expires:</span>
+                  <strong><?= htmlspecialchars(formatHumanDate((string)$card['expiryDate'], 'None')) ?></strong>
+                </span>
                 <span class="status-pill <?= $card['statusClass'] ?>"><?= $card['statusLabel'] ?></span>
               </div>
             </div>
@@ -933,12 +982,12 @@ if ($isAuthed) {
                 </thead>
                 <tbody data-daily-body>
                   <?php foreach (array_slice($daily, 0, 14, true) as $date => $counts): ?>
-                  <tr>
-                    <td><?= htmlspecialchars(formatHumanDate((string)$date)) ?></td>
-                    <td><?= (int)($counts['read_more'] ?? 0) ?></td>
-                    <td><?= (int)($counts['claim'] ?? 0) ?></td>
-                    <td><?= (int)($counts['form_submit'] ?? 0) ?></td>
-                  </tr>
+                    <tr>
+                      <td><?= htmlspecialchars(formatHumanDate((string)$date)) ?></td>
+                      <td><?= (int)($counts['read_more'] ?? 0) ?></td>
+                      <td><?= (int)($counts['claim'] ?? 0) ?></td>
+                      <td><?= (int)($counts['form_submit'] ?? 0) ?></td>
+                    </tr>
                   <?php endforeach; ?>
                 </tbody>
               </table>
@@ -947,18 +996,75 @@ if ($isAuthed) {
         <?php endforeach; ?>
       </div>
 
-<!-- ================================================================ -->
-      <!-- SECTION 3: DIRECT LEADS BY INSTRUCTOR & TOP CONVERTING PAGES     -->
+      <!-- ================================================================ -->
+      <!-- SECTION 3: TEST ROUTE SPOTLIGHT GATED FUNNEL (test-routes.html)  -->
+      <!-- ================================================================ -->
+      <div id="sec-mock-funnel" class="section-heading">
+        <h2>3. Test Route Spotlight Funnel (test-routes.html) <?= infoTip('Tracks learners who expand a Peebles or Galashiels coaching spotlight, click a Mock Test CTA button, and submit the pre-filled enquiry form.') ?></h2>
+      </div>
+
+      <div class="card">
+        <div class="funnel-grid">
+          <div class="funnel-step step-1">
+            <div class="funnel-step-num">Step 1 &bull; Engagement</div>
+            <div class="kpi-label">Spotlights Opened <?= infoTip('Learners who expanded either the Peebles or Galashiels coaching checkpoints on test-routes.html.') ?></div>
+            <div class="kpi-val"><?= $mfOpen ?></div>
+            <div class="kpi-sub">100% of engaged learners</div>
+          </div>
+
+          <div class="funnel-step step-2">
+            <div class="funnel-step-num">Step 2 &bull; Intent</div>
+            <div class="kpi-label">Mock CTA Clicks <?= infoTip('Learners who clicked a "Book a Mock Test" or "Enquire About a Mock Test" button on test-routes.html.') ?></div>
+            <div class="kpi-val"><?= $mfClick ?></div>
+            <div class="kpi-sub">Open &rarr; CTA rate: <strong><?= $mfClickRate ?></strong></div>
+          </div>
+
+          <div class="funnel-step step-3">
+            <div class="funnel-step-num">Step 3 &bull; Conversion</div>
+            <div class="kpi-label">Mock Enquiries Sent <?= infoTip('Completed contact form submissions arriving from Test Route Guidance mock test links.') ?></div>
+            <div class="kpi-val"><?= $mfSubmit ?></div>
+            <div class="kpi-sub">CTA &rarr; Form: <strong><?= $mfSubmitRate ?></strong> &bull; Overall: <strong><?= $mfOverall ?></strong></div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Test Centre / Source</th>
+              <th>1. Spotlight Opened</th>
+              <th>2. Mock CTA Clicked</th>
+              <th>3. Form Submitted</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ([
+              'peebles'    => 'Peebles Test Centre',
+              'galashiels' => 'Galashiels Test Centre',
+              'general'    => 'Bottom Pitch Card (All Centres)',
+            ] as $cKey => $cLabel): ?>
+              <tr>
+                <td><strong><?= htmlspecialchars($cLabel) ?></strong></td>
+                <td><?= $cKey === 'general' ? '—' : (int)($mockFunnel['spotlight_open'][$cKey] ?? 0) ?></td>
+                <td><?= (int)($mockFunnel['cta_click'][$cKey] ?? 0) ?></td>
+                <td><?= (int)($mockFunnel['form_submit'][$cKey] ?? 0) ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- SECTION 4: DIRECT LEADS BY INSTRUCTOR & TOP CONVERTING PAGES     -->
       <!-- ================================================================ -->
       <div id="sec-leads" class="section-heading">
-        <h2>Direct Leads &amp; Top Converting Pages <?= infoTip('Shows which instructor visitors are contacting (Ian vs. Martin) and which pages generate the most WhatsApp, phone, and form leads.') ?></h2>
+        <h2>4. Direct Leads &amp; Top Converting Pages <?= infoTip('Shows which instructor visitors are contacting (Ian vs. Martin) and which pages generate the most WhatsApp, phone, and form leads.') ?></h2>
       </div>
 
       <div class="grid-2">
         <!-- Card A: Breakdown by Instructor -->
         <div class="card">
           <h3 class="offer-title" style="margin-bottom: 0.65rem;">
-            Leads by Instructor <?= infoTip('Compares direct WhatsApp taps, phone call taps, and email enquiries routed to Ian vs. Martin. Note: Ian’s main row includes 100% of his leads; the indented ADI / PDI row is a subset breakout, not an extra total.') ?>
+            Leads by Instructor <?= infoTip('Compares direct WhatsApp taps, phone call taps, and email enquiries routed to Ian vs. Martin. Note: Ian’s and Martin’s main rows include 100% of their leads; the indented rows are subset breakouts, not extra totals.') ?>
           </h3>
           <table>
             <thead>
@@ -974,7 +1080,8 @@ if ($isAuthed) {
               <?php foreach ([
                 'ian'          => 'Ian (All Manual & ADI)',
                 'adi_training' => '↳ ADI / PDI Training Enquiries',
-                'martin'       => 'Martin (Automatic)'
+                'martin'       => 'Martin (Automatic)',
+                'mock_test'    => '↳ Mock Test Enquiries (All)',
               ] as $key => $label): ?>
                 <?php
                   $row = $instLeads[$key] ?? ['whatsapp' => 0, 'phone' => 0, 'form_submit' => 0];
@@ -987,6 +1094,8 @@ if ($isAuthed) {
                     <strong><?= htmlspecialchars($label) ?></strong>
                     <?php if ($key === 'adi_training'): ?>
                       <?= infoTip('Subset of Ian’s leads above that came specifically from the ADI Instructor Training page or ADI enquiry links. Already included in Ian’s main row total.') ?>
+                    <?php elseif ($key === 'mock_test'): ?>
+                      <?= infoTip('Subset of Ian’s and Martin’s leads above that originated from Test Route Guidance or Mock Test enquiry links (WhatsApp, phone, or form). Already included in each instructor’s main row total.') ?>
                     <?php endif; ?>
                   </td>
                   <td><?= $w ?></td>
@@ -1041,6 +1150,9 @@ if ($isAuthed) {
         </div>
       </div>
 
+      <!-- ================================================================ -->
+      <!-- CLIENT-SIDE DASHBOARD INTERACTIVITY (TABS, FILTERS & SORTING)    -->
+      <!-- ================================================================ -->
       <script>
         (function () {
           const container     = document.getElementById('offersContainer');
@@ -1050,7 +1162,7 @@ if ($isAuthed) {
           const emptyNotice   = document.getElementById('allNonLiveNotice');
           const navTabs       = document.querySelectorAll('.nav-tab');
 
-          // Highlight active section tab on click & scroll
+          // 1. Highlight active sticky navigation tab on click
           navTabs.forEach(function (tab) {
             tab.addEventListener('click', function () {
               navTabs.forEach(t => t.classList.remove('is-active'));
@@ -1058,7 +1170,7 @@ if ($isAuthed) {
             });
           });
 
-          // Sliding Pill Toggle for Scheduled / Expired Offers
+          // 2. Sliding Pill Toggle for Scheduled / Expired Offer Cards
           if (nonLiveSwitch) {
             const nonLiveCards = document.querySelectorAll('.card.is-nonlive');
             nonLiveSwitch.addEventListener('change', function () {
@@ -1072,8 +1184,8 @@ if ($isAuthed) {
               }
             });
           }
-          
-          // Date Formatting Helper
+
+          // 3. Date Formatting Helper ("YYYY-MM-DD" -> "D Mmm YYYY")
           const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
           function formatHumanDate(ymd) {
             const parts = String(ymd).split('-');
@@ -1085,7 +1197,7 @@ if ($isAuthed) {
             return `${day} ${MONTHS_SHORT[monthIdx]} ${year}`;
           }
 
-          // Date Window Filter
+          // 4. Activity Window Filter for Special Offer Cards
           function applyDateFilter() {
             const rangeVal = dateSelect ? dateSelect.value : 'all';
             const cutoff = new Date();
@@ -1161,14 +1273,14 @@ if ($isAuthed) {
                 } else {
                   tbody.innerHTML = slice.map(function (d) {
                     const row = daily[d] || {};
-                    return `<tr><td>${d}</td><td>${Number(row.read_more || 0)}</td><td>${Number(row.claim || 0)}</td><td>${Number(row.form_submit || 0)}</td></tr>`;
+                    return `<tr><td>${formatHumanDate(d)}</td><td>${Number(row.read_more || 0)}</td><td>${Number(row.claim || 0)}</td><td>${Number(row.form_submit || 0)}</td></tr>`;
                   }).join('');
                 }
               }
             });
           }
 
-          // Sort Campaigns
+          // 5. Sort Special Offer Cards
           function applySort() {
             if (!container || !sortSelect) return;
             const mode = sortSelect.value;
