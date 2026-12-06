@@ -4,7 +4,7 @@
 //
 // STRUCTURE:
 //   1. Session Authentication & Password Verification (via api/config.php)
-//   2. Helper Functions (Offer Metadata Parser, Tooltip Badge, Date Formatter)
+//   2. Helper Functions (Offer & Instructor JS Parsers, Tooltip Badge, Dates)
 //   3. Metrics Loading & Sample Preview Fallback Data
 //   4. Dashboard View (HTML / CSS / Client-Side Filtering & Sorting)
 //      - Section 1 (#sec-overview):    Site-Wide Lead Overview KPIs
@@ -87,6 +87,44 @@ function loadOffersMetadata(string $jsPath): array {
 }
 
 /**
+ * Parse instructor definitions (ID, name, roleLabel, active flag) from ../js/instructors.js.
+ * Keeps dashboard instructor labels & historical leaver records in sync with the frontend registry.
+ */
+function loadInstructorsMetadata(string $jsPath): array {
+    $catalog = [];
+    if (!file_exists($jsPath)) {
+        return [
+            'ian'    => ['name' => 'Ian',    'roleLabel' => 'Manual Tuition & ADI Training', 'active' => true],
+            'martin' => ['name' => 'Martin', 'roleLabel' => 'Automatic Tuition',             'active' => true],
+        ];
+    }
+
+    $js = file_get_contents($jsPath);
+    $js = preg_replace('/\/\*[\s\S]*?\*\//', '', $js);
+
+    if (preg_match('/window\.PDS_INSTRUCTORS\s*=\s*\[([\s\S]*?)\];/', $js, $arrayMatch)) {
+        preg_match_all('/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/', $arrayMatch[1], $blocks);
+        foreach ($blocks[0] as $block) {
+            $id        = preg_match('/\bid\s*:\s*[\'"]([^\'"]+)[\'"]/', $block, $m) ? $m[1] : '';
+            $name      = preg_match('/\bname\s*:\s*[\'"]([^\'"]+)[\'"]/', $block, $m) ? $m[1] : '';
+            $roleLabel = preg_match('/\broleLabel\s*:\s*[\'"]([^\'"]+)[\'"]/', $block, $m) ? $m[1] : '';
+            $active    = preg_match('/\bactive\s*:\s*(true|false)/i', $block, $m)
+                ? (strtolower($m[1]) === 'true')
+                : true;
+
+            if ($id !== '') {
+                $catalog[$id] = [
+                    'name'      => $name !== '' ? $name : ucfirst($id),
+                    'roleLabel' => $roleLabel,
+                    'active'    => $active,
+                ];
+            }
+        }
+    }
+    return $catalog;
+}
+
+/**
  * Render an accessible hover/keyboard-focus "?" tooltip badge.
  */
 function infoTip(string $text): string {
@@ -108,18 +146,20 @@ function formatHumanDate(string $ymd, string $fallback = ''): string {
 // ============================================================================
 // 3. Load Metrics JSON Files & Populate Sample Data if Empty
 // ============================================================================
-$offerCatalog  = [];
-$metrics       = [];
-$siteMetrics   = [];
-$isDummyOffers = false;
-$isDummySite   = false;
-$todayStr      = gmdate('Y-m-d');
-$hasLogo       = file_exists(__DIR__ . '/' . $LOGO_PATH);
+$offerCatalog      = [];
+$instructorCatalog = [];
+$metrics           = [];
+$siteMetrics       = [];
+$isDummyOffers     = false;
+$isDummySite       = false;
+$todayStr          = gmdate('Y-m-d');
+$hasLogo           = file_exists(__DIR__ . '/' . $LOGO_PATH);
 
 if ($isAuthed) {
-    $offerCatalog = loadOffersMetadata(__DIR__ . '/../js/offers.js');
-    $metricsFile  = __DIR__ . '/offer-metrics.json';
-    $siteFile     = __DIR__ . '/site-metrics.json';
+    $offerCatalog      = loadOffersMetadata(__DIR__ . '/../js/offers.js');
+    $instructorCatalog = loadInstructorsMetadata(__DIR__ . '/../js/instructors.js');
+    $metricsFile       = __DIR__ . '/offer-metrics.json';
+    $siteFile          = __DIR__ . '/site-metrics.json';
 
     if (file_exists($metricsFile)) {
         $decoded = json_decode((string)file_get_contents($metricsFile), true);
@@ -757,6 +797,51 @@ if ($isAuthed) {
         $instLeads  = $siteMetrics['by_instructor'] ?? [];
         $pageLeads  = $siteMetrics['by_page'] ?? [];
 
+        // Build dynamic instructor rows from js/instructors.js + any historical leaver keys
+        $subsetKeys = ['adi_training', 'mock_test'];
+        $instructorDisplayRows = [];
+
+        foreach ($instructorCatalog as $instId => $instMeta) {
+            $hasRecordedData = isset($instLeads[$instId]);
+            if (!$instMeta['active'] && !$hasRecordedData) {
+                continue;
+            }
+            $label = $instMeta['name'];
+            if ($instMeta['roleLabel'] !== '') {
+                $label .= ' (' . $instMeta['roleLabel'] . ')';
+            }
+            if (!$instMeta['active']) {
+                $label .= ' [Inactive]';
+            }
+            $instructorDisplayRows[$instId] = [
+                'label' => $label,
+                'tip'   => '',
+            ];
+            // Place ADI Training subset immediately beneath Ian
+            if ($instId === 'ian') {
+                $instructorDisplayRows['adi_training'] = [
+                    'label' => '↳ ADI / PDI Training Enquiries',
+                    'tip'   => 'Subset of Ian’s leads above that came specifically from the ADI Instructor Training page or ADI enquiry links. Already included in Ian’s main row total.',
+                ];
+            }
+        }
+
+        // Include any uncatalogued historical instructor keys from site-metrics.json
+        foreach ($instLeads as $recordedKey => $counts) {
+            if (!isset($instructorDisplayRows[$recordedKey]) && !in_array($recordedKey, $subsetKeys, true) && $recordedKey !== 'general') {
+                $instructorDisplayRows[$recordedKey] = [
+                    'label' => ucfirst((string)$recordedKey) . ' [Historical]',
+                    'tip'   => '',
+                ];
+            }
+        }
+
+        // Append Mock Test subset row at the bottom
+        $instructorDisplayRows['mock_test'] = [
+            'label' => '↳ Mock Test Enquiries (All)',
+            'tip'   => 'Subset of instructor leads above that originated from Test Route Guidance or Mock Test enquiry links (WhatsApp, phone, or form). Already included in each instructor’s main row total.',
+        ];
+
         // Test Route Spotlight 3-step funnel metrics
         $mockFunnel   = $siteMetrics['mock_funnel'] ?? [];
         $mfOpen       = (int)($mockFunnel['spotlight_open']['total'] ?? 0);
@@ -823,12 +908,12 @@ if ($isAuthed) {
             <div class="kpi-sub">All channels combined</div>
           </div>
           <div class="kpi">
-            <div class="kpi-label">WhatsApp Taps <?= infoTip('Visitors who clicked a WhatsApp message button for Ian or Martin on any page.') ?></div>
+            <div class="kpi-label">WhatsApp Taps <?= infoTip('Visitors who clicked a WhatsApp message button for an instructor on any page.') ?></div>
             <div class="kpi-val" style="color: var(--whatsapp);"><?= $waTotal ?></div>
             <div class="kpi-sub"><?= $allLeads > 0 ? round(($waTotal / $allLeads) * 100) . '% of total leads' : '—' ?></div>
           </div>
           <div class="kpi">
-            <div class="kpi-label">Phone Call Taps <?= infoTip('Visitors who tapped a clickable telephone number link (tel:) to call Ian or Martin.') ?></div>
+            <div class="kpi-label">Phone Call Taps <?= infoTip('Visitors who tapped a clickable telephone number link (tel:) to call an instructor.') ?></div>
             <div class="kpi-val"><?= $phoneTotal ?></div>
             <div class="kpi-sub"><?= $allLeads > 0 ? round(($phoneTotal / $allLeads) * 100) . '% of total leads' : '—' ?></div>
           </div>
@@ -962,8 +1047,9 @@ if ($isAuthed) {
             <?php if (!empty($byInst)): ?>
               <div class="kpis" style="margin-bottom: 1rem;">
                 <?php foreach ($byInst as $inst => $count): ?>
+                  <?php $instDisplayName = $instructorCatalog[$inst]['name'] ?? ucfirst((string)$inst); ?>
                   <div class="kpi" data-kpi-inst="<?= htmlspecialchars((string)$inst) ?>">
-                    <div class="kpi-label">Claims for <?= htmlspecialchars(ucfirst((string)$inst)) ?> <?= infoTip('Total Claim Offer clicks directed specifically to ' . ucfirst((string)$inst) . ' (all-time total).') ?></div>
+                    <div class="kpi-label">Claims for <?= htmlspecialchars($instDisplayName) ?> <?= infoTip('Total Claim Offer clicks directed specifically to ' . $instDisplayName . ' (all-time total).') ?></div>
                     <div class="kpi-val"><?= (int)$count ?></div>
                   </div>
                 <?php endforeach; ?>
@@ -1057,14 +1143,14 @@ if ($isAuthed) {
       <!-- SECTION 4: DIRECT LEADS BY INSTRUCTOR & TOP CONVERTING PAGES     -->
       <!-- ================================================================ -->
       <div id="sec-leads" class="section-heading">
-        <h2>4. Direct Leads &amp; Top Converting Pages <?= infoTip('Shows which instructor visitors are contacting (Ian vs. Martin) and which pages generate the most WhatsApp, phone, and form leads.') ?></h2>
+        <h2>4. Direct Leads &amp; Top Converting Pages <?= infoTip('Shows which instructor visitors are contacting and which pages generate the most WhatsApp, phone, and form leads.') ?></h2>
       </div>
 
       <div class="grid-2">
         <!-- Card A: Breakdown by Instructor -->
         <div class="card">
           <h3 class="offer-title" style="margin-bottom: 0.65rem;">
-            Leads by Instructor <?= infoTip('Compares direct WhatsApp taps, phone call taps, and email enquiries routed to Ian vs. Martin. Note: Ian’s and Martin’s main rows include 100% of their leads; the indented rows are subset breakouts, not extra totals.') ?>
+            Leads by Instructor <?= infoTip('Compares direct WhatsApp taps, phone call taps, and email enquiries routed to each instructor. Main rows include 100% of each instructor’s leads; indented rows are subset breakouts, not extra totals.') ?>
           </h3>
           <table>
             <thead>
@@ -1077,12 +1163,7 @@ if ($isAuthed) {
               </tr>
             </thead>
             <tbody>
-              <?php foreach ([
-                'ian'          => 'Ian (All Manual & ADI)',
-                'adi_training' => '↳ ADI / PDI Training Enquiries',
-                'martin'       => 'Martin (Automatic)',
-                'mock_test'    => '↳ Mock Test Enquiries (All)',
-              ] as $key => $label): ?>
+              <?php foreach ($instructorDisplayRows as $key => $metaRow): ?>
                 <?php
                   $row = $instLeads[$key] ?? ['whatsapp' => 0, 'phone' => 0, 'form_submit' => 0];
                   $w = (int)($row['whatsapp'] ?? 0);
@@ -1091,11 +1172,9 @@ if ($isAuthed) {
                 ?>
                 <tr>
                   <td>
-                    <strong><?= htmlspecialchars($label) ?></strong>
-                    <?php if ($key === 'adi_training'): ?>
-                      <?= infoTip('Subset of Ian’s leads above that came specifically from the ADI Instructor Training page or ADI enquiry links. Already included in Ian’s main row total.') ?>
-                    <?php elseif ($key === 'mock_test'): ?>
-                      <?= infoTip('Subset of Ian’s and Martin’s leads above that originated from Test Route Guidance or Mock Test enquiry links (WhatsApp, phone, or form). Already included in each instructor’s main row total.') ?>
+                    <strong><?= htmlspecialchars($metaRow['label']) ?></strong>
+                    <?php if ($metaRow['tip'] !== ''): ?>
+                      <?= infoTip($metaRow['tip']) ?>
                     <?php endif; ?>
                   </td>
                   <td><?= $w ?></td>

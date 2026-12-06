@@ -8,21 +8,22 @@ This guide covers how the website is put together, its built-in SEO features, an
 
 ## 📁 1. How the Website is Organised
 
-You do not need to edit multiple HTML pages when changing prices, coverage towns, reviews, or special offers. Those details are stored in central configuration files inside the `js/` folder and automatically update across the whole site:
+You do not need to edit multiple HTML pages when changing prices, coverage towns, instructors, reviews, or special offers. Those details are stored in central configuration files inside the `js/` folder and automatically update across the whole site:
 
 ```text
-├── index.html                           # Home page
+├── index.html                           # Home page & Manual vs. Automatic selector
 ├── services.html                        # Lesson types, prices & Pass Plus
 ├── ian.html                             # Ian Cross profile (Manual & ADI Training)
-├── martin.html                          # Martin Farrell profile (Automatic & Calendly)
+├── martin.html                          # Martin Farrell profile (Automatic EV)
 ├── instructor-training.html             # Become a Driving Instructor (ADI Part 1, 2 & 3)
 ├── reviews.html                         # Pupil reviews page
 ├── resources.html                       # Learner links & Ian's book
+├── test-routes.html                     # Peebles & Galashiels Test Route Guidance
 ├── contact-us.html                      # Direct phone/WhatsApp cards & enquiry form
 ├── terms-of-business.html               # Terms of Business
 ├── cancellation-and-no-show-policy.html # 24-hour Cancellation Policy
 ├── privacy-policy.html                  # Privacy & Dashcam Notice
-├── send-message.php                     # Handles enquiry form emails
+├── send-message.php                     # Handles enquiry form emails & instructor routing
 ├── robots.txt                           # Search engine crawler instructions
 ├── sitemap.xml                          # Page directory for Google
 ├── .htaccess                            # Website speed caching & HTTPS rules
@@ -31,15 +32,16 @@ You do not need to edit multiple HTML pages when changing prices, coverage towns
 ├── fonts/                               # Locally hosted Nunito font files
 ├── images/                              # Photos, logos & browser icons
 ├── js/
+│   ├── instructors.js                   # 👉 EDIT HERE for Instructors, Skills & Phone/WhatsApp
 │   ├── layout.js                        # 👉 EDIT HERE for Prices & Areas Covered
 │   ├── offers.js                        # 👉 EDIT HERE for Special Offers
 │   ├── reviews.js                       # 👉 EDIT HERE for Google Reviews & Star Rating
-│   └── main.js                          # Navigation menus & form behaviour
+│   └── main.js                          # Navigation menus, selector, funnels & form behaviour
 └── api/
     ├── .htaccess                        # Locks down private data files
     ├── config.php                       # Stats dashboard password (kept off GitHub)
-    ├── track.php                        # Anonymous offer click counter
-    └── stats.php                        # Password-protected Offer Stats viewer
+    ├── track.php                        # Zero-PII conversion & funnel counter
+    └── stats.php                        # Password-protected Conversion & Funnel Dashboard
 ```
 
 ---
@@ -53,10 +55,10 @@ You do not need to edit multiple HTML pages when changing prices, coverage towns
 ### 🏷️ A. Updating Lesson Prices
 **File to edit:** `js/layout.js`
 
-Prices on `services.html` are controlled centrally so you only have to change a number in one place.
+Prices on `services.html` and `terms-of-business.html` are controlled centrally so you only have to change a number in one place.
 
-1. Open `js/layout.js` and look near the top for the `PRICES` (or `data-price`) section.
-2. Update the text inside the quotes for the service you want to change (for example, changing `'£45'` to `'£48'`).
+1. Open `js/layout.js` and look near Section 2 for `const PDS_PRICES = { ... }`.
+2. Update the number for the service you want to change (do not include the `£` sign—for example, changing `hourly: 45` to `hourly: 48`). Note that `testHire` automatically calculates as `2 × hourly`.
 3. Save `js/layout.js` and upload it to `public_html/js/` on GoDaddy.
 4. Refresh `services.html` in your browser to confirm the new price badge appears.
 
@@ -67,12 +69,12 @@ Prices on `services.html` are controlled centrally so you only have to change a 
 
 The town pills shown in the *"Areas We Cover"* section on the Home page come from a single list.
 
-1. Open `js/layout.js` and locate the `AREAS_COVERED` list (e.g., `['Peebles', 'Innerleithen', 'Walkerburn', ...]`).
+1. Open `js/layout.js` and locate `const PDS_AREAS = [ ... ]` in Section 3.
 2. To **add** a town, add a comma after the last item and type the new name in single quotes: `'Carlops'`.
 3. To **remove** a town, delete its name and quotes along with its trailing comma.
 4. Save `js/layout.js` and upload it to `public_html/js/` on GoDaddy.
 
-> **💡 SEO Tip:** If you add a major new town, also add it to the `areaServed` list near the top of `index.html` so Google picks it up in local search results.
+> **💡 SEO Tip:** If you add a major new town, also add it to the `areaServed` list in the `<script type="application/ld+json">` block near the top of `index.html` so Google picks it up in local search results.
 
 ---
 
@@ -99,48 +101,72 @@ Special offers appear automatically on the Home page and pre-fill the enquiry fo
    * **`rules:`** Bullet points shown when a visitor taps *Offer Terms & Rules*.
 3. Save `js/offers.js` and upload it to `public_html/js/` on GoDaddy.
 
-#### 📊 Checking Offer Performance
-* Visit **`https://www.peeblesdrivingschool.com/api/stats.php`** and enter your stats password.
-* You can sort campaigns by **Start Date**, **Most Claimed**, or **Most Viewed**, filter by time window (*Last 7 Days*, *Last Month*, etc.), and toggle **Show Scheduled / Expired** to view upcoming or past offers.
+> **ℹ️ Don't delete expired offers:** Keep expired offers inside `js/offers.js` (either let `expiryDate` pass naturally or set `active: false`) so `api/stats.php` can still display their historical campaign names and funnel metrics.
 
 ---
 
 ### ⭐ D. Adding New Pupil Reviews & Updating Google Rating
 **File to edit:** `js/reviews.js`
 
-The floating badge on the Home page with the overall score (5.0) and number of stars being displayed is **not** calculated but set in the **`reviews.js`** file near the top. If the actual rating changes on Google, these value needs to be manually updated. 
-* **`rating: 5.0`**       - the average rating given across all the Google reviews.
-* **`stars: 5`**          - will display ⭐⭐⭐⭐⭐ on the home page, reducing this will adjust the number of stars shown.
+The floating badge on the Home page with the overall score (`5.0`) and star count is configured near the top of **`js/reviews.js`**. If your rating or review count changes on Google, update these values manually:
+* **`rating: 5.0`** — Average rating displayed on the Home page badge and Reviews banner.
+* **`stars: 5`** — Number of gold stars rendered (`1` to `5`).
+* **`totalCount: 9`** — Total review count shown on the Home page badge.
 
-> 📌 **Review Bomb:** If the review score is tanking and we no longer want to display (due to malicious activity) setting **`active: false`** will result in the badge not being added to the Home page when it loads.
+> 📌 **Emergency Hide Toggle:** Setting **`active: false`** at the top of `js/reviews.js` hides the floating rating badge on the Home page immediately without affecting `reviews.html`.
 
-Adding a new 5-star review updates both the floating rating badge on the Home page and the paginated reviews grid on `reviews.html`.
+Adding a new 5-star review updates the paginated reviews grid on `reviews.html`:
 
-1. Open `js/reviews.js`.
-2. At the top of the file, update `reviewCount` (e.g., change `9` to `10`) and `ratingScore` if needed.
-3. Scroll to the `REVIEWS` list and copy an existing review block:
+1. Open `js/reviews.js` and increment `totalCount` at the top.
+2. Scroll to `items: [ ... ]` and copy an existing review block:
    ```javascript
    {
      author: 'Pupil Name',
      date: 'December 2026',
-     rating: 5,
-     instructor: 'Martin', // or 'Ian'
-     text: 'Paste the review text here. Avoid single quotes inside the text, or write them as \' instead.'
+     stars: 5,
+     category: 'Automatic Pass', // e.g. 'Manual Pass', 'Automatic Pass', 'ADI Training'
+     text: `Paste the review text here using backticks so apostrophes and multi-line paragraphs work cleanly.`
    },
    ```
-4. Paste it at the **top** of the list so the newest review appears first on the website.
-5. Save `js/reviews.js` and upload it to `public_html/js/` on GoDaddy.
-
-> **⚠️ Watch out for apostrophes:** Review text should be wrapped in a backtick character (`) as that will avoid any markup issues with apostrophes or long reviews that span multiple lines. 
-
-> **ℹ️ Don't remove old offers** - Once an offer has expired do not remove it from offers.js as that will remove the ability to analyse the engagement metrics for the campaign Just set **`active: false`** for the offer and it will no longer display but will still be reported in the Offer Engagement Stats page.
+3. Paste it at the **top** of `items` so the newest review appears first.
+4. Save `js/reviews.js` and upload it to `public_html/js/` on GoDaddy.
 
 ---
 
-### 🔐 E. Changing the Stats Dashboard Password
-**File to edit:** `api/config.php` *(stored locally and on GoDaddy only — never uploaded to GitHub)*
+### 🧑‍🏫 E. Managing Instructors (Joiners, Leavers & Skill Changes)
+**Primary file:** `js/instructors.js` (plus `send-message.php` for email routing)
 
-1. Open `api/config.php` on your computer (or directly in GoDaddy File Manager under `public_html/api/config.php`).
+The top navigation menu, footer links, mobile quick-action bar, Home page Manual vs. Automatic selector, `contact-us.html` dropdown, and `api/stats.php` dashboard all read dynamically from **`js/instructors.js`**.
+
+#### 1. Adding a New Instructor (Joiner)
+1. **`js/instructors.js`:** Copy an existing instructor block inside `window.PDS_INSTRUCTORS = [ ... ];`, set a unique lowercase `id` (e.g., `'sarah'`), set `active: true`, and fill in `name`, `fullName`, `skills`, `roleLabel`, `shortTag`, `car`, `phoneDisplay`, `phoneIntl`, `profileUrl`, and `defaultWhatsAppText`.
+2. **Prepare Headshot Image (`images/[id].webp`):**
+   * **Format:** `.webp` (save at ~80–85% quality for fast mobile loading)
+   * **Dimensions & Aspect Ratio:** `4:5` portrait orientation — **`800 × 1000 px`** (minimum `680 × 850 px` for crisp Retina rendering inside the `340px`-wide `.headshot-frame`)
+   * **File Size:** Keep under **`150 KB`**
+   * **Framing & Composition:** Head-and-shoulders portrait with natural outdoor or neutral background; keep eyes in the upper third of the frame so `object-position: center top` never clips the top of the head
+   * **HTML Attributes:** Set `width` and `height` to match the actual pixel dimensions of your saved file (e.g. `width="800" height="1000"` for an `800 × 1000 px` image) so the browser reserves the exact `4:5` space before loading and prevents layout shift (CLS). *(Note: Avoid `loading="lazy"` on the main profile headshot since it sits above the fold on desktop.)*
+3. **Profile Page:** Duplicate `martin.html` → `[id].html` (e.g., `sarah.html`), update the bio, vehicle details, headshot image (`images/[id].webp`), `<title>`, and `<link rel="canonical">`.
+4. **`send-message.php`:** Add their `id`, `name`, and `email` to `$INSTRUCTOR_ROUTES` so contact form enquiries deliver to their inbox.
+5. **`sitemap.xml`:** Add `<loc>https://www.peeblesdrivingschool.com/[id].html</loc>`.
+6. **Upload:** Upload `js/instructors.js`, `[id].html`, `send-message.php`, and `sitemap.xml` to GoDaddy.
+
+#### 2. Removing an Instructor (Leaver)
+1. **`js/instructors.js`:** Change `active: false` on their entry. **Do not delete their object**—keeping it with `active: false` hides them from all menus, contact dropdowns, and the mobile quick-action bar while preserving their name and phone attribution in `api/stats.php`.
+2. **`send-message.php`:** Remove their entry from `$INSTRUCTOR_ROUTES` (and update `$FALLBACK_INSTRUCTOR` if needed). Any cached form submission will automatically route to `$FALLBACK_INSTRUCTOR`.
+3. **Retire Old Profile URL:** Remove `[id].html` from `sitemap.xml` and add a `301` redirect in `.htaccess` (`Redirect 301 /[id].html /index.html`) so old Google links land cleanly on the Home page.
+
+#### 3. Updating Instructor Skills (e.g., Adding Automatic or ADI Training)
+1. **`js/instructors.js`:** Update their `skills` array (any combination of `'manual'`, `'automatic'`, and `'adi'`), plus `roleLabel`, `shortTag`, and `car`. The Home page gearbox selector and navigation labels update automatically.
+2. **Profile & Services Pages:** Update their bio on `[id].html` and `services.html` if their vehicle or training offering has changed.
+
+---
+
+### 🔐 F. Changing the Stats Dashboard Password & Checking Metrics
+* **Dashboard URL:** `https://www.peeblesdrivingschool.com/api/stats.php`
+* **Password File:** `api/config.php` *(stored locally and on GoDaddy only — excluded from Git via `.gitignore`)*
+
+1. Open `api/config.php` on your computer (or via GoDaddy File Manager in `public_html/api/config.php`).
 2. Update the password string:
    ```php
    <?php
@@ -152,15 +178,16 @@ Adding a new 5-star review updates both the floating rating badge on the Home pa
 
 ---
 
-### ✨ F. Need Something New? (Feature Requests)
-Anything outside the updates above—such as adding a new page, changing the colour scheme, adding a new service card, or modifying how the contact form or booking tools behave—should be treated as a **Feature Request** and built on a dedicated Git branch (`feature/...`) before uploading to GoDaddy.
+### ✨ G. Need Something New? (Feature Requests)
+Anything outside the updates above—such as adding a new page, changing the colour scheme, or modifying how the booking tools behave—should be treated as a **Feature Request** and built on a dedicated Git branch (`feature/...`) before merging into `main` and uploading to GoDaddy.
 
 ---
 
 ## 🔍 3. Built-In SEO & Privacy Features
 
 * **Local Business Schema (`DrivingSchool` JSON-LD):** Embedded in `index.html` so Google understands your Peebles location, service towns across the Scottish Borders, and 5.0-star rating.
-* **Canonical Tags (`<link rel="canonical">`):** Added to all 11 pages so Google always indexes the clean, primary page URL.
+* **Breadcrumb Schema (`BreadcrumbList` JSON-LD):** Embedded in `test-routes.html` so search engines index the Resources → Test Route Guidance hierarchy.
+* **Canonical Tags (`<link rel="canonical">`):** Added to all public pages so Google always indexes the clean, primary page URL.
 * **Social Sharing Previews (Open Graph & Twitter Cards):** Ensures clean titles, descriptions, and preview images when links are shared on WhatsApp or Facebook.
-* **Search Engine Directory (`sitemap.xml` & `robots.txt`):** Guides Google to all 11 public pages while keeping `/api/` private.
-* **Zero Third-Party Tracking & Self-Hosted Fonts:** Nunito fonts are served directly from `/fonts/` with zero calls to Google, and offer engagement stats are recorded anonymously without cookies or IP addresses.
+* **Search Engine Directory (`sitemap.xml` & `robots.txt`):** Guides Google to all public pages while keeping `/api/` private.
+* **Zero Third-Party Tracking & Self-Hosted Fonts:** Nunito fonts are served directly from `/fonts/` with zero calls to Google, and conversion metrics are recorded anonymously without cookies or IP addresses. Consequently, no cookie policy is required. 

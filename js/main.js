@@ -3,10 +3,10 @@
 //
 // TABLE OF CONTENTS:
 //   1. Mobile Navigation Drawer & Dropdown Accordions
-//   2. Interactive Manual vs. Automatic Selector (index.html)
-//   3. Contact Form Setup: URL Pre-fills, Spam Timer & Status Banners
+//   2. Interactive Manual vs. Automatic Selector (Reads js/instructors.js)
+//   3. Contact Form Setup: Instructor Sync, URL Pre-fills & Status Banners
 //   4. Conversion Tracking Helper & Contact Form Submission Logging
-//   5. Delegated Click Tracking (WhatsApp & Phone Taps Across All Pages)
+//   5. Delegated Click Tracking (WhatsApp & Phone Taps via js/instructors.js)
 //   6. Special Offer Popover Outside-Click Dismiss
 //   7. Test Route Spotlight Gated Funnel (test-routes.html)
 //   8. Responsive Button Width Equalizer Across Grids & Card Rows
@@ -16,6 +16,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search);
   const currentPageName = window.location.pathname.split('/').pop() || 'index.html';
+  const instHelpers = window.PDS_INSTRUCTOR_HELPERS;
 
   // ========================================================================
   // 1. Mobile Navigation Drawer & Dropdown Accordions (All Pages)
@@ -39,7 +40,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const parent = btn.closest('.dropdown');
       const isOpen = parent.classList.contains('is-open');
 
-      // Close any other open dropdown first
       document.querySelectorAll('.dropdown.is-open').forEach((other) => {
         if (other !== parent) {
           other.classList.remove('is-open');
@@ -69,56 +69,106 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ========================================================================
-  // 2. Interactive Manual vs. Automatic Selector (index.html)
+  // 2. Interactive Manual vs. Automatic Selector (Reads js/instructors.js)
   // ========================================================================
   const selectorRoot = document.getElementById('transmission-selector');
   const resultBox = document.getElementById('selector-result');
 
-  const recommendations = {
-    manual: {
-      title: 'Recommended: Manual Driving Lessons with Ian',
-      copy: 'Passing in a manual gives you a full Category B licence to drive both manual and automatic cars. Ian brings 20+ years of Borders instruction experience to help you master clutch control and hill starts.',
-      primaryHref: 'contact-us.html?instructor=ian&type=manual#enquiry-form',
-      primaryLabel: 'Enquire About Manual Lessons',
-      secondaryHref: 'ian.html',
-      secondaryLabel: 'Meet Ian'
-    },
-    automatic: {
-      title: 'Recommended: Electric Automatic Lessons with Martin',
-      copy: 'Learning in Martin’s Renault Zoe electric automatic removes gear changes and stalling completely — letting you focus 100% on road awareness, roundabouts, and Peebles/Galashiels test routes.',
-      primaryHref: 'contact-us.html?instructor=martin&type=automatic#enquiry-form',
-      primaryLabel: 'Enquire About Automatic Lessons',
-      secondaryHref: 'martin.html',
-      secondaryLabel: 'Meet Martin'
-    },
-    unsure: {
-      title: 'Recommended: Switch Smoothly to Electric Automatic with Martin',
-      copy: 'Many learners who struggled with gears in a manual pass quickly once they switch to electric automatic. You keep all your existing road knowledge while enjoying smooth, clutch-free driving.',
-      primaryHref: 'contact-us.html?instructor=martin&type=switch#enquiry-form',
-      primaryLabel: 'Chat with Martin About Switching',
-      secondaryHref: 'martin.html',
-      secondaryLabel: 'Meet Martin'
+  function buildSkillRecommendation(skillKey) {
+    const isManual = skillKey === 'manual';
+    const matching = instHelpers ? instHelpers.getBySkill(isManual ? 'manual' : 'automatic') : [];
+
+    // Fallback if js/instructors.js is unavailable
+    if (matching.length === 0) {
+      return isManual
+        ? {
+            title: 'Recommended: Manual Driving Lessons with Ian',
+            copy: 'Passing in a manual gives you a full Category B licence to drive both manual and automatic cars. Ian brings 20+ years of Borders instruction experience to help you master clutch control and hill starts.',
+            actions: [
+              { href: 'contact-us.html?instructor=ian&type=manual#enquiry-form', label: 'Enquire About Manual Lessons', primary: true },
+              { href: 'ian.html', label: 'Meet Ian', primary: false }
+            ]
+          }
+        : {
+            title: skillKey === 'unsure'
+              ? 'Recommended: Switch Smoothly to Electric Automatic with Martin'
+              : 'Recommended: Electric Automatic Lessons with Martin',
+            copy: skillKey === 'unsure'
+              ? 'Many learners who struggled with gears in a manual pass quickly once they switch to electric automatic. You keep all your existing road knowledge while enjoying smooth, clutch-free driving.'
+              : 'Learning in Martin’s Renault Zoe electric automatic removes gear changes and stalling completely — letting you focus 100% on road awareness, roundabouts, and Peebles/Galashiels test routes.',
+            actions: [
+              { href: 'contact-us.html?instructor=martin&type=' + (skillKey === 'unsure' ? 'switch' : 'automatic') + '#enquiry-form', label: skillKey === 'unsure' ? 'Chat with Martin About Switching' : 'Enquire About Automatic Lessons', primary: true },
+              { href: 'martin.html', label: 'Meet Martin', primary: false }
+            ]
+          };
     }
-  };
+
+    const namesList = matching.map(i => i.name).join(' or ');
+    const leadInst = matching[0];
+    const typeQuery = skillKey === 'unsure' ? 'switch' : skillKey;
+
+    if (matching.length === 1) {
+      const title = isManual
+        ? `Recommended: Manual Driving Lessons with ${leadInst.name}`
+        : skillKey === 'unsure'
+          ? `Recommended: Switch Smoothly to Automatic with ${leadInst.name}`
+          : `Recommended: Automatic Lessons with ${leadInst.name}`;
+
+      const copy = isManual
+        ? `Passing in a manual gives you a full Category B licence to drive both manual and automatic cars. ${leadInst.name} teaches in a ${leadInst.car} across Peebles and Galashiels test routes.`
+        : skillKey === 'unsure'
+          ? `Many learners who struggled with gears in a manual pass quickly once they switch to automatic. Learn in ${leadInst.name}’s ${leadInst.car} with zero clutch or stalling stress.`
+          : `Learning in ${leadInst.name}’s ${leadInst.car} removes gear changes and stalling completely — letting you focus 100% on road awareness, roundabouts, and local test routes.`;
+
+      return {
+        title,
+        copy,
+        actions: [
+          { href: `contact-us.html?instructor=${leadInst.id}&type=${typeQuery}#enquiry-form`, label: `Enquire with ${leadInst.name}`, primary: true },
+          { href: leadInst.profileUrl, label: `Meet ${leadInst.name}`, primary: false }
+        ]
+      };
+    }
+
+    // Multiple active instructors offer this gearbox
+    return {
+      title: isManual
+        ? `Recommended: Manual Driving Lessons (${namesList})`
+        : skillKey === 'unsure'
+          ? `Recommended: Switch to Automatic (${namesList})`
+          : `Recommended: Automatic Driving Lessons (${namesList})`,
+      copy: isManual
+        ? `Passing in a manual gives you a full Category B licence to drive both manual and automatic cars. Both ${namesList} offer manual tuition across Peebles and the Scottish Borders.`
+        : `Learning in an automatic removes gear changes and stalling completely — letting you focus 100% on road awareness and local test routes with ${namesList}.`,
+      actions: matching.map((inst, idx) => ({
+        href: `contact-us.html?instructor=${inst.id}&type=${typeQuery}#enquiry-form`,
+        label: `Enquire with ${inst.name}`,
+        primary: idx === 0
+      }))
+    };
+  }
 
   if (selectorRoot && resultBox) {
     const choiceButtons = selectorRoot.querySelectorAll('.selector-choice');
     choiceButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.getAttribute('data-choice');
-        const rec = recommendations[key];
+        const rec = buildSkillRecommendation(key);
         if (!rec) return;
 
         choiceButtons.forEach((b) => b.classList.remove('is-selected'));
         btn.classList.add('is-selected');
+
+        const buttonsHTML = rec.actions.map(act =>
+          `<a href="${act.href}" class="btn ${act.primary ? 'btn-primary' : 'btn-secondary'} btn-sm">${act.label}${act.primary ? ' &rarr;' : ''}</a>`
+        ).join('\n            ');
 
         resultBox.hidden = false;
         resultBox.innerHTML = `
           <h3>${rec.title}</h3>
           <p>${rec.copy}</p>
           <div class="hero-actions">
-            <a href="${rec.primaryHref}" class="btn btn-primary btn-sm">${rec.primaryLabel} &rarr;</a>
-            <a href="${rec.secondaryHref}" class="btn btn-secondary btn-sm">${rec.secondaryLabel}</a>
+            ${buttonsHTML}
           </div>
         `;
         resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -127,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ========================================================================
-  // 3. Contact Form Setup: URL Pre-fills, Spam Timer & Status Banners
+  // 3. Contact Form Setup: Instructor Sync, URL Pre-fills & Status Banners
   // ========================================================================
   const contactForm = document.getElementById('contactForm');
   const formStatus = document.getElementById('formStatus');
@@ -147,13 +197,38 @@ document.addEventListener('DOMContentLoaded', () => {
     formLoadedField.value = Math.floor(Date.now() / 1000);
   }
 
-  // Pre-select instructor dropdown via URL query (?instructor=ian or ?instructor=martin)
-  if (instructorSelect && (instructorParam === 'ian' || instructorParam === 'martin')) {
-    instructorSelect.value = instructorParam;
+  // Sync #instructor dropdown options with active instructors from js/instructors.js
+  if (instructorSelect && instHelpers) {
+    const activeList = instHelpers.getActive();
+    if (activeList.length > 0) {
+      const placeholderOpt = instructorSelect.querySelector('option[value=""]');
+      const placeholderHTML = placeholderOpt ? placeholderOpt.outerHTML : '<option value="">-- Please choose an instructor --</option>';
+      const optionsHTML = activeList.map(inst =>
+        `<option value="${inst.id}">${inst.name} (${inst.roleLabel})</option>`
+      ).join('\n                ');
+      instructorSelect.innerHTML = `${placeholderHTML}\n                ${optionsHTML}`;
+    }
+  }
+
+  // Pre-select instructor dropdown via URL query (?instructor=...) if active
+  if (instructorSelect && instructorParam) {
+    const isValidOption = Array.from(instructorSelect.options).some(opt => opt.value === instructorParam);
+    if (isValidOption) {
+      instructorSelect.value = instructorParam;
+    }
   }
 
   // Pre-fill starter message when arriving from Transmission Selector, Service Cards, or Test Routes (?type=...)
   if (messageField && !messageField.value.trim() && typeParam) {
+    const targetInst = (instructorParam && instHelpers) ? instHelpers.findById(instructorParam) : null;
+    const manualLead = instHelpers ? instHelpers.getBySkill('manual')[0] : null;
+    const autoLead = instHelpers ? instHelpers.getBySkill('automatic')[0] : null;
+    const adiLead = instHelpers ? instHelpers.getBySkill('adi')[0] : null;
+
+    const manualGreeting = (targetInst || manualLead) ? `Hi ${(targetInst || manualLead).name}` : 'Hi';
+    const autoGreeting = (targetInst || autoLead) ? `Hi ${(targetInst || autoLead).name}` : 'Hi';
+    const adiGreeting = (targetInst || adiLead) ? `Hi ${(targetInst || adiLead).name}` : 'Hi';
+
     const centreLabel = centreParam === 'peebles'
       ? 'Peebles'
       : centreParam === 'galashiels'
@@ -161,10 +236,10 @@ document.addEventListener('DOMContentLoaded', () => {
         : '[Peebles / Galashiels]';
 
     const starterMessages = {
-      manual: "Hi Ian, I'd like to enquire about manual driving lessons. I live in [Town/Village] and my general availability is...",
-      automatic: "Hi Martin, I'd like to enquire about electric automatic driving lessons. I live in [Town/Village] and my general availability is...",
-      switch: "Hi Martin, I've had some manual lessons previously and am interested in switching to automatic. I live in [Town/Village] and my availability is...",
-      adi: "Hi Ian, I'd like to enquire about ADI / PDI driving instructor training (Part 1, 2, 3 or Standards Check). I'm based in [Town/Village] and my current stage is...",
+      manual: `${manualGreeting}, I'd like to enquire about manual driving lessons. I live in [Town/Village] and my general availability is...`,
+      automatic: `${autoGreeting}, I'd like to enquire about automatic driving lessons. I live in [Town/Village] and my general availability is...`,
+      switch: `${autoGreeting}, I've had some manual lessons previously and am interested in switching to automatic. I live in [Town/Village] and my availability is...`,
+      adi: `${adiGreeting}, I'd like to enquire about ADI / PDI driving instructor training (Part 1, 2, 3 or Standards Check). I'm based in [Town/Village] and my current stage is...`,
       mock: `Hi, I'd like to book a mock driving test ahead of my practical test at ${centreLabel}. Preferred gearbox (Manual / Automatic): `,
       refresher: "Hi, I'm a full licence holder looking to book refresher driving lessons. Preferred gearbox (Manual / Automatic): ",
       motorway: "Hi, I'd like to enquire about motorway and dual carriageway confidence lessons. Preferred gearbox (Manual / Automatic): ",
@@ -182,11 +257,15 @@ document.addEventListener('DOMContentLoaded', () => {
     messageField.value = offerHelpers.getFormMessage(matchedOffer, instructorParam);
 
     if (contactForm) {
-      const gearboxLabel = instructorParam === 'ian'
-        ? ' (Manual Lessons with Ian)'
-        : instructorParam === 'martin'
-          ? ' (Automatic Lessons with Martin)'
-          : '';
+      const matchedInst = (instructorParam && instHelpers) ? instHelpers.findById(instructorParam) : null;
+      const gearboxLabel = matchedInst
+        ? ` (${matchedInst.roleLabel} with ${matchedInst.name})`
+        : instructorParam === 'ian'
+          ? ' (Manual Lessons with Ian)'
+          : instructorParam === 'martin'
+            ? ' (Automatic Lessons with Martin)'
+            : '';
+
       const banner = document.createElement('div');
       banner.className = 'lesson-note-box';
       banner.innerHTML = `<strong>Special Offer Applied:</strong> ${offerHelpers.getTitle(matchedOffer)}${gearboxLabel} &mdash; just add your details below and hit send.`;
@@ -233,7 +312,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (contactForm) {
     contactForm.addEventListener('submit', (e) => {
-      // Local preview feedback when running without a live PHP mail server
       const isLocal = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
       if (isLocal && formStatus) {
         e.preventDefault();
@@ -245,7 +323,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const selectedInst = instructorSelect ? instructorSelect.value : 'unknown';
 
-      // A. Primary site-wide lead metric (credits selected instructor + contact-us.html)
+      // A. Primary site-wide lead metric
       sendSiteMetric({
         category: 'lead',
         event: 'form_submit',
@@ -254,7 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
         offer_id: (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) ? matchedOffer.id : ''
       });
 
-      // B. Dedicated ADI / PDI Training subset metric (skip_page avoids double-counting page totals)
+      // B. Dedicated ADI / PDI Training subset metric
       if (typeParam === 'adi') {
         sendSiteMetric({
           category: 'lead',
@@ -285,7 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
 
-      // D. Step 3 of the Special Offer funnel (if arriving from a live offer claim)
+      // D. Step 3 of the Special Offer funnel
       if (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) {
         offerHelpers.trackEvent(matchedOffer.id, 'form_submit', selectedInst);
       }
@@ -293,7 +371,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ========================================================================
-  // 5. Delegated Click Tracking (WhatsApp & Phone Taps Across All Pages)
+  // 5. Delegated Click Tracking (WhatsApp & Phone Taps via js/instructors.js)
   // ========================================================================
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[href^="https://wa.me/"], a[href^="tel:"]');
@@ -303,14 +381,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const isWhatsApp = href.startsWith('https://wa.me/');
     const channel = isWhatsApp ? 'whatsapp' : 'phone';
 
+    // Look up instructor ID dynamically from js/instructors.js (works for active & historical numbers)
     let instructor = 'general';
-    if (href.includes('447957158379') || href.includes('07957')) {
+    const matchedInst = instHelpers ? instHelpers.findByPhone(href) : null;
+    if (matchedInst) {
+      instructor = matchedInst.id;
+    } else if (href.includes('447957158379') || href.includes('07957')) {
       instructor = 'ian';
     } else if (href.includes('447450461191') || href.includes('07450')) {
       instructor = 'martin';
     }
 
-    // Deduplicate once per browser session per channel/instructor/page
     const sessionKey = `pds_lead_${channel}_${instructor}_${currentPageName}`;
     try {
       if (sessionStorage.getItem(sessionKey)) return;
@@ -326,7 +407,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // B. Subset metric if tapped directly on the ADI Training page
-    if (currentPageName === 'instructor-training.html' && instructor === 'ian') {
+    if (currentPageName === 'instructor-training.html' && instructor !== 'general') {
       sendSiteMetric({
         category: 'lead',
         event: channel,
@@ -337,7 +418,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // C. Subset metric if tapped directly on the Test Route Guidance page
-    if (currentPageName === 'test-routes.html' && (instructor === 'ian' || instructor === 'martin')) {
+    if (currentPageName === 'test-routes.html' && instructor !== 'general') {
       sendSiteMetric({
         category: 'lead',
         event: channel,
@@ -375,7 +456,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (detailsEl.open) {
           if (actionBox) actionBox.hidden = false;
 
-          // Step 1: Log spotlight open once per centre per page view
           if (!openedSpotlights.has(centre)) {
             openedSpotlights.add(centre);
             sendSiteMetric({
@@ -393,7 +473,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Step 2: Log Mock Test CTA button clicks on test-routes.html
   document.querySelectorAll('[data-mock-cta]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const centre = btn.getAttribute('data-mock-cta') || 'general';
@@ -409,15 +488,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ========================================================================
   // 8. Responsive Button Width Equalizer Across Grids & Card Rows
-  //    (Covers index.html, services.html, ian.html, martin.html & contact-us.html)
   // ========================================================================
   function equalizeButtonWidths() {
-    // 1. Groups of cards sitting side-by-side in a grid (e.g., Meet Ian / Meet Martin, Services)
     const gridGroups = Array.from(document.querySelectorAll('.grid-2, .grid-3')).map((grid) =>
       Array.from(grid.querySelectorAll('.card .btn'))
     );
 
-    // 2. Single cards or button rows with 2+ buttons inside them (e.g., WhatsApp Ian / Call Ian)
     const cardGroups = Array.from(document.querySelectorAll('.card, .direct-contact-box, .hero-actions')).map((box) =>
       Array.from(box.querySelectorAll(':scope > .btn, :scope > .hero-actions > .btn'))
     );
