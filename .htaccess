@@ -12,3 +12,6 @@
   ExpiresByType image/jpeg "access plus 6 months"
   ExpiresByType image/png "access plus 6 months"
 </IfModule>
+
+# Landing page for invalid URL 
+ErrorDocument 404 /404.html

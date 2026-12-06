@@ -19,6 +19,64 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ========================================================================
+  // 1b. Interactive Manual vs. Automatic Selector
+  // ========================================================================
+  const selectorRoot = document.getElementById('transmission-selector');
+  const resultBox = document.getElementById('selector-result');
+
+  const recommendations = {
+    manual: {
+      title: 'Recommended: Manual Driving Lessons with Ian',
+      copy: 'Passing in a manual gives you a full Category B licence to drive both manual and automatic cars. Ian brings 20+ years of Borders instruction experience to help you master clutch control and hill starts.',
+      primaryHref: 'contact-us.html?instructor=ian&type=manual#enquiry-form',
+      primaryLabel: 'Enquire About Manual Lessons',
+      secondaryHref: 'ian.html',
+      secondaryLabel: 'Meet Ian'
+    },
+    automatic: {
+      title: 'Recommended: Electric Automatic Lessons with Martin',
+      copy: 'Learning in Martin’s Renault Zoe electric automatic removes gear changes and stalling completely — letting you focus 100% on road awareness, roundabouts, and Peebles/Galashiels test routes.',
+      primaryHref: 'contact-us.html?instructor=martin&type=automatic#enquiry-form',
+      primaryLabel: 'Enquire About Automatic Lessons',
+      secondaryHref: 'martin.html',
+      secondaryLabel: 'Meet Martin'
+    },
+    unsure: {
+      title: 'Recommended: Switch Smoothly to Electric Automatic with Martin',
+      copy: 'Many learners who struggled with gears in a manual pass quickly once they switch to electric automatic. You keep all your existing road knowledge while enjoying smooth, clutch-free driving.',
+      primaryHref: 'contact-us.html?instructor=martin&type=switch#enquiry-form',
+      primaryLabel: 'Chat with Martin About Switching',
+      secondaryHref: 'martin.html',
+      secondaryLabel: 'Meet Martin'
+    }
+  };
+
+  if (selectorRoot && resultBox) {
+    const choiceButtons = selectorRoot.querySelectorAll('.selector-choice');
+    choiceButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-choice');
+        const rec = recommendations[key];
+        if (!rec) return;
+
+        choiceButtons.forEach((b) => b.classList.remove('is-selected'));
+        btn.classList.add('is-selected');
+
+        resultBox.hidden = false;
+        resultBox.innerHTML = `
+          <h3>${rec.title}</h3>
+          <p>${rec.copy}</p>
+          <div class="hero-actions">
+            <a href="${rec.primaryHref}" class="btn btn-primary btn-sm">${rec.primaryLabel} &rarr;</a>
+            <a href="${rec.secondaryHref}" class="btn btn-secondary btn-sm">${rec.secondaryLabel}</a>
+          </div>
+        `;
+        resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    });
+  }
+
   // Mobile Dropdown Accordions (Instructors & Policies)
   const dropdownToggles = document.querySelectorAll('.dropdown-toggle');
   dropdownToggles.forEach((btn) => {
@@ -75,6 +133,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const preselected = urlParams.get('instructor');
     if (preselected === 'ian' || preselected === 'martin') {
       instructorSelect.value = preselected;
+    }
+  }
+
+// Pre-fill starter message on contact-us.html when arriving from the Transmission Selector (?type=...)
+  const typeParam = urlParams.get('type');
+  if (messageField && !messageField.value.trim() && typeParam) {
+    const starterMessages = {
+      manual: "Hi Ian, I'd like to enquire about manual driving lessons. I live in [Town/Village] and my general availability is...",
+      automatic: "Hi Martin, I'd like to enquire about electric automatic driving lessons. I live in [Town/Village] and my general availability is...",
+      switch: "Hi Martin, I've had some manual lessons previously and am interested in switching to automatic. I live in [Town/Village] and my availability is..."
+    };
+    if (starterMessages[typeParam]) {
+      messageField.value = starterMessages[typeParam];
     }
   }
 

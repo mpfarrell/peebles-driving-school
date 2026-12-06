@@ -5,7 +5,7 @@
 window.PDS_OFFERS = [
   {
     active: true,
-    startDate: '2027-01-01',
+    startDate: '2026-12-01',
     expiryDate: '2027-01-31',
     id: 'jan-2027-anniversary-offer',
     name: '25 Year Anniversary Offer',
@@ -84,8 +84,9 @@ window.PDS_OFFER_HELPERS = {
     return offer.offerPrice ? `${offer.name} (${offer.offerPrice})` : offer.name;
   },
   getButtonLink(offer, instructorKey) {
-    const base = `contact-us.html?offer=${encodeURIComponent(offer.id)}`;
-    return instructorKey ? `${base}&instructor=${encodeURIComponent(instructorKey)}` : base;
+    const query = `contact-us.html?offer=${encodeURIComponent(offer.id)}`
+      + (instructorKey ? `&instructor=${encodeURIComponent(instructorKey)}` : '');
+    return `${query}#enquiry-form`;
   },
   getFormMessage(offer, instructorKey) {
     const gearboxNote = instructorKey === 'ian'
