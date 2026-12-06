@@ -126,11 +126,8 @@
              </button>`
           : '';
 
-        const hasMore = moreParagraphs.length > 0;
-        const actionId = `promo-actions-${idx}`;
-
         const buttonsHTML = (offer.buttons && offer.buttons.length)
-          ? `<div id="${actionId}" class="promo-card-action"${hasMore ? ' hidden' : ''}>
+          ? `<div class="promo-card-action">
                ${offer.buttons.map(btn => {
                  const btnClass = btn.style === 'sage'
                    ? 'btn btn-sage'
@@ -166,23 +163,19 @@
           </div>
         </section>`;
 
-      // Wire up all "Read more..." toggles & reveal gated Claim buttons
+      // Wire up all "Read more..." toggles
       document.querySelectorAll('.promo-more-toggle').forEach(function (toggle) {
         toggle.addEventListener('click', function () {
           const targetBody = document.getElementById(toggle.getAttribute('aria-controls'));
-          const card = toggle.closest('.promo-card');
-          const actionGroup = card ? card.querySelector('.promo-card-action') : null;
           if (!targetBody) return;
           const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
 
           if (isExpanded) {
             targetBody.hidden = true;
-            if (actionGroup) actionGroup.hidden = true;
             toggle.setAttribute('aria-expanded', 'false');
             toggle.innerHTML = 'Read more&hellip; &darr;';
           } else {
             targetBody.hidden = false;
-            if (actionGroup) actionGroup.hidden = false;
             toggle.setAttribute('aria-expanded', 'true');
             toggle.innerHTML = 'Show less &uarr;';
             offerHelpers.trackEvent(toggle.getAttribute('data-offer-id'), 'read_more');
@@ -471,8 +464,58 @@
     headerTarget.outerHTML = headerHTML;
   }
 
-  const footerTarget = document.getElementById('global-footer');
+const footerTarget = document.getElementById('global-footer');
   if (footerTarget) {
     footerTarget.outerHTML = footerHTML;
+  }
+
+  // ========================================================================
+  // 7. Persistent Mobile Quick-Action Bar (< 768px via CSS)
+  // ========================================================================
+  const hideBarPages = ['contact-us.html', '404.html'];
+  const barDismissed = (() => {
+    try { return sessionStorage.getItem('pds_mobile_bar_closed') === '1'; } catch (e) { return false; }
+  })();
+
+  if (!hideBarPages.includes(currentPage) && !barDismissed) {
+    const mobileBarHTML = `
+    <aside class="mobile-quick-bar" id="mobileQuickBar" aria-label="Quick Contact Options">
+      <div class="mobile-quick-bar-inner">
+        <a href="https://wa.me/447957158379?text=Hi%20Ian%2C%20I%27d%20like%20to%20enquire%20about%20manual%20driving%20lessons."
+           target="_blank" rel="noopener noreferrer"
+           class="mqb-btn mqb-ian" aria-label="WhatsApp Ian for Manual Lessons">
+          <span class="mqb-dot" aria-hidden="true"></span>
+          <span>
+            <strong>WhatsApp Ian</strong>
+            <small>Manual &amp; ADI</small>
+          </span>
+        </a>
+
+        <a href="https://wa.me/447450461191?text=Hi%20Martin%2C%20I%27d%20like%20to%20enquire%20about%20automatic%20driving%20lessons."
+           target="_blank" rel="noopener noreferrer"
+           class="mqb-btn mqb-martin" aria-label="WhatsApp Martin for Automatic Lessons">
+          <span class="mqb-dot" aria-hidden="true"></span>
+          <span>
+            <strong>WhatsApp Martin</strong>
+            <small>Automatic EV</small>
+          </span>
+        </a>
+
+        <button type="button" class="mqb-close" id="closeMobileQuickBar" aria-label="Dismiss quick contact bar" title="Hide bar">&times;</button>
+      </div>
+    </aside>`;
+
+    document.body.insertAdjacentHTML('beforeend', mobileBarHTML);
+    document.body.classList.add('has-mobile-quick-bar');
+
+    const closeBtn = document.getElementById('closeMobileQuickBar');
+    const barEl = document.getElementById('mobileQuickBar');
+    if (closeBtn && barEl) {
+      closeBtn.addEventListener('click', function () {
+        barEl.remove();
+        document.body.classList.remove('has-mobile-quick-bar');
+        try { sessionStorage.setItem('pds_mobile_bar_closed', '1'); } catch (e) {}
+      });
+    }
   }
 })();

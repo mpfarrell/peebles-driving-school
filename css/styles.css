@@ -1529,3 +1529,100 @@ textarea.form-control {
   color: var(--text-main);
   font-size: 0.96rem;
 }
+
+/* ==========================================================================
+   16. Persistent Mobile Quick-Action Bar (< 768px)
+   ========================================================================== */
+.mobile-quick-bar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  body.has-mobile-quick-bar {
+    padding-bottom: 4.6rem;
+  }
+
+  .mobile-quick-bar {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 950;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    border-top: 1.5px solid var(--border-subtle);
+    box-shadow: 0 -4px 16px rgba(53, 41, 34, 0.12);
+    padding: 0.45rem 0.6rem calc(0.45rem + env(safe-area-inset-bottom));
+  }
+
+  .mobile-quick-bar-inner {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    max-width: 540px;
+    margin: 0 auto;
+  }
+
+  .mqb-btn {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    line-height: 1.15;
+    transition: transform 0.15s ease, background-color 0.15s ease;
+  }
+
+  .mqb-btn strong {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #FFFFFF;
+  }
+
+  .mqb-btn small {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  .mqb-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #A3F7B5;
+    flex-shrink: 0;
+  }
+
+  .mqb-ian {
+    background-color: var(--brand-brown);
+  }
+
+  .mqb-martin {
+    background-color: var(--brand-sage);
+  }
+
+  .mqb-btn:active {
+    transform: scale(0.98);
+  }
+
+  .mqb-close {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+}
