@@ -30,7 +30,7 @@ Whether you are completely new behind the wheel or brushing up ahead of your pra
 
   {
     active: true,
-    startDate: '2027-01-01',
+    startDate: '2026-12-01',
     expiryDate: '2027-02-28',
     id: 'automatic_block_offer',
     name: 'Automatic Lesson Block Offer',

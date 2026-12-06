@@ -428,6 +428,10 @@ h3 { font-size: 1.3rem; }
   flex-shrink: 0;
 }
 
+.promo-card-action[hidden] {
+  display: none;
+}
+
 .promo-card-action .btn {
   width: 100%;
   white-space: nowrap;

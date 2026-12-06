@@ -126,8 +126,11 @@
              </button>`
           : '';
 
+        const hasMore = moreParagraphs.length > 0;
+        const actionId = `promo-actions-${idx}`;
+
         const buttonsHTML = (offer.buttons && offer.buttons.length)
-          ? `<div class="promo-card-action">
+          ? `<div id="${actionId}" class="promo-card-action"${hasMore ? ' hidden' : ''}>
                ${offer.buttons.map(btn => {
                  const btnClass = btn.style === 'sage'
                    ? 'btn btn-sage'
@@ -163,19 +166,23 @@
           </div>
         </section>`;
 
-      // Wire up all "Read more..." toggles
+      // Wire up all "Read more..." toggles & reveal gated Claim buttons
       document.querySelectorAll('.promo-more-toggle').forEach(function (toggle) {
         toggle.addEventListener('click', function () {
           const targetBody = document.getElementById(toggle.getAttribute('aria-controls'));
+          const card = toggle.closest('.promo-card');
+          const actionGroup = card ? card.querySelector('.promo-card-action') : null;
           if (!targetBody) return;
           const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
 
           if (isExpanded) {
             targetBody.hidden = true;
+            if (actionGroup) actionGroup.hidden = true;
             toggle.setAttribute('aria-expanded', 'false');
             toggle.innerHTML = 'Read more&hellip; &darr;';
           } else {
             targetBody.hidden = false;
+            if (actionGroup) actionGroup.hidden = false;
             toggle.setAttribute('aria-expanded', 'true');
             toggle.innerHTML = 'Show less &uarr;';
             offerHelpers.trackEvent(toggle.getAttribute('data-offer-id'), 'read_more');

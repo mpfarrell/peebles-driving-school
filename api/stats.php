@@ -1,11 +1,8 @@
 <?php
-// api/stats.php — Password-protected viewer for api/offer-metrics.json
+// api/stats.php — Password-protected analytics dashboard for Peebles Driving School
 session_start();
 
-// ============================================================================
-// Sets the path to the logo image used in the stats viewer. 
-// ============================================================================
-$LOGO_PATH = '../images/PDS-logo-transparent.png'; 
+$LOGO_PATH = '../images/PDS-logo-transparent.png';
 
 // ============================================================================
 // Security — Load password from api/config.php (not in version control)
@@ -14,7 +11,6 @@ $configFile     = __DIR__ . '/config.php';
 $config         = file_exists($configFile) ? require $configFile : [];
 $STATS_PASSWORD = is_array($config) ? (string)($config['stats_password'] ?? '') : '';
 
-// Handle logout
 if (isset($_GET['logout'])) {
     $_SESSION = [];
     session_destroy();
@@ -22,7 +18,6 @@ if (isset($_GET['logout'])) {
     exit;
 }
 
-// Handle login form submission
 $loginError = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {
     if ($STATS_PASSWORD === '') {
@@ -40,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {
 $isAuthed = !empty($_SESSION['pds_stats_auth']);
 
 // ============================================================================
-// Helper: Parse offer metadata (name, startDate, expiryDate, active) from ../js/offers.js
+// Helper: Parse offer metadata from ../js/offers.js
 // ============================================================================
 function loadOffersMetadata(string $jsPath): array {
     $catalog = [];
@@ -75,31 +70,55 @@ function loadOffersMetadata(string $jsPath): array {
     return $catalog;
 }
 
-$offerCatalog = [];
-$metrics      = [];
-$isDummyData  = false;
-$todayStr     = gmdate('Y-m-d');
-$hasLogo      = file_exists(__DIR__ . '/' . $LOGO_PATH);
+// Helper: Render accessible hover/focus tooltip badge
+function infoTip(string $text): string {
+    $safe = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+    return '<span class="info-tip" tabindex="0" role="img" aria-label="' . $safe . '" data-tip="' . $safe . '">?</span>';
+}
+
+// Helper: Format YYYY-MM-DD into "DD Mmm YYYY"
+function formatHumanDate(string $ymd, string $fallback = ''): string {
+    if ($ymd === '') {
+        return $fallback;
+    }
+    $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $ymd, new DateTimeZone('UTC'));
+    return $dt ? $dt->format('j M Y') : $ymd;
+}
+
+$offerCatalog    = [];
+$metrics         = [];
+$siteMetrics     = [];
+$isDummyOffers   = false;
+$isDummySite     = false;
+$todayStr        = gmdate('Y-m-d');
+$hasLogo         = file_exists(__DIR__ . '/' . $LOGO_PATH);
 
 if ($isAuthed) {
     $offerCatalog = loadOffersMetadata(__DIR__ . '/../js/offers.js');
     $metricsFile  = __DIR__ . '/offer-metrics.json';
+    $siteFile     = __DIR__ . '/site-metrics.json';
 
     if (file_exists($metricsFile)) {
-        $raw = file_get_contents($metricsFile);
-        $decoded = json_decode($raw, true);
+        $decoded = json_decode((string)file_get_contents($metricsFile), true);
         if (is_array($decoded) && !empty($decoded)) {
             $metrics = $decoded;
         }
     }
 
-    // Fallback to realistic dummy data when offer-metrics.json does not exist yet
-    if (empty($metrics)) {
-        $isDummyData = true;
-        $d1  = gmdate('Y-m-d', strtotime('-1 day'));
-        $d2  = gmdate('Y-m-d', strtotime('-3 days'));
-        $d10 = gmdate('Y-m-d', strtotime('-12 days'));
+    if (file_exists($siteFile)) {
+        $decodedSite = json_decode((string)file_get_contents($siteFile), true);
+        if (is_array($decodedSite) && !empty($decodedSite)) {
+            $siteMetrics = $decodedSite;
+        }
+    }
 
+    $d1  = gmdate('Y-m-d', strtotime('-1 day'));
+    $d2  = gmdate('Y-m-d', strtotime('-3 days'));
+    $d10 = gmdate('Y-m-d', strtotime('-12 days'));
+
+    // Dummy fallback for offers
+    if (empty($metrics)) {
+        $isDummyOffers = true;
         if (!empty($offerCatalog)) {
             $seed = 0;
             foreach ($offerCatalog as $id => $meta) {
@@ -109,36 +128,55 @@ if ($isAuthed) {
                 $ianClaims     = $isScheduled ? 0 : ($seed === 1 ? 4 : 0);
                 $martinClaims  = $isScheduled ? 0 : ($seed === 1 ? 3 : 5);
                 $claimTotal    = $ianClaims + $martinClaims;
+                $submitTotal   = $isScheduled ? 0 : ($seed === 1 ? 4 : 3);
 
                 $metrics[$id] = [
                     'totals' => [
-                        'read_more' => $readMoreTotal,
-                        'claim'     => $claimTotal,
+                        'read_more'   => $readMoreTotal,
+                        'claim'       => $claimTotal,
+                        'form_submit' => $submitTotal,
                     ],
                     'by_instructor' => array_filter([
                         'ian'    => $ianClaims,
                         'martin' => $martinClaims,
                     ]),
                     'daily' => $isScheduled ? [] : [
-                        $todayStr => ['read_more' => 6, 'claim' => 2],
-                        $d1       => ['read_more' => 5, 'claim' => 2],
-                        $d2       => ['read_more' => 4, 'claim' => 1],
-                        $d10      => ['read_more' => max(1, $readMoreTotal - 15), 'claim' => max(0, $claimTotal - 5)],
+                        $todayStr => ['read_more' => 6, 'claim' => 2, 'form_submit' => 1],
+                        $d1       => ['read_more' => 5, 'claim' => 2, 'form_submit' => 1],
+                        $d2       => ['read_more' => 4, 'claim' => 1, 'form_submit' => 1],
+                        $d10      => ['read_more' => max(1, $readMoreTotal - 15), 'claim' => max(0, $claimTotal - 5), 'form_submit' => max(0, $submitTotal - 3)],
                     ],
                 ];
             }
-        } else {
-            $metrics = [
-                'sample-live-offer' => [
-                    'totals'        => ['read_more' => 14, 'claim' => 5],
-                    'by_instructor' => ['ian' => 3, 'martin' => 2],
-                    'daily'         => [
-                        $todayStr => ['read_more' => 8, 'claim' => 3],
-                        $d1       => ['read_more' => 6, 'claim' => 2],
-                    ],
-                ],
-            ];
         }
+    }
+
+    // Dummy fallback for site-wide direct leads
+    if (empty($siteMetrics)) {
+        $isDummySite = true;
+        $siteMetrics = [
+            'totals' => [
+                'whatsapp'    => 19,
+                'phone'       => 8,
+                'form_submit' => 11,
+            ],
+            'by_instructor' => [
+                'ian'    => ['whatsapp' => 10, 'phone' => 5, 'form_submit' => 5],
+                'martin' => ['whatsapp' => 9,  'phone' => 3, 'form_submit' => 6],
+            ],
+            'by_page' => [
+                'contact-us.html' => ['whatsapp' => 9, 'phone' => 4, 'form_submit' => 11],
+                'index.html'      => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 0],
+                'martin.html'     => ['whatsapp' => 3, 'phone' => 1, 'form_submit' => 0],
+                'ian.html'        => ['whatsapp' => 3, 'phone' => 1, 'form_submit' => 0],
+            ],
+            'daily' => [
+                $todayStr => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 3],
+                $d1       => ['whatsapp' => 6, 'phone' => 2, 'form_submit' => 3],
+                $d2       => ['whatsapp' => 5, 'phone' => 2, 'form_submit' => 2],
+                $d10      => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 3],
+            ],
+        ];
     }
 }
 ?>
@@ -148,10 +186,9 @@ if ($isAuthed) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Offer Engagement Stats | Peebles Driving School</title>
+  <title>Site &amp; Offer Conversion Stats | Peebles Driving School</title>
   <link rel="icon" type="image/png" sizes="64x64" href="../images/favicon.png">
   <style>
-    /* Self-Hosted Nunito Fonts */
     @font-face {
       font-family: 'Nunito';
       font-style: normal;
@@ -182,14 +219,16 @@ if ($isAuthed) {
     }
 
     :root {
-      /* Color Palette */
       --bg: #F9F8F3;
       --surface: #FFFFFF;
+      --tint: #F2EFE7;
       --brown: #4A3B32;
       --brown-dark: #352922;
       --sage: #5A725A;
       --sage-dark: #465B46;
+      --sage-light: #E6EFE6;
       --terracotta: #C25E3E;
+      --whatsapp: #1F8B4C;
       --amber-bg: #FFF7E6;
       --amber-border: #E5A93C;
       --text: #2C2623;
@@ -197,41 +236,34 @@ if ($isAuthed) {
       --border: #E4DFD5;
     }
 
-    /* Reset & Base Styles */
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    [id] { scroll-margin-top: 76px; }
+
     body {
       margin: 0;
-      padding: 1.5rem 1rem 3rem;
+      padding: 1.5rem 1rem 3.5rem;
       font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
     }
-    button, input, select {
-      font-family: inherit;
-    }
-    .wrap { max-width: 920px; margin: 0 auto; }
+    button, input, select { font-family: inherit; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+
+    /* Top Header */
     .topbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 0.85rem;
-      margin-bottom: 1.1rem;
+      margin-bottom: 1rem;
       padding-bottom: 1rem;
       border-bottom: 2px solid var(--border);
     }
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 0.85rem;
-    }
-    .brand-logo {
-      height: 46px;
-      width: auto;
-      display: block;
-      border-radius: 6px;
-    }
+    .brand-group { display: flex; align-items: center; gap: 0.85rem; }
+    .brand-logo { height: 46px; width: auto; display: block; border-radius: 6px; }
     .brand-sub {
       display: block;
       font-size: 0.78rem;
@@ -243,14 +275,66 @@ if ($isAuthed) {
     .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
     h1 { margin: 0; font-size: 1.4rem; color: var(--brown); line-height: 1.2; }
 
-    /* Buttons & Polished Hover States */
+    /* Sticky Section Navigation Bar */
+    .section-nav {
+      position: sticky;
+      top: 0.5rem;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 0.45rem 0.6rem;
+      margin-bottom: 1.15rem;
+      box-shadow: 0 4px 14px rgba(53, 41, 34, 0.07);
+    }
+    .nav-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.42rem 0.85rem;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--brown);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      text-decoration: none;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .nav-tab:hover { background: var(--tint); }
+    .nav-tab.is-active {
+      background: var(--brown);
+      color: #FFFFFF;
+    }
+    .nav-badge {
+      display: inline-block;
+      padding: 0.05rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      background: rgba(90, 114, 90, 0.16);
+      color: var(--sage-dark);
+    }
+    .nav-tab.is-active .nav-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+    }
+
+    /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 0.35rem;
-      padding: 0.52rem 1rem;
-      font-size: 0.88rem;
+      padding: 0.5rem 0.95rem;
+      font-size: 0.86rem;
       font-weight: 700;
       color: #fff;
       background: var(--sage);
@@ -258,38 +342,82 @@ if ($isAuthed) {
       border-radius: 7px;
       text-decoration: none;
       cursor: pointer;
-      user-select: none;
-      transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+      transition: background-color 0.18s ease, transform 0.15s ease;
     }
-    .btn:hover {
-      background: var(--sage-dark);
-      border-color: var(--sage-dark);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 10px rgba(74, 59, 50, 0.12);
-    }
-    .btn:active {
-      transform: translateY(0);
-      box-shadow: 0 1px 3px rgba(74, 59, 50, 0.1);
-    }
-    .btn:focus-visible {
-      outline: 3px solid rgba(90, 114, 90, 0.35);
-      outline-offset: 2px;
-    }
-    .btn-outline {
-      background: var(--surface);
+    .btn:hover { background: var(--sage-dark); border-color: var(--sage-dark); transform: translateY(-1px); }
+    .btn-outline { background: var(--surface); color: var(--brown); border-color: var(--border); }
+    .btn-outline:hover { background: var(--tint); border-color: var(--brown); }
+
+    /* Accessible Hover & Focus Tooltip System */
+    .info-tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      margin-left: 0.32rem;
+      border-radius: 50%;
+      background: #E7E1D5;
       color: var(--brown);
-      border: 1.5px solid var(--border);
+      font-size: 0.72rem;
+      font-weight: 800;
+      line-height: 1;
+      cursor: help;
+      vertical-align: middle;
+      transition: background-color 0.16s ease, color 0.16s ease;
     }
-    .btn-outline:hover {
-      background: #F2EFE7;
-      border-color: var(--brown);
-      color: var(--brown-dark);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 10px rgba(74, 59, 50, 0.08);
+    .info-tip:hover,
+    .info-tip:focus {
+      outline: none;
+      background: var(--brown);
+      color: #FFFFFF;
     }
-    .btn-outline:active {
-      transform: translateY(0);
-      background: #E8E3D8;
+    .info-tip::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      width: max-content;
+      max-width: 260px;
+      padding: 0.55rem 0.75rem;
+      border-radius: 7px;
+      background: var(--brown-dark);
+      color: #FFFFFF;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.4;
+      text-transform: none;
+      letter-spacing: normal;
+      white-space: normal;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 100;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .info-tip::before {
+      content: "";
+      position: absolute;
+      bottom: calc(100% + 2px);
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: var(--brown-dark);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 100;
+      transition: opacity 0.16s ease;
+    }
+    .info-tip:hover::after,
+    .info-tip:focus::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .info-tip:hover::before,
+    .info-tip:focus::before {
+      opacity: 1;
     }
 
     /* Filter, Sort & Sliding Toggle Toolbar */
@@ -306,17 +434,8 @@ if ($isAuthed) {
       margin-bottom: 1.25rem;
       box-shadow: 0 2px 5px rgba(0,0,0,0.03);
     }
-    .controls-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem 1.1rem;
-    }
-    .control-field {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-    }
+    .controls-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.1rem; }
+    .control-field { display: inline-flex; align-items: center; gap: 0.45rem; }
     .control-field label {
       margin: 0;
       font-size: 0.8rem;
@@ -335,16 +454,9 @@ if ($isAuthed) {
       border: 1.5px solid var(--border);
       border-radius: 6px;
       cursor: pointer;
-      transition: border-color 0.16s ease, background-color 0.16s ease;
-    }
-    .control-select:hover,
-    .control-select:focus {
-      outline: none;
-      border-color: var(--sage);
-      background: #fff;
     }
 
-    /* Physical Sliding Pill Switch */
+    /* Sliding Pill Switch */
     .pill-switch {
       display: inline-flex;
       align-items: center;
@@ -353,24 +465,15 @@ if ($isAuthed) {
       user-select: none;
       padding: 0.25rem 0.35rem;
       border-radius: 8px;
-      transition: background-color 0.16s ease;
     }
-    .pill-switch:hover {
-      background: #F4F1EA;
-    }
-    .pill-switch input {
-      position: absolute;
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
+    .pill-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
     .pill-track {
       position: relative;
       width: 44px;
       height: 24px;
       background: #CFC8BC;
       border-radius: 999px;
-      transition: background-color 0.22s ease, box-shadow 0.22s ease;
+      transition: background-color 0.22s ease;
       flex-shrink: 0;
     }
     .pill-track::after {
@@ -385,75 +488,117 @@ if ($isAuthed) {
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
       transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-    .pill-switch input:checked + .pill-track {
-      background: var(--brown);
-    }
-    .pill-switch input:checked + .pill-track::after {
-      transform: translateX(20px);
-    }
-    .pill-switch input:focus-visible + .pill-track {
-      outline: 3px solid rgba(90, 114, 90, 0.4);
-      outline-offset: 2px;
-    }
-    .pill-label {
-      font-size: 0.86rem;
-      font-weight: 700;
-      color: var(--brown);
-    }
+    .pill-switch input:checked + .pill-track { background: var(--brown); }
+    .pill-switch input:checked + .pill-track::after { transform: translateX(20px); }
+    .pill-label { font-size: 0.86rem; font-weight: 700; color: var(--brown); }
 
     .dummy-banner {
       background: var(--amber-bg);
       border: 1.5px solid var(--amber-border);
       border-left: 5px solid var(--terracotta);
       border-radius: 8px;
-      padding: 0.9rem 1.1rem;
+      padding: 0.85rem 1.1rem;
       margin-bottom: 1.25rem;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
     }
     .dummy-banner strong { color: var(--terracotta); }
 
-    .offers-container {
+    /* Section Headings */
+    .section-heading {
       display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
+      align-items: center;
+      justify-content: space-between;
+      margin: 1.75rem 0 0.85rem;
+    }
+    .section-heading h2 {
+      margin: 0;
+      font-size: 1.18rem;
+      color: var(--brown);
+    }
+
+    /* Cards & Grids */
+    .offers-container { display: flex; flex-direction: column; gap: 1.25rem; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.15rem;
+    }
+    @media (min-width: 768px) {
+      .grid-2 { grid-template-columns: repeat(2, 1fr); }
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-top: 4px solid var(--sage);
       border-radius: 10px;
-      padding: 1.25rem 1.4rem;
+      padding: 1.25rem 1.35rem;
       box-shadow: 0 2px 6px rgba(0,0,0,0.04);
     }
-    .card.is-nonlive {
-      border-top-color: #A89F99;
-      opacity: 0.9;
-    }
+    .card.is-terracotta { border-top-color: var(--terracotta); }
+    .card.is-nonlive { border-top-color: #A89F99; opacity: 0.92; }
     .card.is-nonlive[hidden] { display: none; }
-    .login-box { max-width: 390px; margin: 3.5rem auto; }
-    .login-header {
-      display: flex;
-      align-items: center;
-      gap: 0.85rem;
-      margin-bottom: 1.1rem;
-      padding-bottom: 0.9rem;
-      border-bottom: 1px solid var(--border);
+
+    /* Overview KPI Strip */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.75rem;
     }
-    .login-box label { display: block; font-weight: 700; margin-bottom: 0.4rem; color: var(--brown); }
-    input[type="password"] {
-      width: 100%;
-      padding: 0.65rem 0.8rem;
-      font-size: 1rem;
-      border: 1.5px solid var(--border);
-      border-radius: 6px;
+    .kpi {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+    }
+    .kpi-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .kpi-val {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--brown);
+      margin-top: 0.15rem;
+      line-height: 1.15;
+    }
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+
+    /* 3-Step Visual Funnel Bar inside Offer Cards */
+    .funnel-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.7rem;
       margin-bottom: 1rem;
     }
-    input[type="password"]:focus {
-      outline: none;
-      border-color: var(--sage);
-      box-shadow: 0 0 0 3px rgba(90, 114, 90, 0.18);
+    @media (min-width: 680px) {
+      .funnel-grid { grid-template-columns: repeat(3, 1fr); }
     }
-    .error { color: var(--terracotta); font-weight: 700; margin-bottom: 0.85rem; }
+    .funnel-step {
+      position: relative;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--sage);
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+    }
+    .funnel-step.step-2 { border-left-color: var(--amber-border); }
+    .funnel-step.step-3 { border-left-color: var(--terracotta); }
+    .funnel-step-num {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--sage-dark);
+    }
+    .funnel-step.step-3 .funnel-step-num { color: var(--terracotta); }
+
     .offer-header {
       display: flex;
       flex-wrap: wrap;
@@ -464,57 +609,46 @@ if ($isAuthed) {
       padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--border);
     }
-    .offer-title {
-      margin: 0;
-      font-size: 1.18rem;
-      color: var(--brown);
-    }
-    .offer-title span.field-label,
-    .offer-meta span.field-label {
-      font-size: 0.78rem;
+    .offer-title { margin: 0; font-size: 1.16rem; color: var(--brown); }
+    .offer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem 0.9rem; font-size: 0.88rem; }
+    .field-label {
+      font-size: 0.76rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--muted);
       font-weight: 700;
-      margin-right: 0.35rem;
-    }
-    .offer-meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.65rem 0.9rem;
-      font-size: 0.9rem;
+      margin-right: 0.3rem;
     }
     .status-pill {
       display: inline-block;
       padding: 0.18rem 0.55rem;
       border-radius: 999px;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.03em;
     }
-    .status-live { background: #E6EFE6; color: var(--sage); }
+    .status-live { background: var(--sage-light); color: var(--sage-dark); }
     .status-scheduled { background: #FFF2DC; color: #A66500; }
     .status-expired { background: #EFECE9; color: var(--muted); }
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-      gap: 0.75rem;
-      margin-bottom: 1.1rem;
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 0.4rem; }
+    th, td { text-align: left; padding: 0.52rem 0.6rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+
+    /* Login Box */
+    .login-box { max-width: 390px; margin: 3.5rem auto; }
+    .login-header { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1.1rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
+    .login-box label { display: block; font-weight: 700; margin-bottom: 0.4rem; color: var(--brown); }
+    input[type="password"] {
+      width: 100%;
+      padding: 0.65rem 0.8rem;
+      font-size: 1rem;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 1rem;
     }
-    .kpi {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.75rem 0.9rem;
-    }
-    .kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
-    .kpi-val { font-size: 1.6rem; font-weight: 800; color: var(--brown); margin-top: 0.15rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-top: 0.5rem; }
-    th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; }
-    .muted { color: var(--muted); font-size: 0.92rem; }
+    .error { color: var(--terracotta); font-weight: 700; margin-bottom: 0.85rem; }
   </style>
 </head>
 <body>
@@ -527,7 +661,7 @@ if ($isAuthed) {
           <?php endif; ?>
           <div>
             <span class="brand-sub">Peebles Driving School</span>
-            <h1>Offer Metrics</h1>
+            <h1>Conversion Stats</h1>
           </div>
         </div>
         <?php if ($loginError): ?>
@@ -536,7 +670,7 @@ if ($isAuthed) {
         <form method="post" action="stats.php">
           <label for="password">Password</label>
           <input type="password" id="password" name="password" required autofocus>
-          <button type="submit" class="btn" style="width: 100%;">View Stats</button>
+          <button type="submit" class="btn" style="width: 100%;">View Dashboard</button>
         </form>
       </div>
     <?php else: ?>
@@ -574,12 +708,19 @@ if ($isAuthed) {
             ];
         }
 
-        // Default server-side sort: Start Date descending (newest first)
         usort($preparedCards, function (array $a, array $b): int {
             $startA = $a['startDate'] !== '' ? $a['startDate'] : '0000-00-00';
             $startB = $b['startDate'] !== '' ? $b['startDate'] : '0000-00-00';
             return strcmp($startB, $startA);
         });
+
+        // Site-wide totals
+        $waTotal     = (int)($siteMetrics['totals']['whatsapp'] ?? 0);
+        $phoneTotal  = (int)($siteMetrics['totals']['phone'] ?? 0);
+        $formTotal   = (int)($siteMetrics['totals']['form_submit'] ?? 0);
+        $allLeads    = $waTotal + $phoneTotal + $formTotal;
+        $instLeads   = $siteMetrics['by_instructor'] ?? [];
+        $pageLeads   = $siteMetrics['by_page'] ?? [];
       ?>
 
       <div class="topbar">
@@ -589,7 +730,7 @@ if ($isAuthed) {
           <?php endif; ?>
           <div>
             <span class="brand-sub">Peebles Driving School</span>
-            <h1>Offer Engagement Metrics</h1>
+            <h1>Conversion &amp; Funnel Metrics</h1>
           </div>
         </div>
         <div class="topbar-actions">
@@ -598,18 +739,75 @@ if ($isAuthed) {
         </div>
       </div>
 
-      <!-- Sort, Date Range Filter & Sliding Pill Toggle -->
-      <div class="controls-bar" role="region" aria-label="Filter and Sort Controls">
+      <!-- Sticky Section Navigation Bar -->
+      <nav class="section-nav" aria-label="Dashboard Sections">
+        <div class="nav-tabs">
+          <a href="#sec-overview" class="nav-tab is-active">Overview</a>
+          <a href="#sec-offers" class="nav-tab">
+            Offer Funnels <span class="nav-badge"><?= count($preparedCards) ?></span>
+          </a>
+          <a href="#sec-leads" class="nav-tab">
+            Direct Leads &amp; Pages <span class="nav-badge"><?= $allLeads ?></span>
+          </a>
+        </div>
+        <span class="muted" style="font-size: 0.8rem; padding-right: 0.4rem;">Hover or tap <strong>?</strong> for metric definitions</span>
+      </nav>
+
+      <?php if ($isDummyOffers || $isDummySite): ?>
+        <div class="dummy-banner" role="status">
+          <strong>Preview Mode (Sample Data):</strong> Real visitor interactions will replace sample figures automatically as soon as visitors expand offers, tap WhatsApp/phone links, or submit the contact form.
+        </div>
+      <?php endif; ?>
+
+      <!-- ================================================================ -->
+      <!-- SECTION 1: SITE-WIDE OVERVIEW                                    -->
+      <!-- ================================================================ -->
+      <div id="sec-overview" class="section-heading">
+        <h2>Site-Wide Lead Overview (All Time) <?= infoTip('Combined high-intent contact actions recorded across all pages of peeblesdrivingschool.com. Deduplicated once per browser session per channel.') ?></h2>
+      </div>
+
+      <div class="card is-terracotta">
+        <div class="kpis">
+          <div class="kpi">
+            <div class="kpi-label">Total Enquiries <?= infoTip('Sum of all WhatsApp taps, phone call taps, and contact form submissions across the entire website.') ?></div>
+            <div class="kpi-val"><?= $allLeads ?></div>
+            <div class="kpi-sub">All channels combined</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">WhatsApp Taps <?= infoTip('Visitors who clicked a WhatsApp message button for Ian or Martin on any page.') ?></div>
+            <div class="kpi-val" style="color: var(--whatsapp);"><?= $waTotal ?></div>
+            <div class="kpi-sub"><?= $allLeads > 0 ? round(($waTotal / $allLeads) * 100) . '% of total leads' : '—' ?></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Phone Call Taps <?= infoTip('Visitors who tapped a clickable telephone number link (tel:) to call Ian or Martin.') ?></div>
+            <div class="kpi-val"><?= $phoneTotal ?></div>
+            <div class="kpi-sub"><?= $allLeads > 0 ? round(($phoneTotal / $allLeads) * 100) . '% of total leads' : '—' ?></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Email Forms Sent <?= infoTip('Completed submissions of the email enquiry form on contact-us.html (both standard and offer enquiries).') ?></div>
+            <div class="kpi-val"><?= $formTotal ?></div>
+            <div class="kpi-sub"><?= $allLeads > 0 ? round(($formTotal / $allLeads) * 100) . '% of total leads' : '—' ?></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- SECTION 2: SPECIAL OFFER 3-STEP FUNNELS                          -->
+      <!-- ================================================================ -->
+      <div id="sec-offers" class="section-heading">
+        <h2>Special Offer Conversion Funnels <?= infoTip('Tracks the full 3-step journey: Step 1 (visitor expands Read more…), Step 2 (clicks Claim Offer), and Step 3 (submits the pre-filled enquiry form).') ?></h2>
+      </div>
+
+      <div class="controls-bar" role="region" aria-label="Filter and Sort Offer Funnels">
         <div class="controls-group">
           <div class="control-field">
             <label for="sortSelect">Sort By</label>
             <select id="sortSelect" class="control-select">
               <option value="start-desc" selected>Start Date (Newest First)</option>
               <option value="start-asc">Start Date (Oldest First)</option>
+              <option value="submitted-desc">Enquiries Sent (High &rarr; Low)</option>
               <option value="claimed-desc">Most Claimed (High &rarr; Low)</option>
               <option value="viewed-desc">Most Viewed (High &rarr; Low)</option>
-              <option value="expiry-asc">Expiry Date (Soonest First)</option>
-              <option value="expiry-desc">Expiry Date (Latest First)</option>
             </select>
           </div>
 
@@ -635,12 +833,6 @@ if ($isAuthed) {
         <?php endif; ?>
       </div>
 
-      <?php if ($isDummyData): ?>
-        <div class="dummy-banner" role="status">
-          <strong>Preview Mode (Dummy Data):</strong> <code>api/offer-metrics.json</code> does not exist yet, so sample counts are shown below to validate the layout. Real visitor metrics will replace this automatically once someone expands <em>Read more&hellip;</em> or clicks <em>Claim Offer</em> on the live site.
-        </div>
-      <?php endif; ?>
-
       <?php if (count($preparedCards) === $nonLiveCount && $nonLiveCount > 0): ?>
         <div id="allNonLiveNotice" class="card">
           <p style="margin: 0;">No offers are currently live. Flip <strong>Show Scheduled / Expired (<?= $nonLiveCount ?>)</strong> on above to review upcoming or past offers.</p>
@@ -650,16 +842,20 @@ if ($isAuthed) {
       <div id="offersContainer" class="offers-container">
         <?php foreach ($preparedCards as $card): ?>
           <?php
-            $info     = $card['info'];
-            $readMore = (int)($info['totals']['read_more'] ?? 0);
-            $claims   = (int)($info['totals']['claim'] ?? 0);
-            $byInst   = $info['by_instructor'] ?? [];
-            $daily    = $info['daily'] ?? [];
+            $info      = $card['info'];
+            $readMore  = (int)($info['totals']['read_more'] ?? 0);
+            $claims    = (int)($info['totals']['claim'] ?? 0);
+            $submitted = (int)($info['totals']['form_submit'] ?? 0);
+            $byInst    = $info['by_instructor'] ?? [];
+            $daily     = $info['daily'] ?? [];
             krsort($daily);
 
-            $claimRate = $readMore > 0 ? round(($claims / $readMore) * 100) . '%' : '—';
+            $claimRate   = $readMore > 0 ? round(($claims / $readMore) * 100) . '%' : '—';
+            $submitRate  = $claims > 0 ? round(($submitted / $claims) * 100) . '%' : '—';
+            $overallRate = $readMore > 0 ? round(($submitted / $readMore) * 100) . '%' : '—';
+
             $payloadJson = htmlspecialchars(json_encode([
-                'totals'        => ['read_more' => $readMore, 'claim' => $claims],
+                'totals'        => ['read_more' => $readMore, 'claim' => $claims, 'form_submit' => $submitted],
                 'by_instructor' => $byInst,
                 'daily'         => $daily,
             ]), ENT_QUOTES, 'UTF-8');
@@ -670,64 +866,79 @@ if ($isAuthed) {
                data-expiry="<?= htmlspecialchars((string)$card['expiryDate']) ?>"
                data-viewed="<?= $readMore ?>"
                data-claimed="<?= $claims ?>"
+               data-submitted="<?= $submitted ?>"
                data-metrics="<?= $payloadJson ?>">
 
             <div class="offer-header">
-              <h2 class="offer-title">
+              <h3 class="offer-title">
                 <span class="field-label">Offer:</span><?= htmlspecialchars((string)$card['name']) ?>
-              </h2>
+              </h3>
               <div class="offer-meta">
-                <span>
-                  <span class="field-label">Start:</span>
-                  <strong><?= $card['startDate'] !== '' ? htmlspecialchars((string)$card['startDate']) : 'Immediate' ?></strong>
-                </span>
-                <span>
-                  <span class="field-label">Expires:</span>
-                  <strong><?= $card['expiryDate'] !== '' ? htmlspecialchars((string)$card['expiryDate']) : 'None' ?></strong>
-                </span>
-                <span class="status-pill <?= $card['statusClass'] ?>">
-                  <?= $card['statusLabel'] ?>
-                </span>
+              <span>
+               <span class="field-label">Start:</span>
+               <strong><?= htmlspecialchars(formatHumanDate((string)$card['startDate'], 'Immediate')) ?></strong>
+             </span>
+             <span>
+               <span class="field-label">Expires:</span>
+               <strong><?= htmlspecialchars(formatHumanDate((string)$card['expiryDate'], 'None')) ?></strong>
+             </span>
+                <span class="status-pill <?= $card['statusClass'] ?>"><?= $card['statusLabel'] ?></span>
               </div>
             </div>
 
-            <div class="kpis">
-              <div class="kpi">
-                <div class="kpi-label">Read More Views</div>
+            <!-- 3-Step Visual Funnel -->
+            <div class="funnel-grid">
+              <div class="funnel-step step-1">
+                <div class="funnel-step-num">Step 1 &bull; Interest</div>
+                <div class="kpi-label">Read More Opens <?= infoTip('Number of unique visitor sessions that clicked "Read more…" to reveal the offer details and unlock the Claim buttons.') ?></div>
                 <div class="kpi-val" data-kpi="viewed"><?= $readMore ?></div>
+                <div class="kpi-sub">100% of engaged viewers</div>
               </div>
-              <div class="kpi">
-                <div class="kpi-label">Total Claim Clicks</div>
+
+              <div class="funnel-step step-2">
+                <div class="funnel-step-num">Step 2 &bull; Intent</div>
+                <div class="kpi-label">Claim Offer Clicks <?= infoTip('Visitors who clicked a "Claim Offer" button after reading the details, navigating to the pre-filled contact form.') ?></div>
                 <div class="kpi-val" data-kpi="claimed"><?= $claims ?></div>
+                <div class="kpi-sub">Read &rarr; Claim rate: <strong data-kpi="claim-rate"><?= $claimRate ?></strong> <?= infoTip('Percentage of visitors who clicked Claim Offer after opening Read more…') ?></div>
               </div>
-              <div class="kpi">
-                <div class="kpi-label">Claim / View Rate</div>
-                <div class="kpi-val" data-kpi="rate"><?= $claimRate ?></div>
+
+              <div class="funnel-step step-3">
+                <div class="funnel-step-num">Step 3 &bull; Conversion</div>
+                <div class="kpi-label">Enquiries Sent <?= infoTip('Visitors who completed and submitted the contact form with this offer applied.') ?></div>
+                <div class="kpi-val" data-kpi="submitted"><?= $submitted ?></div>
+                <div class="kpi-sub">Claim &rarr; Form: <strong data-kpi="submit-rate"><?= $submitRate ?></strong> &bull; Overall: <strong data-kpi="overall-rate"><?= $overallRate ?></strong> <?= infoTip('Claim -> Form is the % of claim clickers who sent the form. Overall is the % of all Read More openers who sent the form.') ?></div>
               </div>
-              <?php foreach ($byInst as $inst => $count): ?>
-                <div class="kpi" data-kpi-inst="<?= htmlspecialchars((string)$inst) ?>">
-                  <div class="kpi-label">Claims (<?= htmlspecialchars(ucfirst((string)$inst)) ?>)</div>
-                  <div class="kpi-val"><?= (int)$count ?></div>
-                </div>
-              <?php endforeach; ?>
             </div>
+
+            <?php if (!empty($byInst)): ?>
+              <div class="kpis" style="margin-bottom: 1rem;">
+                <?php foreach ($byInst as $inst => $count): ?>
+                  <div class="kpi" data-kpi-inst="<?= htmlspecialchars((string)$inst) ?>">
+                    <div class="kpi-label">Claims for <?= htmlspecialchars(ucfirst((string)$inst)) ?> <?= infoTip('Total Claim Offer clicks directed specifically to ' . ucfirst((string)$inst) . ' (all-time total).') ?></div>
+                    <div class="kpi-val"><?= (int)$count ?></div>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
 
             <?php if (!empty($daily)): ?>
               <table>
                 <thead>
                   <tr>
-                    <th>Date (UTC)</th>
-                    <th>Read More Views</th>
-                    <th>Claim Clicks</th>
+                    <th>Date (UTC) <?= infoTip('Calendar day in Coordinated Universal Time (UTC) when activity was recorded.') ?></th>
+                    <th>Step 1: Read More <?= infoTip('Times visitors expanded Read more… on this date.') ?></th>
+                    <th>Step 2: Claim Clicks <?= infoTip('Times visitors clicked Claim Offer on this date.') ?></th>
+                    <th>Step 3: Forms Sent <?= infoTip('Completed enquiry forms submitted for this offer on this date.') ?></th>
                   </tr>
                 </thead>
                 <tbody data-daily-body>
                   <?php foreach (array_slice($daily, 0, 14, true) as $date => $counts): ?>
-                    <tr>
-                      <td><?= htmlspecialchars((string)$date) ?></td>
-                      <td><?= (int)($counts['read_more'] ?? 0) ?></td>
-                      <td><?= (int)($counts['claim'] ?? 0) ?></td>
-                    </tr>
+                  <tr>
+                    <td><?= htmlspecialchars(formatHumanDate((string)$date)) ?></td>
+                    <td><?= (int)($counts['read_more'] ?? 0) ?></td>
+                    <td><?= (int)($counts['claim'] ?? 0) ?></td>
+                    <td><?= (int)($counts['form_submit'] ?? 0) ?></td>
+                  </tr>
                   <?php endforeach; ?>
                 </tbody>
               </table>
@@ -736,15 +947,118 @@ if ($isAuthed) {
         <?php endforeach; ?>
       </div>
 
+<!-- ================================================================ -->
+      <!-- SECTION 3: DIRECT LEADS BY INSTRUCTOR & TOP CONVERTING PAGES     -->
+      <!-- ================================================================ -->
+      <div id="sec-leads" class="section-heading">
+        <h2>Direct Leads &amp; Top Converting Pages <?= infoTip('Shows which instructor visitors are contacting (Ian vs. Martin) and which pages generate the most WhatsApp, phone, and form leads.') ?></h2>
+      </div>
+
+      <div class="grid-2">
+        <!-- Card A: Breakdown by Instructor -->
+        <div class="card">
+          <h3 class="offer-title" style="margin-bottom: 0.65rem;">
+            Leads by Instructor <?= infoTip('Compares direct WhatsApp taps, phone call taps, and email enquiries routed to Ian vs. Martin. Note: Ian’s main row includes 100% of his leads; the indented ADI / PDI row is a subset breakout, not an extra total.') ?>
+          </h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Instructor</th>
+                <th>WhatsApp <?= infoTip('Direct WhatsApp message taps to this instructor’s mobile.') ?></th>
+                <th>Phone <?= infoTip('Direct tel: call taps to this instructor’s mobile.') ?></th>
+                <th>Form <?= infoTip('Email enquiry forms addressed to this instructor.') ?></th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ([
+                'ian'          => 'Ian (All Manual & ADI)',
+                'adi_training' => '↳ ADI / PDI Training Enquiries',
+                'martin'       => 'Martin (Automatic)'
+              ] as $key => $label): ?>
+                <?php
+                  $row = $instLeads[$key] ?? ['whatsapp' => 0, 'phone' => 0, 'form_submit' => 0];
+                  $w = (int)($row['whatsapp'] ?? 0);
+                  $p = (int)($row['phone'] ?? 0);
+                  $f = (int)($row['form_submit'] ?? 0);
+                ?>
+                <tr>
+                  <td>
+                    <strong><?= htmlspecialchars($label) ?></strong>
+                    <?php if ($key === 'adi_training'): ?>
+                      <?= infoTip('Subset of Ian’s leads above that came specifically from the ADI Instructor Training page or ADI enquiry links. Already included in Ian’s main row total.') ?>
+                    <?php endif; ?>
+                  </td>
+                  <td><?= $w ?></td>
+                  <td><?= $p ?></td>
+                  <td><?= $f ?></td>
+                  <td><strong><?= $w + $p + $f ?></strong></td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Card B: Top Converting Pages -->
+        <div class="card">
+          <h3 class="offer-title" style="margin-bottom: 0.65rem;">
+            Top Converting Pages <?= infoTip('Identifies which page a visitor was viewing when they tapped WhatsApp, tapped a phone number, or submitted the contact form.') ?>
+          </h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Page</th>
+                <th>WhatsApp</th>
+                <th>Phone</th>
+                <th>Form</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php
+                uasort($pageLeads, function ($a, $b) {
+                    $sumA = (int)($a['whatsapp'] ?? 0) + (int)($a['phone'] ?? 0) + (int)($a['form_submit'] ?? 0);
+                    $sumB = (int)($b['whatsapp'] ?? 0) + (int)($b['phone'] ?? 0) + (int)($b['form_submit'] ?? 0);
+                    return $sumB <=> $sumA;
+                });
+              ?>
+              <?php foreach ($pageLeads as $pg => $counts): ?>
+                <?php
+                  $pw = (int)($counts['whatsapp'] ?? 0);
+                  $pp = (int)($counts['phone'] ?? 0);
+                  $pf = (int)($counts['form_submit'] ?? 0);
+                ?>
+                <tr>
+                  <td><code><?= htmlspecialchars((string)$pg) ?></code></td>
+                  <td><?= $pw ?></td>
+                  <td><?= $pp ?></td>
+                  <td><?= $pf ?></td>
+                  <td><strong><?= $pw + $pp + $pf ?></strong></td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <script>
         (function () {
-          const container      = document.getElementById('offersContainer');
-          const sortSelect     = document.getElementById('sortSelect');
-          const dateSelect     = document.getElementById('dateRangeSelect');
-          const nonLiveSwitch  = document.getElementById('toggleNonLiveSwitch');
-          const emptyNotice    = document.getElementById('allNonLiveNotice');
+          const container     = document.getElementById('offersContainer');
+          const sortSelect    = document.getElementById('sortSelect');
+          const dateSelect    = document.getElementById('dateRangeSelect');
+          const nonLiveSwitch = document.getElementById('toggleNonLiveSwitch');
+          const emptyNotice   = document.getElementById('allNonLiveNotice');
+          const navTabs       = document.querySelectorAll('.nav-tab');
 
-          // 1. Sliding Pill Toggle for Scheduled / Expired Offers
+          // Highlight active section tab on click & scroll
+          navTabs.forEach(function (tab) {
+            tab.addEventListener('click', function () {
+              navTabs.forEach(t => t.classList.remove('is-active'));
+              tab.classList.add('is-active');
+            });
+          });
+
+          // Sliding Pill Toggle for Scheduled / Expired Offers
           if (nonLiveSwitch) {
             const nonLiveCards = document.querySelectorAll('.card.is-nonlive');
             nonLiveSwitch.addEventListener('change', function () {
@@ -758,8 +1072,20 @@ if ($isAuthed) {
               }
             });
           }
+          
+          // Date Formatting Helper
+          const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          function formatHumanDate(ymd) {
+            const parts = String(ymd).split('-');
+            if (parts.length !== 3) return ymd;
+            const year = parts[0];
+            const monthIdx = parseInt(parts[1], 10) - 1;
+            const day = parseInt(parts[2], 10);
+            if (isNaN(day) || !MONTHS_SHORT[monthIdx]) return ymd;
+            return `${day} ${MONTHS_SHORT[monthIdx]} ${year}`;
+          }
 
-          // 2. Date Window Filter (All Time / 7 Days / 1m / 3m / 6m / 12m)
+          // Date Window Filter
           function applyDateFilter() {
             const rangeVal = dateSelect ? dateSelect.value : 'all';
             const cutoff = new Date();
@@ -786,17 +1112,20 @@ if ($isAuthed) {
 
               let viewed = 0;
               let claimed = 0;
+              let submitted = 0;
               const filteredDates = [];
 
               if (rangeVal === 'all') {
                 viewed = Number(data.totals?.read_more || 0);
                 claimed = Number(data.totals?.claim || 0);
+                submitted = Number(data.totals?.form_submit || 0);
                 filteredDates.push(...dates);
               } else {
                 dates.forEach(function (d) {
                   if (d >= cutoffStr) {
                     viewed += Number(daily[d].read_more || 0);
                     claimed += Number(daily[d].claim || 0);
+                    submitted += Number(daily[d].form_submit || 0);
                     filteredDates.push(d);
                   }
                 });
@@ -804,35 +1133,42 @@ if ($isAuthed) {
 
               card.setAttribute('data-viewed', String(viewed));
               card.setAttribute('data-claimed', String(claimed));
+              card.setAttribute('data-submitted', String(submitted));
 
               const viewedEl = card.querySelector('[data-kpi="viewed"]');
               const claimedEl = card.querySelector('[data-kpi="claimed"]');
-              const rateEl = card.querySelector('[data-kpi="rate"]');
+              const submittedEl = card.querySelector('[data-kpi="submitted"]');
+              const claimRateEl = card.querySelector('[data-kpi="claim-rate"]');
+              const submitRateEl = card.querySelector('[data-kpi="submit-rate"]');
+              const overallRateEl = card.querySelector('[data-kpi="overall-rate"]');
+
               if (viewedEl) viewedEl.textContent = String(viewed);
               if (claimedEl) claimedEl.textContent = String(claimed);
-              if (rateEl) rateEl.textContent = viewed > 0 ? `${Math.round((claimed / viewed) * 100)}%` : '—';
+              if (submittedEl) submittedEl.textContent = String(submitted);
+              if (claimRateEl) claimRateEl.textContent = viewed > 0 ? `${Math.round((claimed / viewed) * 100)}%` : '—';
+              if (submitRateEl) submitRateEl.textContent = claimed > 0 ? `${Math.round((submitted / claimed) * 100)}%` : '—';
+              if (overallRateEl) overallRateEl.textContent = viewed > 0 ? `${Math.round((submitted / viewed) * 100)}%` : '—';
 
               card.querySelectorAll('[data-kpi-inst]').forEach(function (box) {
                 box.style.opacity = rangeVal === 'all' ? '1' : '0.55';
-                box.title = rangeVal === 'all' ? '' : 'Instructor split reflects all-time totals';
               });
 
               const tbody = card.querySelector('[data-daily-body]');
               if (tbody) {
                 const slice = filteredDates.slice(0, 14);
                 if (slice.length === 0) {
-                  tbody.innerHTML = '<tr><td colspan="3" class="muted">No activity recorded in this date window.</td></tr>';
+                  tbody.innerHTML = '<tr><td colspan="4" class="muted">No activity recorded in this date window.</td></tr>';
                 } else {
                   tbody.innerHTML = slice.map(function (d) {
                     const row = daily[d] || {};
-                    return `<tr><td>${d}</td><td>${Number(row.read_more || 0)}</td><td>${Number(row.claim || 0)}</td></tr>`;
+                    return `<tr><td>${d}</td><td>${Number(row.read_more || 0)}</td><td>${Number(row.claim || 0)}</td><td>${Number(row.form_submit || 0)}</td></tr>`;
                   }).join('');
                 }
               }
             });
           }
 
-          // 3. Sort Campaigns (Default: Start Date Descending)
+          // Sort Campaigns
           function applySort() {
             if (!container || !sortSelect) return;
             const mode = sortSelect.value;
@@ -842,22 +1178,16 @@ if ($isAuthed) {
               if (mode === 'start-desc' || mode === 'start-asc') {
                 const startA = a.getAttribute('data-start') || (mode === 'start-desc' ? '0000-00-00' : '9999-12-31');
                 const startB = b.getAttribute('data-start') || (mode === 'start-desc' ? '0000-00-00' : '9999-12-31');
-                return mode === 'start-desc'
-                  ? startB.localeCompare(startA)
-                  : startA.localeCompare(startB);
+                return mode === 'start-desc' ? startB.localeCompare(startA) : startA.localeCompare(startB);
+              }
+              if (mode === 'submitted-desc') {
+                return Number(b.getAttribute('data-submitted')) - Number(a.getAttribute('data-submitted'));
               }
               if (mode === 'claimed-desc') {
                 return Number(b.getAttribute('data-claimed')) - Number(a.getAttribute('data-claimed'));
               }
               if (mode === 'viewed-desc') {
                 return Number(b.getAttribute('data-viewed')) - Number(a.getAttribute('data-viewed'));
-              }
-              if (mode === 'expiry-asc' || mode === 'expiry-desc') {
-                const expA = a.getAttribute('data-expiry') || '9999-12-31';
-                const expB = b.getAttribute('data-expiry') || '9999-12-31';
-                return mode === 'expiry-asc'
-                  ? expA.localeCompare(expB)
-                  : expB.localeCompare(expA);
               }
               return 0;
             });

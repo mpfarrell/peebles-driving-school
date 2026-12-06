@@ -142,7 +142,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const starterMessages = {
       manual: "Hi Ian, I'd like to enquire about manual driving lessons. I live in [Town/Village] and my general availability is...",
       automatic: "Hi Martin, I'd like to enquire about electric automatic driving lessons. I live in [Town/Village] and my general availability is...",
-      switch: "Hi Martin, I've had some manual lessons previously and am interested in switching to automatic. I live in [Town/Village] and my availability is..."
+      switch: "Hi Martin, I've had some manual lessons previously and am interested in switching to automatic. I live in [Town/Village] and my availability is...",
+      adi: "Hi Ian, I'd like to enquire about ADI / PDI driving instructor training (Part 1, 2, 3 or Standards Check). I'm based in [Town/Village] and my current stage is..."
     };
     if (starterMessages[typeParam]) {
       messageField.value = starterMessages[typeParam];
@@ -206,6 +207,98 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // 2e-bis. Track End-to-End Funnel Completions & Direct WhatsApp / Phone Taps
+  function sendSiteMetric(payloadObj) {
+    const endpoint = 'api/track.php';
+    const body = JSON.stringify(payloadObj);
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(endpoint, new Blob([body], { type: 'application/json' }));
+    } else {
+      fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: true
+      }).catch(() => {});
+    }
+  }
+
+  // Log final funnel step (form_submit) when contact form is submitted
+  if (contactForm) {
+    contactForm.addEventListener('submit', () => {
+      const selectedInst = instructorSelect ? instructorSelect.value : 'unknown';
+      const currentPageName = window.location.pathname.split('/').pop() || 'index.html';
+
+      // 1. Site-wide lead metric
+      sendSiteMetric({
+        category: 'lead',
+        event: 'form_submit',
+        instructor: selectedInst,
+        page: currentPageName,
+        offer_id: (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) ? matchedOffer.id : ''
+      });
+
+      // 1b. Dedicated ADI / PDI Instructor Training lead metric
+      if (typeParam === 'adi') {
+        sendSiteMetric({
+          category: 'lead',
+          event: 'form_submit',
+          instructor: 'adi_training',
+          page: 'instructor-training.html',
+          skip_page: true     // Avoid double-counting the page name in the metrics
+        });
+      }
+
+      // 2. If this enquiry came from a live offer, log step 3 of the offer funnel
+      if (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) {
+        offerHelpers.trackEvent(matchedOffer.id, 'form_submit', selectedInst);
+      }
+    });
+  }
+
+  // Delegated listener for WhatsApp (wa.me) and Phone (tel:) links across all pages
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^="https://wa.me/"], a[href^="tel:"]');
+    if (!link) return;
+
+    const href = link.getAttribute('href') || '';
+    const isWhatsApp = href.startsWith('https://wa.me/');
+    const channel = isWhatsApp ? 'whatsapp' : 'phone';
+
+    let instructor = 'general';
+    if (href.includes('447957158379') || href.includes('07957')) {
+      instructor = 'ian';
+    } else if (href.includes('447450461191') || href.includes('07450')) {
+      instructor = 'martin';
+    }
+
+    const pageName = window.location.pathname.split('/').pop() || 'index.html';
+    const sessionKey = `pds_lead_${channel}_${instructor}_${pageName}`;
+    try {
+      if (sessionStorage.getItem(sessionKey)) return;
+      sessionStorage.setItem(sessionKey, '1');
+    } catch (err) {}
+
+    // 1. Log primary instructor / site-wide lead
+    sendSiteMetric({
+      category: 'lead',
+      event: channel,
+      instructor,
+      page: pageName
+    });
+
+    // 2. If tapped directly on the ADI Training page, also log under adi_training
+    if (pageName === 'instructor-training.html' && instructor === 'ian') {
+      sendSiteMetric({
+        category: 'lead',
+        event: channel,
+        instructor: 'adi_training',
+        page: pageName,
+        skip_page: true     // Avoid double-counting the page name in the metrics
+      });
+    }
+  });
 
   // 2f. Close Special Offer Terms & Rules popover when tapping outside
   document.addEventListener('click', (e) => {
