@@ -15,3 +15,11 @@
 
 # Landing page for invalid URL 
 ErrorDocument 404 /404.html
+
+# Block direct browser access to .json files (e.g. lead/stats logs)
+# Exception: allow votes.json which layout.js fetches client-side
+<FilesMatch "\.json$">
+  <If "%{REQUEST_URI} !~ m#/api/votes\.json$#">
+    Require all denied
+  </If>
+</FilesMatch>

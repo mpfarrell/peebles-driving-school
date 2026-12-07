@@ -8,7 +8,7 @@ This guide covers how the website is put together, its built-in SEO features, an
 
 ## 📁 1. How the Website is Organised
 
-You do not need to edit multiple HTML pages when changing prices, coverage towns, instructors, reviews, or special offers. Those details are stored in central configuration files inside the `js/` folder and automatically update across the whole site:
+You do not need to edit multiple HTML pages when changing prices, coverage towns, instructors, reviews, special offers, or site-wide instructor tips. Those details are stored in central configuration files inside the `js/` and `api/` folders and automatically update across the whole site:
 
 ```text
 ├── index.html                           # Home page & Manual vs. Automatic selector
@@ -18,6 +18,9 @@ You do not need to edit multiple HTML pages when changing prices, coverage towns
 ├── instructor-training.html             # Become a Driving Instructor (ADI Part 1, 2 & 3)
 ├── reviews.html                         # Pupil reviews page
 ├── resources.html                       # Learner links & Ian's book
+├── show-me-tell-me.html                 # Interactive DVSA Show Me, Tell Me trainer
+├── test-readiness.html                  # 6-Point Test Readiness Checklist
+├── test-day.html                        # Practical Driving Test Day Guide & Checklist
 ├── test-routes.html                     # Peebles & Galashiels Test Route Guidance
 ├── contact-us.html                      # Direct phone/WhatsApp cards & enquiry form
 ├── terms-of-business.html               # Terms of Business
@@ -26,22 +29,23 @@ You do not need to edit multiple HTML pages when changing prices, coverage towns
 ├── send-message.php                     # Handles enquiry form emails & instructor routing
 ├── robots.txt                           # Search engine crawler instructions
 ├── sitemap.xml                          # Page directory for Google
-├── .htaccess                            # Website speed caching & HTTPS rules
+├── .htaccess                            # Website caching, HTTPS & JSON protection rules
 ├── css/
 │   └── styles.css                       # Colours, layout & typography
 ├── fonts/                               # Locally hosted Nunito font files
 ├── images/                              # Photos, logos & browser icons
 ├── js/
 │   ├── instructors.js                   # 👉 EDIT HERE for Instructors, Skills & Phone/WhatsApp
-│   ├── layout.js                        # 👉 EDIT HERE for Prices & Areas Covered
+│   ├── layout.js                        # 👉 EDIT HERE for Prices, Areas Covered & Page Tips
 │   ├── offers.js                        # 👉 EDIT HERE for Special Offers
 │   ├── reviews.js                       # 👉 EDIT HERE for Google Reviews & Star Rating
 │   └── main.js                          # Navigation menus, selector, funnels & form behaviour
 └── api/
-    ├── .htaccess                        # Locks down private data files
-    ├── config.php                       # Stats dashboard password (kept off GitHub)
-    ├── track.php                        # Zero-PII conversion & funnel counter
-    └── stats.php                        # Password-protected Conversion & Funnel Dashboard
+    ├── .htaccess                        # Locks down private data files (allows votes.json read)
+    ├── config.php                       # Stats dashboard & tip admin password (kept off GitHub)
+    ├── track.php                        # Zero-PII conversion, funnel & tip vote recorder
+    ├── votes.json                       # Aggregate instructor tip opens & helpfulness vote counts
+    └── stats.php                        # Password-protected Conversion, Funnel & Tip Admin Dashboard
 ```
 
 ---
@@ -148,7 +152,7 @@ The top navigation menu, footer links, mobile quick-action bar, Home page Manual
    * **HTML Attributes:** Set `width` and `height` to match the actual pixel dimensions of your saved file (e.g. `width="800" height="1000"` for an `800 × 1000 px` image) so the browser reserves the exact `4:5` space before loading and prevents layout shift (CLS). *(Note: Avoid `loading="lazy"` on the main profile headshot since it sits above the fold on desktop.)*
 3. **Profile Page:** Duplicate `martin.html` → `[id].html` (e.g., `sarah.html`), update the bio, vehicle details, headshot image (`images/[id].webp`), `<title>`, and `<link rel="canonical">`.
 4. **`send-message.php`:** Add their `id`, `name`, and `email` to `$INSTRUCTOR_ROUTES` so contact form enquiries deliver to their inbox.
-5. **`sitemap.xml`:** Add `<loc>https://www.peeblesdrivingschool.com/[id].html</loc>`.
+5. **`sitemap.xml`:** Add `<loc>https://www.peeblesdrivingschool.co.uk/[id].html</loc>`.
 6. **Upload:** Upload `js/instructors.js`, `[id].html`, `send-message.php`, and `sitemap.xml` to GoDaddy.
 
 #### 2. Removing an Instructor (Leaver)
@@ -162,8 +166,28 @@ The top navigation menu, footer links, mobile quick-action bar, Home page Manual
 
 ---
 
-### 🔐 F. Changing the Stats Dashboard Password & Checking Metrics
-* **Dashboard URL:** `https://www.peeblesdrivingschool.com/api/stats.php`
+### 💡 F. Managing Expandable Instructor Tips & Tip Admin (`stats.php`)
+**Files involved:** `js/layout.js` (Section 8), `test-day.html`, `api/track.php`, `api/votes.json`, and `api/stats.php`
+
+Every content page (except `404.html`) displays an expandable **Instructor Tip** panel at the bottom of `<main>` (and `test-day.html` includes stage-specific tip panels). Visitors can expand a tip and vote **Helpful** or **Not Helpful**—which syncs anonymously with `api/votes.json` via `api/track.php` without cookies or PII.
+
+#### 1. Editing Default Site-Wide Page Tips
+1. Open `js/layout.js` and locate `const DEFAULT_PAGE_TIPS = { ... }` inside **Section 8**.
+2. Edit the `heading` or `body` HTML for the target page filename (e.g., `'services.html'`), or set `active: false` to hide the tip on that page.
+3. For stage-specific tips on the Practical Test Day Guide, edit the tip panels directly inside `test-day.html`.
+4. Save and upload `js/layout.js` (or `test-day.html`) to GoDaddy.
+
+#### 2. Reviewing Tip Engagement & Using Tip Admin in `stats.php`
+1. Log in to `https://www.peeblesdrivingschool.co.uk/api/stats.php` using the password in `api/config.php`.
+2. In the **Instructor Tips & Admin** section of `stats.php`, you can:
+   * View total **opens**, **Helpful (`good`)**, **Not Helpful (`bad`)**, and **helpfulness rate** per `tip_id` read directly from `api/votes.json`.
+   * Preview, test-override, or reset tip vote counters and local tip overrides directly from the admin controls.
+3. **Important Deployment Note:** Never overwrite live `public_html/api/votes.json` (or private tracking logs in `api/`) with local test files when uploading to GoDaddy.
+
+---
+
+### 🔐 G. Changing the Stats Dashboard Password & Checking Metrics
+* **Dashboard URL:** `https://www.peeblesdrivingschool.co.uk/api/stats.php`
 * **Password File:** `api/config.php` *(stored locally and on GoDaddy only — excluded from Git via `.gitignore`)*
 
 1. Open `api/config.php` on your computer (or via GoDaddy File Manager in `public_html/api/config.php`).
@@ -178,16 +202,17 @@ The top navigation menu, footer links, mobile quick-action bar, Home page Manual
 
 ---
 
-### ✨ G. Need Something New? (Feature Requests)
+### ✨ H. Need Something New? (Feature Requests)
 Anything outside the updates above—such as adding a new page, changing the colour scheme, or modifying how the booking tools behave—should be treated as a **Feature Request** and built on a dedicated Git branch (`feature/...`) before merging into `main` and uploading to GoDaddy.
 
 ---
 
-## 🔍 3. Built-In SEO & Privacy Features
+## 🔍 3. Built-In SEO, Security & Privacy Features
 
 * **Local Business Schema (`DrivingSchool` JSON-LD):** Embedded in `index.html` so Google understands your Peebles location, service towns across the Scottish Borders, and 5.0-star rating.
-* **Breadcrumb Schema (`BreadcrumbList` JSON-LD):** Embedded in `test-routes.html` so search engines index the Resources → Test Route Guidance hierarchy.
+* **Guide & Breadcrumb Schema (`HowTo` & `BreadcrumbList` JSON-LD):** Embedded in `test-day.html` and `test-routes.html` so search engines index the Resources hierarchy and step-by-step test-day guidance.
 * **Canonical Tags (`<link rel="canonical">`):** Added to all public pages so Google always indexes the clean, primary page URL.
 * **Social Sharing Previews (Open Graph & Twitter Cards):** Ensures clean titles, descriptions, and preview images when links are shared on WhatsApp or Facebook.
 * **Search Engine Directory (`sitemap.xml` & `robots.txt`):** Guides Google to all public pages while keeping `/api/` private.
-* **Zero Third-Party Tracking & Self-Hosted Fonts:** Nunito fonts are served directly from `/fonts/` with zero calls to Google, and conversion metrics are recorded anonymously without cookies or IP addresses. Consequently, no cookie policy is required. 
+* **Protected JSON Logs (`.htaccess`):** Blocks direct browser access to private `.json` tracking/log files while allowing `api/votes.json` to be read publicly for live tip vote counts.
+* **Zero Third-Party Tracking & Self-Hosted Fonts:** Nunito fonts are served directly from `/fonts/` with zero calls to Google, and conversion metrics and tip votes are recorded anonymously without cookies or IP addresses. Consequently, no cookie policy is required.

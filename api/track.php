@@ -8,7 +8,8 @@
 //   3. Branch A (category: "lead")             -> api/site-metrics.json
 //   4. Branch B (category: "mock_funnel")      -> api/site-metrics.json
 //   5. Branch C (category: "readiness_funnel") -> api/site-metrics.json
-//   6. Branch D (category: "offer")            -> api/offer-metrics.json
+//   6. Branch D (category: "instructor_tip")   -> api/site-metrics.json
+//   7. Branch E (category: "offer")            -> api/offer-metrics.json
 // ============================================================================
 declare(strict_types=1);
 
@@ -26,7 +27,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit;
 }
 
-// Silently drop requests from empty User-Agents or common search/social bots
 $userAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
 if ($userAgent === '' || preg_match('/bot|crawl|spider|slurp|facebookexternalhit|bingpreview/i', $userAgent)) {
     http_response_code(204);
@@ -46,9 +46,6 @@ if (!is_array($data)) {
 // 2. Response, Sanitisation & Atomic JSON Persistence Helpers
 // ============================================================================
 
-/**
- * Strip unsafe characters from incoming tracking tokens so JSON keys stay clean.
- */
 function cleanToken(mixed $value, string $default = '', bool $allowDot = false): string
 {
     $pattern   = $allowDot ? '/[^a-zA-Z0-9_.-]/' : '/[^a-zA-Z0-9_-]/';
@@ -57,9 +54,6 @@ function cleanToken(mixed $value, string $default = '', bool $allowDot = false):
     return $sanitised !== '' ? $sanitised : $default;
 }
 
-/**
- * Send an HTTP status (204 No Content on success, 400 JSON on bad payload) and exit.
- */
 function respondAndExit(int $statusCode, string $error = ''): never
 {
     http_response_code($statusCode);
@@ -69,9 +63,6 @@ function respondAndExit(int $statusCode, string $error = ''): never
     exit;
 }
 
-/**
- * Perform an atomic read-modify-write on a JSON metrics file under LOCK_EX.
- */
 function updateJsonMetrics(string $filePath, callable $mutator): void
 {
     $fp = fopen($filePath, 'c+');
@@ -98,10 +89,6 @@ function updateJsonMetrics(string $filePath, callable $mutator): void
     fclose($fp);
 }
 
-/**
- * Shared helper for 3-step conversion funnels stored in api/site-metrics.json
- * (e.g. mock_funnel and readiness_funnel).
- */
 function recordThreeStepFunnel(string $bucketKey, string $event, string $segment): void
 {
     updateJsonMetrics(SITE_METRICS_PATH, function (array $siteData) use ($bucketKey, $event, $segment): array {
@@ -141,13 +128,11 @@ if ($category === 'lead') {
         $siteData['by_page']       = $siteData['by_page'] ?? [];
         $siteData['daily']         = $siteData['daily'] ?? [];
 
-        // Always record instructor (or subset tags such as adi_training / mock_test)
         if (!isset($siteData['by_instructor'][$instructor])) {
             $siteData['by_instructor'][$instructor] = ['whatsapp' => 0, 'phone' => 0, 'form_submit' => 0];
         }
         $siteData['by_instructor'][$instructor][$event] = ($siteData['by_instructor'][$instructor][$event] ?? 0) + 1;
 
-        // Only count primary beacons toward site-wide totals, page breakdown, and daily trend
         if (!$skipPage) {
             $siteData['totals'][$event] = ($siteData['totals'][$event] ?? 0) + 1;
 
@@ -203,7 +188,73 @@ if ($category === 'readiness_funnel') {
 }
 
 // ============================================================================
-// 6. BRANCH D: Special Offer 3-Step Funnel (read_more -> claim -> form_submit)
+// 6. BRANCH D: Instructor Tip Feedback (Good / Neutral / Bad per Page & Tip)
+// ============================================================================
+if ($category === 'instructor_tip') {
+    $event  = cleanToken($data['event'] ?? null);
+    $page   = cleanToken($data['page'] ?? null, 'index.html', true);
+    $tipId  = cleanToken($data['tip_id'] ?? null, 'default', true);
+    $rating = cleanToken($data['rating'] ?? null);
+    $prev   = cleanToken($data['prev'] ?? null, 'neutral');
+
+    if (!in_array($event, ['open', 'vote'], true)) {
+        respondAndExit(400, 'Invalid instructor_tip event');
+    }
+
+    if ($event === 'vote' && !in_array($rating, ['good', 'bad', 'neutral'], true)) {
+        respondAndExit(400, 'Invalid instructor_tip rating');
+    }
+
+    updateJsonMetrics(SITE_METRICS_PATH, function (array $siteData) use ($event, $page, $tipId, $rating, $prev): array {
+        if (!isset($siteData['instructor_tips']) || !is_array($siteData['instructor_tips'])) {
+            $siteData['instructor_tips'] = [];
+        }
+        if (!isset($siteData['instructor_tips']['totals']) || !is_array($siteData['instructor_tips']['totals'])) {
+            $siteData['instructor_tips']['totals'] = ['opens' => 0, 'good' => 0, 'neutral' => 0, 'bad' => 0];
+        }
+        if (!isset($siteData['instructor_tips']['by_page']) || !is_array($siteData['instructor_tips']['by_page'])) {
+            $siteData['instructor_tips']['by_page'] = [];
+        }
+        if (!isset($siteData['instructor_tips']['by_page'][$page]) || !is_array($siteData['instructor_tips']['by_page'][$page])) {
+            $siteData['instructor_tips']['by_page'][$page] = ['opens' => 0, 'good' => 0, 'neutral' => 0, 'bad' => 0];
+        }
+        if (!isset($siteData['instructor_tips']['by_tip']) || !is_array($siteData['instructor_tips']['by_tip'])) {
+            $siteData['instructor_tips']['by_tip'] = [];
+        }
+        if (!isset($siteData['instructor_tips']['by_tip'][$tipId]) || !is_array($siteData['instructor_tips']['by_tip'][$tipId])) {
+            $siteData['instructor_tips']['by_tip'][$tipId] = ['page' => $page, 'opens' => 0, 'good' => 0, 'neutral' => 0, 'bad' => 0];
+        }
+        $siteData['instructor_tips']['by_tip'][$tipId]['page'] = $page;
+
+        if ($event === 'open') {
+            $siteData['instructor_tips']['totals']['opens']          = ($siteData['instructor_tips']['totals']['opens'] ?? 0) + 1;
+            $siteData['instructor_tips']['totals']['neutral']        = ($siteData['instructor_tips']['totals']['neutral'] ?? 0) + 1;
+
+            $siteData['instructor_tips']['by_page'][$page]['opens']   = ($siteData['instructor_tips']['by_page'][$page]['opens'] ?? 0) + 1;
+            $siteData['instructor_tips']['by_page'][$page]['neutral'] = ($siteData['instructor_tips']['by_page'][$page]['neutral'] ?? 0) + 1;
+
+            $siteData['instructor_tips']['by_tip'][$tipId]['opens']   = ($siteData['instructor_tips']['by_tip'][$tipId]['opens'] ?? 0) + 1;
+            $siteData['instructor_tips']['by_tip'][$tipId]['neutral'] = ($siteData['instructor_tips']['by_tip'][$tipId]['neutral'] ?? 0) + 1;
+        } elseif ($event === 'vote') {
+            if (in_array($prev, ['neutral', 'good', 'bad'], true)) {
+                $siteData['instructor_tips']['totals'][$prev]         = max(0, ($siteData['instructor_tips']['totals'][$prev] ?? 0) - 1);
+                $siteData['instructor_tips']['by_page'][$page][$prev] = max(0, ($siteData['instructor_tips']['by_page'][$page][$prev] ?? 0) - 1);
+                $siteData['instructor_tips']['by_tip'][$tipId][$prev] = max(0, ($siteData['instructor_tips']['by_tip'][$tipId][$prev] ?? 0) - 1);
+            }
+
+            $siteData['instructor_tips']['totals'][$rating]          = ($siteData['instructor_tips']['totals'][$rating] ?? 0) + 1;
+            $siteData['instructor_tips']['by_page'][$page][$rating]  = ($siteData['instructor_tips']['by_page'][$page][$rating] ?? 0) + 1;
+            $siteData['instructor_tips']['by_tip'][$tipId][$rating]  = ($siteData['instructor_tips']['by_tip'][$tipId][$rating] ?? 0) + 1;
+        }
+
+        return $siteData;
+    });
+
+    respondAndExit(204);
+}
+
+// ============================================================================
+// 7. BRANCH E: Special Offer 3-Step Funnel (read_more -> claim -> form_submit)
 // ============================================================================
 if ($category === 'offer') {
     $offerId = cleanToken($data['offer_id'] ?? null);
@@ -247,5 +298,4 @@ if ($category === 'offer') {
     respondAndExit(204);
 }
 
-// Reject unknown categories cleanly
 respondAndExit(400, 'Unknown tracking category');

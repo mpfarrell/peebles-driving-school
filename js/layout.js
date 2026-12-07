@@ -9,9 +9,12 @@
 //   - Section 5: Self-hosted Google reviews renderer (reads data from js/reviews.js)
 //   - Section 6: Shared site header, skip-to-content link & footer navigation
 //   - Section 7: Persistent mobile quick-action bar (< 768px viewports)
+//   - Section 8: Site-wide Instructor Tip panel & server votes.json sync
 // ==========================================================================
 
 (function () {
+  'use strict';
+
   // ========================================================================
   // 1. Browser Favicons & Apple Touch Icons (Applies to All Pages)
   // ========================================================================
@@ -98,7 +101,6 @@
         const moreBodyId = `promo-more-body-${idx}`;
         const actionId = `promo-actions-${idx}`;
 
-        // Optional terms & conditions popover
         const rulesHTML = (offer.rules && offer.rules.length)
           ? `<details class="promo-rules">
                <summary aria-label="View offer terms and rules">
@@ -113,7 +115,6 @@
              </details>`
           : '';
 
-        // Expandable "Read more..." copy
         const moreParagraphs = String(offer.moreText || '')
           .trim()
           .split(/\n\s*\n|\n/)
@@ -130,7 +131,6 @@
              </button>`
           : '';
 
-        // Claim Offer CTA buttons (gated behind "Read more..." when expandable copy exists)
         const buttonsHTML = (offer.buttons && offer.buttons.length)
           ? `<div id="${actionId}" class="promo-card-action"${hasMore ? ' hidden' : ''}>
                ${offer.buttons.map(btn => {
@@ -168,7 +168,6 @@
           </div>
         </section>`;
 
-      // Wire up "Read more..." toggles, reveal gated Claim buttons & track Step 1
       document.querySelectorAll('.promo-more-toggle').forEach(function (toggle) {
         toggle.addEventListener('click', function () {
           const targetBody = document.getElementById(toggle.getAttribute('aria-controls'));
@@ -192,7 +191,6 @@
         });
       });
 
-      // Track Step 2 ("Claim Offer" button clicks)
       document.querySelectorAll('[data-offer-claim]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           offerHelpers.trackEvent(
@@ -216,7 +214,6 @@
       ? '1 review on Google'
       : `${revData.totalCount} reviews on Google`;
 
-    // A. Inject Floating Hero Rating Card on index.html
     const heroBadgeTarget = document.getElementById('hero-rating-badge');
     if (heroBadgeTarget && revData.active) {
       heroBadgeTarget.outerHTML = `
@@ -230,7 +227,6 @@
         </a>`;
     }
 
-    // B. Populate Banner Eyebrow & "Leave a Review" CTA on reviews.html
     const bannerEyebrow = document.getElementById('reviews-banner-eyebrow');
     if (bannerEyebrow) {
       bannerEyebrow.textContent = `${revData.rating} ${overallStars} Rated on Google`;
@@ -241,7 +237,6 @@
       googleCta.href = revData.googleProfileUrl;
     }
 
-    // C. Render Paginated Native Review Cards on reviews.html
     const reviewsGridTarget = document.getElementById('reviews-grid');
     const paginationTarget = document.getElementById('reviews-pagination');
 
@@ -379,7 +374,6 @@
     return pages.includes(currentPage) ? ' active' : '';
   }
 
-  // Top Navigation Bar
   const headerHTML = `
   <header class="site-header">
     <div class="container header-inner">
@@ -406,10 +400,11 @@
           </li>
           <li><a href="instructor-training.html" class="nav-link${isActive(['instructor-training.html'])}">ADI Training</a></li>
           <li class="dropdown">
-            <button class="dropdown-toggle${isActive(['resources.html', 'test-routes.html'])}" aria-expanded="false">Resources ▾</button>
+            <button class="dropdown-toggle${isActive(['show-me-tell-me.html', 'test-readiness.html', 'test-day.html', 'test-routes.html', 'resources.html'])}" aria-expanded="false">Resources ▾</button>
             <ul class="dropdown-menu">
               <li><a href="show-me-tell-me.html" class="${isActive(['show-me-tell-me.html']).trim()}">Show Me, Tell Me Trainer</a></li>
               <li><a href="test-readiness.html" class="${isActive(['test-readiness.html']).trim()}">Test Readiness Checklist</a></li>
+              <li><a href="test-day.html" class="${isActive(['test-day.html']).trim()}">Test Day Guide</a></li>
               <li><a href="test-routes.html" class="${isActive(['test-routes.html']).trim()}">Test Route Guidance</a></li>
               <li><a href="resources.html" class="${isActive(['resources.html']).trim()}">Useful Links &amp; Guides</a></li>
             </ul>
@@ -428,7 +423,6 @@
     </div>
   </header>`;
 
-  // Bottom Site Footer & Social Links
   const footerHTML = `
   <footer class="site-footer">
     <div class="container">
@@ -462,8 +456,10 @@
             <li><a href="ian.html">Ian — Instructor Profile</a></li>
             <li><a href="martin.html">Martin — Instructor Profile</a></li>
             <li><a href="instructor-training.html">ADI Instructor Training</a></li>
-            <li><a href="resources.html">Learner Resources</a></li>
+            <li><a href="show-me-tell-me.html">Show Me, Tell Me Trainer</a></li>
+            <li><a href="test-day.html">Practical Test Day Guide</a></li>
             <li><a href="test-routes.html">Test Route Guidance</a></li>
+            <li><a href="resources.html">Learner Resources</a></li>
             <li><a href="contact-us.html">Contact &amp; Enquiries</a></li>
           </ul>
         </div>
@@ -483,7 +479,6 @@
     </div>
   </footer>`;
 
-  // Ensure <main> has an anchor ID and tabindex="-1" so Skip Link moves keyboard focus cleanly
   const mainEl = document.querySelector('main');
   if (mainEl) {
     if (!mainEl.id) {
@@ -492,7 +487,6 @@
     mainEl.setAttribute('tabindex', '-1');
   }
 
-  // Inject Skip Link, Header & Footer into Page Placeholders
   const headerTarget = document.getElementById('global-header');
   if (headerTarget) {
     const skipTarget = mainEl ? `#${mainEl.id}` : '#main-content';
@@ -503,6 +497,19 @@
   if (footerTarget) {
     footerTarget.outerHTML = footerHTML;
   }
+
+  // Expose accurate header height CSS variable for sticky bars/asides
+  function updateHeaderHeightVar() {
+    const headerEl = document.querySelector('.site-header');
+    if (headerEl) {
+      const h = Math.round(headerEl.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty('--pds-header-height', h + 'px');
+      }
+    }
+  }
+  updateHeaderHeightVar();
+  window.addEventListener('resize', updateHeaderHeightVar);
 
   // ========================================================================
   // 7. Persistent Mobile Quick-Action Bar (< 768px via CSS)
@@ -551,6 +558,401 @@
         document.body.classList.remove('has-mobile-quick-bar');
         try { sessionStorage.setItem('pds_mobile_bar_closed', '1'); } catch (e) {}
       });
+    }
+  }
+
+  // ========================================================================
+  // 8. Site-Wide Instructor Tip Panel & Server votes.json Pull/Push Wiring
+  // ========================================================================
+  const skipTipPages = ['404.html', 'test-day.html'];
+  const existingTipPanel = document.getElementById('instructor-tip-panel');
+  const CUSTOM_TIPS_KEY = 'pds_custom_page_tips_v1';
+  const VOTE_STATE_KEY = 'pds_tip_vote_state_v1';
+  const SERVER_VOTES_CACHE_KEY = 'pds_server_votes_cache_v1';
+  const OPEN_SESSION_KEY = 'pds_tip_opened_session_v1';
+  const VOTES_JSON_URL = 'api/votes.json';
+  const TRACK_API_URL = 'api/track.php';
+
+  let serverVotesStore = {};
+  try {
+    const cached = JSON.parse(localStorage.getItem(SERVER_VOTES_CACHE_KEY) || '{}');
+    if (cached && typeof cached === 'object') {
+      serverVotesStore = cached;
+    }
+  } catch (e) {}
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /**
+   * Normalise tip body copy so both plain-text strings and rich HTML blocks
+   * render consistently across site-wide pages and test-day.html.
+   */
+  function formatTipBodyHtml(rawBody) {
+    const trimmed = String(rawBody || '').trim();
+    if (!trimmed) return '';
+    if (/<[a-z][\s\S]*>/i.test(trimmed)) {
+      return trimmed;
+    }
+    return trimmed
+      .split(/\n\s*\n/)
+      .map(function (para) {
+        return '<p>' + escapeHtml(para.trim()).replace(/\n/g, '<br>') + '</p>';
+      })
+      .join('');
+  }
+
+  function postJsonPayload(url, payload) {
+    const body = JSON.stringify(payload);
+    try {
+      if (navigator.sendBeacon) {
+        const blob = new Blob([body], { type: 'application/json' });
+        if (navigator.sendBeacon(url, blob)) return;
+      }
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body,
+        keepalive: true
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  window.PDS_TIP_HELPERS = {
+    escapeHtml: escapeHtml,
+    formatTipBodyHtml: formatTipBodyHtml,
+
+    getVoteState: function () {
+      try {
+        return JSON.parse(localStorage.getItem(VOTE_STATE_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    },
+
+    setVoteState: function (state) {
+      try {
+        localStorage.setItem(VOTE_STATE_KEY, JSON.stringify(state || {}));
+      } catch (e) {}
+    },
+
+    getServerVotes: function () {
+      return serverVotesStore;
+    },
+
+    getTipVoteCounts: function (tipId) {
+      const entry = serverVotesStore && serverVotesStore[tipId];
+      if (!entry || typeof entry !== 'object') {
+        return { good: 0, bad: 0, opens: 0 };
+      }
+      return {
+        good: Number(entry.good || 0),
+        bad: Number(entry.bad || 0),
+        opens: Number(entry.opens || 0)
+      };
+    },
+
+    /**
+     * Pull latest aggregate/state votes from server api/votes.json and notify listeners.
+     */
+    syncVotesFromServer: function () {
+      return fetch(VOTES_JSON_URL + '?t=' + Date.now(), {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+        cache: 'no-store'
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || typeof data !== 'object') return serverVotesStore;
+          const tipsMap = (data.tips && typeof data.tips === 'object') ? data.tips : data;
+          serverVotesStore = tipsMap;
+          try {
+            localStorage.setItem(SERVER_VOTES_CACHE_KEY, JSON.stringify(serverVotesStore));
+          } catch (e) {}
+
+          // Hydrate any missing local user vote choices if server payload includes user_votes
+          if (data.user_votes && typeof data.user_votes === 'object') {
+            const localVotes = window.PDS_TIP_HELPERS.getVoteState();
+            const merged = Object.assign({}, data.user_votes, localVotes);
+            window.PDS_TIP_HELPERS.setVoteState(merged);
+          }
+
+          window.dispatchEvent(new CustomEvent('pds:votes-updated', {
+            detail: { votes: serverVotesStore }
+          }));
+          return serverVotesStore;
+        })
+        .catch(function () {
+          return serverVotesStore;
+        });
+    },
+
+    /**
+     * Push tip open or vote mutation to the server (updates votes.json via track.php).
+     */
+    sendTipBeacon: function (payload) {
+      if (!payload || typeof payload !== 'object') return;
+
+      // Optimistically update local serverVotesStore cache for instant UI feedback
+      const tipId = payload.tip_id;
+      if (tipId) {
+        if (!serverVotesStore[tipId] || typeof serverVotesStore[tipId] !== 'object') {
+          serverVotesStore[tipId] = { opens: 0, good: 0, bad: 0 };
+        }
+        const rec = serverVotesStore[tipId];
+        if (payload.event === 'open') {
+          rec.opens = Number(rec.opens || 0) + 1;
+        } else if (payload.event === 'vote') {
+          if (payload.prev === 'good') rec.good = Math.max(0, Number(rec.good || 0) - 1);
+          if (payload.prev === 'bad') rec.bad = Math.max(0, Number(rec.bad || 0) - 1);
+          if (payload.rating === 'good') rec.good = Number(rec.good || 0) + 1;
+          if (payload.rating === 'bad') rec.bad = Number(rec.bad || 0) + 1;
+        } else if (payload.event === 'unvote') {
+          if (payload.prev === 'good') rec.good = Math.max(0, Number(rec.good || 0) - 1);
+          if (payload.prev === 'bad') rec.bad = Math.max(0, Number(rec.bad || 0) - 1);
+        }
+        try {
+          localStorage.setItem(SERVER_VOTES_CACHE_KEY, JSON.stringify(serverVotesStore));
+        } catch (e) {}
+      }
+
+      const enrichedPayload = Object.assign({ target: 'votes.json' }, payload);
+      postJsonPayload(TRACK_API_URL, enrichedPayload);
+    }
+  };
+
+  // Pull latest votes.json immediately on page load
+  window.PDS_TIP_HELPERS.syncVotesFromServer();
+
+  if (mainEl && !existingTipPanel && !skipTipPages.includes(currentPage)) {
+    const DEFAULT_PAGE_TIPS = {
+      'index.html': {
+        id: 'page-index',
+        heading: 'Choosing Between Manual and Automatic in the Scottish Borders',
+        body: '<p>If hill starts on Peebles High Street or busy roundabouts around Galashiels feel overwhelming in a manual, switching to electric automatic lets you focus 100% on hazard perception and road positioning while keeping all your existing road knowledge.</p><p>Before your test, practise vehicle safety checks in our <a href="show-me-tell-me.html">Show Me, Tell Me Trainer</a>.</p>',
+        active: true
+      },
+      'services.html': {
+        id: 'page-services',
+        heading: 'Consistent Weekly Lessons Beat Cramming Before Your Test',
+        body: '<p>Regular weekly driving lessons build lasting muscle memory and calm decision-making far more reliably than last-minute intensive blocks &mdash; especially on rural Borders A-roads and multi-lane roundabouts.</p><p>Unsure how close you are to test standard? Try our <a href="test-readiness.html">6-Point Test Readiness Checklist</a>.</p>',
+        active: true
+      },
+      'ian.html': {
+        id: 'page-ian',
+        heading: 'Mastering Clutch Control on Steep Borders Hills',
+        body: '<p>On steep gradients around Peebles and Innerleithen, set your gas slightly before finding the biting point and keep the handbrake engaged until you feel the bonnet lift gently &mdash; preventing rollback without rushing your feet.</p><p>Preparing for test day? Review our <a href="test-day.html">Practical Test Day Guide</a>.</p>',
+        active: true
+      },
+      'martin.html': {
+        id: 'page-martin',
+        heading: 'Using Smooth Regeneration & Early Vision in an Electric Car',
+        body: '<p>With no gears to change in the Renault Zoe, use your spare mental bandwidth to scan further ahead into bends and roundabouts. Easing off the accelerator early lets regenerative braking slow the car smoothly before you touch the brake pedal.</p><p>Practise your safety questions anytime with our <a href="show-me-tell-me.html">Show Me, Tell Me Trainer</a>.</p>',
+        active: true
+      },
+      'instructor-training.html': {
+        id: 'page-instructor-training',
+        heading: 'Client-Centred Coaching for Part 3 & Standards Checks',
+        body: '<p>Examiners look for active risk management paired with genuine pupil ownership of learning goals. Instead of lecturing at the roadside, use open questions that help your learner spot the root cause of a fault themselves.</p>',
+        active: true
+      },
+      'show-me-tell-me.html': {
+        id: 'page-show-me-tell-me',
+        heading: 'Expect the "Tell Me" Question on the Walk to the Car',
+        body: '<p>Your examiner may ask your &ldquo;Tell Me&rdquo; question <strong>while walking out to the car</strong> rather than once you are seated inside. Make sure you can safely release, open, prop, and securely close the car bonnet in case you are asked how you would check the <strong>brake fluid</strong>, <strong>engine coolant reservoir</strong>, or <strong>engine oil level</strong>.</p>',
+        active: true
+      },
+      'test-readiness.html': {
+        id: 'page-test-readiness',
+        heading: 'Test Readiness Means Driving Without Prompting',
+        body: '<p>You are genuinely ready for your practical test when you can handle unfamiliar junctions, roundabouts, and speed changes safely without your instructor needing to step in verbally or on dual controls.</p><p>See how the full 40 minutes runs in our <a href="test-day.html">Practical Test Day Guide</a>.</p>',
+        active: true
+      },
+      'test-routes.html': {
+        id: 'page-test-routes',
+        heading: 'Focus on Road Signs & Markings — Not Memorising Turns',
+        body: '<p>DVSA test routes in Peebles and Galashiels change regularly and include 20 minutes of independent sat-nav or sign-following driving. Reading speed-limit repeater signs, lane arrows, and giveaway lines early prepares you for any route.</p><p>Check what happens from arrival to debrief in our <a href="test-day.html">Practical Test Day Guide</a>.</p>',
+        active: true
+      },
+      'resources.html': {
+        id: 'page-resources',
+        heading: 'Combine Hazard Perception Practice with Real On-Road Commentary',
+        body: '<p>Speaking aloud what you see in the distance &mdash; oncoming bends, parked cars, cyclists, or changing speed limits &mdash; trains your eyes to scan early and prevents late braking on rural Borders roads.</p><p>Test your vehicle safety knowledge in our <a href="show-me-tell-me.html">Show Me, Tell Me Trainer</a>.</p>',
+        active: true
+      },
+      'reviews.html': {
+        id: 'page-reviews',
+        heading: 'Start Your Lessons with Clear Goals After Every Drive',
+        body: '<p>Every pupil progresses fastest when each lesson ends with a clear recap of what went well and one focused priority to practise next time. Ready to get started? Reach out to Ian or Martin directly.</p>',
+        active: true
+      },
+      'contact-us.html': {
+        id: 'page-contact-us',
+        heading: 'Include Your Pickup Location & Availability for a Faster Reply',
+        body: '<p>Letting us know your home or school/work postcode (e.g., Peebles, Innerleithen, Cardrona, or West Linton) and preferred lesson days helps Ian or Martin match you with the earliest suitable slot.</p>',
+        active: true
+      }
+    };
+
+    let tipConfig = DEFAULT_PAGE_TIPS[currentPage] || {
+      id: 'page-' + currentPage.replace(/[^a-zA-Z0-9_-]/g, '_'),
+      heading: 'Build Calm, Independent Driving Habits Before Test Day',
+      body: '<p>Safe driving comes down to early observation, controlled speed on approach to hazards, and clear mirror-signal routines. Practise your vehicle safety checks anytime in our <a href="show-me-tell-me.html">Show Me, Tell Me Trainer</a>.</p>',
+      active: true
+    };
+
+    try {
+      const customTips = JSON.parse(localStorage.getItem(CUSTOM_TIPS_KEY) || '{}');
+      if (customTips && typeof customTips === 'object' && customTips[currentPage]) {
+        const override = customTips[currentPage];
+        if (override.active === false) {
+          tipConfig = null;
+        } else {
+          tipConfig = Object.assign({}, tipConfig, override);
+        }
+      }
+    } catch (e) {}
+
+    if (tipConfig && tipConfig.active !== false) {
+      const tipId = tipConfig.id || ('page-' + currentPage);
+      const formattedBody = formatTipBodyHtml(tipConfig.body);
+
+      const tipPanelHTML = `
+      <section class="section" style="padding-top: 0;">
+        <div class="container">
+          <aside class="instructor-tip-panel" id="instructor-tip-panel" data-tip-id="${escapeHtml(tipId)}" data-tip-page="${escapeHtml(currentPage)}" aria-label="Instructor Tip">
+            <div class="instructor-tip-card">
+              <button type="button" class="instructor-tip-header-btn" aria-expanded="false" aria-controls="footer-tip-body-${escapeHtml(tipId)}">
+                <span class="instructor-tip-title-group">
+                  <img src="images/pds-emblem.webp" alt="" class="instructor-tip-emblem" width="240" height="240" aria-hidden="true">
+                  <span class="instructor-tip-kicker">Instructor Tip</span>
+                  <strong class="instructor-tip-heading">${escapeHtml(tipConfig.heading || tipConfig.title || '')}</strong>
+                </span>
+                <span class="instructor-tip-toggle-pill" aria-hidden="true">
+                  <span class="instructor-tip-sign">+</span>
+                  <span class="instructor-tip-toggle-text">Show Tip</span>
+                </span>
+              </button>
+              <div class="instructor-tip-body" id="footer-tip-body-${escapeHtml(tipId)}" hidden>
+                <div class="instructor-tip-copy">
+                  ${formattedBody}
+                </div>
+                <div class="instructor-tip-feedback" role="group" aria-label="Was this instructor tip helpful?">
+                  <span class="instructor-tip-prompt">Was this tip helpful?</span>
+                  <div class="instructor-tip-vote-btns">
+                    <button type="button" class="tip-vote-btn" data-tip-vote="good" aria-pressed="false">
+                      <span aria-hidden="true">&#128077;</span> Helpful <span class="tip-vote-count" data-count-for="good"></span>
+                    </button>
+                    <button type="button" class="tip-vote-btn" data-tip-vote="bad" aria-pressed="false">
+                      <span aria-hidden="true">&#128078;</span> Not Helpful <span class="tip-vote-count" data-count-for="bad"></span>
+                    </button>
+                  </div>
+                  <span class="instructor-tip-thanks" aria-live="polite" hidden>Thanks for your feedback!</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>`;
+
+      mainEl.insertAdjacentHTML('beforeend', tipPanelHTML);
+
+      const panelEl = document.getElementById('instructor-tip-panel');
+      const toggleBtn = panelEl.querySelector('.instructor-tip-header-btn');
+      const bodyEl = panelEl.querySelector('.instructor-tip-body');
+      const signEl = panelEl.querySelector('.instructor-tip-sign');
+      const labelEl = panelEl.querySelector('.instructor-tip-toggle-text');
+      const goodBtn = panelEl.querySelector('[data-tip-vote="good"]');
+      const badBtn = panelEl.querySelector('[data-tip-vote="bad"]');
+      const goodCountEl = panelEl.querySelector('[data-count-for="good"]');
+      const badCountEl = panelEl.querySelector('[data-count-for="bad"]');
+      const thanksEl = panelEl.querySelector('.instructor-tip-thanks');
+
+      function refreshPageTipVoteUI() {
+        const votes = window.PDS_TIP_HELPERS.getVoteState();
+        const currentVote = votes[tipId] || null;
+        const isGood = currentVote === 'good';
+        const isBad = currentVote === 'bad';
+        const counts = window.PDS_TIP_HELPERS.getTipVoteCounts(tipId);
+
+        goodBtn.setAttribute('aria-pressed', isGood ? 'true' : 'false');
+        badBtn.setAttribute('aria-pressed', isBad ? 'true' : 'false');
+        thanksEl.hidden = !(isGood || isBad);
+
+        if (goodCountEl) goodCountEl.textContent = counts.good > 0 ? `(${counts.good})` : '';
+        if (badCountEl) badCountEl.textContent = counts.bad > 0 ? `(${counts.bad})` : '';
+      }
+
+      refreshPageTipVoteUI();
+      window.addEventListener('pds:votes-updated', refreshPageTipVoteUI);
+
+      toggleBtn.addEventListener('click', function () {
+        const willOpen = bodyEl.hidden;
+        bodyEl.hidden = !willOpen;
+        toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        signEl.textContent = willOpen ? '−' : '+';
+        labelEl.textContent = willOpen ? 'Hide Tip' : 'Show Tip';
+
+        if (willOpen) {
+          let openedSet = [];
+          try {
+            openedSet = JSON.parse(sessionStorage.getItem(OPEN_SESSION_KEY) || '[]');
+          } catch (e) {
+            openedSet = [];
+          }
+          if (!openedSet.includes(tipId)) {
+            openedSet.push(tipId);
+            try {
+              sessionStorage.setItem(OPEN_SESSION_KEY, JSON.stringify(openedSet));
+            } catch (e) {}
+            window.PDS_TIP_HELPERS.sendTipBeacon({
+              category: 'instructor_tip',
+              event: 'open',
+              scope: 'page',
+              tip_id: tipId,
+              page: currentPage
+            });
+          }
+        }
+      });
+
+      function handleVoteClick(clickedVote) {
+        const state = window.PDS_TIP_HELPERS.getVoteState();
+        const prevVote = state[tipId] || 'neutral';
+        let nextVote = clickedVote;
+
+        if (prevVote === clickedVote) {
+          nextVote = 'neutral';
+          delete state[tipId];
+        } else {
+          state[tipId] = nextVote;
+        }
+
+        window.PDS_TIP_HELPERS.setVoteState(state);
+
+        window.PDS_TIP_HELPERS.sendTipBeacon({
+          category: 'instructor_tip',
+          event: nextVote === 'neutral' ? 'unvote' : 'vote',
+          scope: 'page',
+          tip_id: tipId,
+          page: currentPage,
+          rating: nextVote,
+          prev: prevVote
+        });
+
+        refreshPageTipVoteUI();
+      }
+
+      goodBtn.addEventListener('click', function () { handleVoteClick('good'); });
+      badBtn.addEventListener('click', function () { handleVoteClick('bad'); });
     }
   }
 })();

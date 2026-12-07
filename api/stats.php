@@ -1,24 +1,11 @@
 <?php
 // ============================================================================
 // api/stats.php — Password-Protected Conversion & Funnel Analytics Dashboard
-//
-// STRUCTURE:
-//   1. Session Authentication & Password Verification (via api/config.php)
-//   2. Helper Functions (Offer & Instructor JS Parsers, Tooltip Badge, Dates)
-//   3. Metrics Loading & Sample Preview Fallback Data
-//   4. Dashboard View (HTML / CSS / Client-Side Filtering & Sorting)
-//      - Section 1 (#sec-overview):    Site-Wide Lead Overview KPIs
-//      - Section 2 (#sec-offers):      Special Offer 3-Step Funnels
-//      - Section 3 (#sec-mock-funnel): Test Route Spotlight 3-Step Funnel
-//      - Section 4 (#sec-leads):       Direct Leads by Instructor & Top Pages
 // ============================================================================
 session_start();
 
 $LOGO_PATH = '../images/PDS-logo-transparent.png';
 
-// ============================================================================
-// 1. Security — Load Password from api/config.php (Excluded from Git)
-// ============================================================================
 $configFile     = __DIR__ . '/config.php';
 $config         = file_exists($configFile) ? require $configFile : [];
 $STATS_PASSWORD = is_array($config) ? (string)($config['stats_password'] ?? '') : '';
@@ -46,13 +33,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {
 
 $isAuthed = !empty($_SESSION['pds_stats_auth']);
 
-// ============================================================================
-// 2. Helper Functions
-// ============================================================================
-
-/**
- * Parse offer definitions (ID, name, start/expiry dates, active flag) from ../js/offers.js.
- */
 function loadOffersMetadata(string $jsPath): array {
     $catalog = [];
     if (!file_exists($jsPath)) {
@@ -86,10 +66,6 @@ function loadOffersMetadata(string $jsPath): array {
     return $catalog;
 }
 
-/**
- * Parse instructor definitions (ID, name, roleLabel, active flag) from ../js/instructors.js.
- * Keeps dashboard instructor labels & historical leaver records in sync with the frontend registry.
- */
 function loadInstructorsMetadata(string $jsPath): array {
     $catalog = [];
     if (!file_exists($jsPath)) {
@@ -124,17 +100,11 @@ function loadInstructorsMetadata(string $jsPath): array {
     return $catalog;
 }
 
-/**
- * Render an accessible hover/keyboard-focus "?" tooltip badge.
- */
 function infoTip(string $text): string {
     $safe = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     return '<span class="info-tip" tabindex="0" role="img" aria-label="' . $safe . '" data-tip="' . $safe . '">?</span>';
 }
 
-/**
- * Format an ISO date string (YYYY-MM-DD) into "D Mmm YYYY" (e.g. "6 Dec 2026").
- */
 function formatHumanDate(string $ymd, string $fallback = ''): string {
     if ($ymd === '') {
         return $fallback;
@@ -143,9 +113,6 @@ function formatHumanDate(string $ymd, string $fallback = ''): string {
     return $dt ? $dt->format('j M Y') : $ymd;
 }
 
-// ============================================================================
-// 3. Load Metrics JSON Files & Populate Sample Data if Empty
-// ============================================================================
 $offerCatalog      = [];
 $instructorCatalog = [];
 $metrics           = [];
@@ -179,7 +146,6 @@ if ($isAuthed) {
     $d2  = gmdate('Y-m-d', strtotime('-3 days'));
     $d10 = gmdate('Y-m-d', strtotime('-12 days'));
 
-    // Sample preview fallback for Special Offers (replaced automatically once live metrics exist)
     if (empty($metrics)) {
         $isDummyOffers = true;
         if (!empty($offerCatalog)) {
@@ -214,7 +180,6 @@ if ($isAuthed) {
         }
     }
 
-// Sample preview fallback for Site-Wide Leads, Mock Test & Readiness Funnels
     if (empty($siteMetrics)) {
         $isDummySite = true;
         $siteMetrics = [
@@ -246,6 +211,20 @@ if ($isAuthed) {
                 'cta_click'         => ['total' => 7,  'building' => 2, 'almost_ready' => 4, 'test_ready' => 1],
                 'form_submit'       => ['total' => 3,  'general' => 1,  'mock' => 1,         'testhire' => 1],
             ],
+            'instructor_tips' => [
+                'totals'  => ['opens' => 28, 'good' => 17, 'neutral' => 9, 'bad' => 2],
+                'by_page' => [
+                    'test-day.html'        => ['opens' => 11, 'good' => 8, 'neutral' => 3, 'bad' => 0],
+                    'show-me-tell-me.html' => ['opens' => 9,  'good' => 6, 'neutral' => 2, 'bad' => 1],
+                    'test-routes.html'     => ['opens' => 5,  'good' => 2, 'neutral' => 2, 'bad' => 1],
+                    'index.html'           => ['opens' => 3,  'good' => 1, 'neutral' => 2, 'bad' => 0],
+                ],
+                'by_tip' => [
+                    '1.1'         => ['page' => 'test-day.html', 'opens' => 6, 'good' => 4, 'neutral' => 2, 'bad' => 0],
+                    '4.1'         => ['page' => 'test-day.html', 'opens' => 5, 'good' => 4, 'neutral' => 1, 'bad' => 0],
+                    'page-index'  => ['page' => 'index.html',    'opens' => 3, 'good' => 1, 'neutral' => 2, 'bad' => 0],
+                ],
+            ],
             'daily' => [
                 $todayStr => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 3],
                 $d1       => ['whatsapp' => 6, 'phone' => 2, 'form_submit' => 3],
@@ -253,7 +232,8 @@ if ($isAuthed) {
                 $d10      => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 3],
             ],
         ];
-    }}
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en-GB">
@@ -326,7 +306,6 @@ if ($isAuthed) {
     button, input, select { font-family: inherit; }
     .wrap { max-width: 980px; margin: 0 auto; }
 
-    /* Top Header */
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -350,7 +329,6 @@ if ($isAuthed) {
     .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
     h1 { margin: 0; font-size: 1.4rem; color: var(--brown); line-height: 1.2; }
 
-    /* Sticky Section Navigation Bar */
     .section-nav {
       position: sticky;
       top: 0.5rem;
@@ -402,7 +380,6 @@ if ($isAuthed) {
       color: #FFFFFF;
     }
 
-    /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -423,7 +400,6 @@ if ($isAuthed) {
     .btn-outline { background: var(--surface); color: var(--brown); border-color: var(--border); }
     .btn-outline:hover { background: var(--tint); border-color: var(--brown); }
 
-    /* Accessible Hover & Focus Tooltip System */
     .info-tip {
       position: relative;
       display: inline-flex;
@@ -495,7 +471,6 @@ if ($isAuthed) {
       opacity: 1;
     }
 
-    /* Filter, Sort & Sliding Toggle Toolbar */
     .controls-bar {
       display: flex;
       flex-wrap: wrap;
@@ -531,7 +506,6 @@ if ($isAuthed) {
       cursor: pointer;
     }
 
-    /* Sliding Pill Switch */
     .pill-switch {
       display: inline-flex;
       align-items: center;
@@ -578,11 +552,12 @@ if ($isAuthed) {
     }
     .dummy-banner strong { color: var(--terracotta); }
 
-    /* Section Headings */
     .section-heading {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 0.5rem 1rem;
       margin: 1.75rem 0 0.85rem;
     }
     .section-heading h2 {
@@ -591,7 +566,6 @@ if ($isAuthed) {
       color: var(--brown);
     }
 
-    /* Cards & Grids */
     .offers-container { display: flex; flex-direction: column; gap: 1.25rem; }
     .grid-2 {
       display: grid;
@@ -613,7 +587,6 @@ if ($isAuthed) {
     .card.is-nonlive { border-top-color: #A89F99; opacity: 0.92; }
     .card.is-nonlive[hidden] { display: none; }
 
-    /* Overview KPI Strip */
     .kpis {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -645,7 +618,6 @@ if ($isAuthed) {
       margin-top: 0.2rem;
     }
 
-    /* 3-Step Visual Funnel Bar inside Offer Cards */
     .funnel-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -711,7 +683,6 @@ if ($isAuthed) {
     th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
     .muted { color: var(--muted); font-size: 0.9rem; }
 
-    /* Login Box */
     .login-box { max-width: 390px; margin: 3.5rem auto; }
     .login-header { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1.1rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
     .login-box label { display: block; font-weight: 700; margin-bottom: 0.4rem; color: var(--brown); }
@@ -729,9 +700,6 @@ if ($isAuthed) {
 <body>
   <div class="wrap">
     <?php if (!$isAuthed): ?>
-      <!-- ================================================================ -->
-      <!-- LOGIN VIEW                                                       -->
-      <!-- ================================================================ -->
       <div class="card login-box">
         <div class="login-header">
           <?php if ($hasLogo): ?>
@@ -753,7 +721,6 @@ if ($isAuthed) {
       </div>
     <?php else: ?>
       <?php
-        // Prepare and sort Special Offer campaign cards
         $nonLiveCount  = 0;
         $preparedCards = [];
 
@@ -793,7 +760,6 @@ if ($isAuthed) {
             return strcmp($startB, $startA);
         });
 
-        // Site-wide totals & breakdowns
         $waTotal    = (int)($siteMetrics['totals']['whatsapp'] ?? 0);
         $phoneTotal = (int)($siteMetrics['totals']['phone'] ?? 0);
         $formTotal  = (int)($siteMetrics['totals']['form_submit'] ?? 0);
@@ -801,7 +767,6 @@ if ($isAuthed) {
         $instLeads  = $siteMetrics['by_instructor'] ?? [];
         $pageLeads  = $siteMetrics['by_page'] ?? [];
 
-        // Build dynamic instructor rows from js/instructors.js + any historical leaver keys
         $subsetKeys = ['adi_training', 'mock_test'];
         $instructorDisplayRows = [];
 
@@ -821,7 +786,6 @@ if ($isAuthed) {
                 'label' => $label,
                 'tip'   => '',
             ];
-            // Place ADI Training subset immediately beneath Ian
             if ($instId === 'ian') {
                 $instructorDisplayRows['adi_training'] = [
                     'label' => '↳ ADI / PDI Training Enquiries',
@@ -830,7 +794,6 @@ if ($isAuthed) {
             }
         }
 
-        // Include any uncatalogued historical instructor keys from site-metrics.json
         foreach ($instLeads as $recordedKey => $counts) {
             if (!isset($instructorDisplayRows[$recordedKey]) && !in_array($recordedKey, $subsetKeys, true) && $recordedKey !== 'general') {
                 $instructorDisplayRows[$recordedKey] = [
@@ -840,13 +803,11 @@ if ($isAuthed) {
             }
         }
 
-        // Append Mock Test subset row at the bottom
         $instructorDisplayRows['mock_test'] = [
             'label' => '↳ Mock Test Enquiries (All)',
             'tip'   => 'Subset of instructor leads above that originated from Test Route Guidance or Mock Test enquiry links (WhatsApp, phone, or form). Already included in each instructor’s main row total.',
         ];
 
-        // Test Route Spotlight 3-step funnel metrics
         $mockFunnel   = $siteMetrics['mock_funnel'] ?? [];
         $mfOpen       = (int)($mockFunnel['spotlight_open']['total'] ?? 0);
         $mfClick      = (int)($mockFunnel['cta_click']['total'] ?? 0);
@@ -855,20 +816,25 @@ if ($isAuthed) {
         $mfSubmitRate = $mfClick > 0 ? round(($mfSubmit / $mfClick) * 100) . '%' : '—';
         $mfOverall    = $mfOpen > 0 ? round(($mfSubmit / $mfOpen) * 100) . '%' : '—';
 
-        // Test Readiness Checklist 3-step funnel metrics
         $readyFunnel   = $siteMetrics['readiness_funnel'] ?? [];
         $rfEngaged     = (int)($readyFunnel['checklist_engaged']['total'] ?? 0);
         $rfClick       = (int)($readyFunnel['cta_click']['total'] ?? 0);
         $rfSubmit      = (int)($readyFunnel['form_submit']['total'] ?? 0);
         $rfClickRate   = $rfEngaged > 0 ? round(($rfClick / $rfEngaged) * 100) . '%' : '—';
         $rfSubmitRate  = $rfClick > 0 ? round(($rfSubmit / $rfClick) * 100) . '%' : '—';
-        $rfOverall     = $rfEngaged > 0 ? round(($rfSubmit / $rfEngaged) * 100) . '%' : '—';      
+        $rfOverall     = $rfEngaged > 0 ? round(($rfSubmit / $rfEngaged) * 100) . '%' : '—';
+
+        $tipMetrics    = $siteMetrics['instructor_tips'] ?? [];
+        $tipOpens      = (int)($tipMetrics['totals']['opens'] ?? 0);
+        $tipGood       = (int)($tipMetrics['totals']['good'] ?? 0);
+        $tipNeutral    = (int)($tipMetrics['totals']['neutral'] ?? 0);
+        $tipBad        = (int)($tipMetrics['totals']['bad'] ?? 0);
+        $tipByPage     = $tipMetrics['by_page'] ?? [];
+        $tipByTip      = $tipMetrics['by_tip'] ?? [];
+        $tipRatedTotal = $tipGood + $tipBad;
+        $tipGoodPct    = $tipRatedTotal > 0 ? round(($tipGood / $tipRatedTotal) * 100) . '%' : '—';
       ?>
 
-      
-      <!-- ================================================================ -->
-      <!-- DASHBOARD HEADER & STICKY SECTION NAVIGATION                     -->
-      <!-- ================================================================ -->
       <div class="topbar">
         <div class="brand-group">
           <?php if ($hasLogo): ?>
@@ -880,12 +846,13 @@ if ($isAuthed) {
           </div>
         </div>
         <div class="topbar-actions">
+          <a href="tips-admin.php" class="btn">Manage Instructor Tips &rarr;</a>
           <a href="stats.php" class="btn btn-outline">Refresh</a>
           <a href="stats.php?logout=1" class="btn btn-outline">Log Out</a>
         </div>
       </div>
 
-<nav class="section-nav" aria-label="Dashboard Sections">
+      <nav class="section-nav" aria-label="Dashboard Sections">
         <div class="nav-tabs">
           <a href="#sec-overview" class="nav-tab is-active">Overview</a>
           <a href="#sec-offers" class="nav-tab">
@@ -897,6 +864,9 @@ if ($isAuthed) {
           <a href="#sec-readiness-funnel" class="nav-tab">
             Readiness Funnel <span class="nav-badge"><?= $rfEngaged ?></span>
           </a>
+          <a href="#sec-tips" class="nav-tab">
+            Instructor Tips <span class="nav-badge"><?= $tipOpens ?></span>
+          </a>
           <a href="#sec-leads" class="nav-tab">
             Direct Leads &amp; Pages <span class="nav-badge"><?= $allLeads ?></span>
           </a>
@@ -906,47 +876,41 @@ if ($isAuthed) {
 
       <?php if ($isDummyOffers || $isDummySite): ?>
         <div class="dummy-banner" role="status">
-          <strong>Preview Mode (Sample Data):</strong> Real visitor interactions will replace sample figures automatically as soon as visitors expand offers, open test route spotlights, tap WhatsApp/phone links, or submit the contact form.
+          <strong>Preview Mode (Sample Data):</strong> Real visitor interactions will replace sample figures automatically as soon as visitors expand offers, open test route spotlights, rate tips, tap WhatsApp/phone links, or submit the contact form.
         </div>
       <?php endif; ?>
 
-      <!-- ================================================================ -->
-      <!-- SECTION 1: SITE-WIDE LEAD OVERVIEW                               -->
-      <!-- ================================================================ -->
       <div id="sec-overview" class="section-heading">
-        <h2>1. Site-Wide Lead Overview (All Time) <?= infoTip('Combined high-intent contact actions recorded across all pages of peeblesdrivingschool.com. Deduplicated once per browser session per channel.') ?></h2>
+        <h2>1. Site-Wide Lead Overview (All Time) <?= infoTip('Combined high-intent contact actions recorded across all pages of peeblesdrivingschool.com.') ?></h2>
       </div>
 
       <div class="card is-terracotta">
         <div class="kpis">
           <div class="kpi">
-            <div class="kpi-label">Total Enquiries <?= infoTip('Sum of all WhatsApp taps, phone call taps, and contact form submissions across the entire website.') ?></div>
+            <div class="kpi-label">Total Enquiries</div>
             <div class="kpi-val"><?= $allLeads ?></div>
             <div class="kpi-sub">All channels combined</div>
           </div>
           <div class="kpi">
-            <div class="kpi-label">WhatsApp Taps <?= infoTip('Visitors who clicked a WhatsApp message button for an instructor on any page.') ?></div>
+            <div class="kpi-label">WhatsApp Taps</div>
             <div class="kpi-val" style="color: var(--whatsapp);"><?= $waTotal ?></div>
             <div class="kpi-sub"><?= $allLeads > 0 ? round(($waTotal / $allLeads) * 100) . '% of total leads' : '—' ?></div>
           </div>
           <div class="kpi">
-            <div class="kpi-label">Phone Call Taps <?= infoTip('Visitors who tapped a clickable telephone number link (tel:) to call an instructor.') ?></div>
+            <div class="kpi-label">Phone Call Taps</div>
             <div class="kpi-val"><?= $phoneTotal ?></div>
             <div class="kpi-sub"><?= $allLeads > 0 ? round(($phoneTotal / $allLeads) * 100) . '% of total leads' : '—' ?></div>
           </div>
           <div class="kpi">
-            <div class="kpi-label">Email Forms Sent <?= infoTip('Completed submissions of the email enquiry form on contact-us.html (both standard and offer enquiries).') ?></div>
+            <div class="kpi-label">Email Forms Sent</div>
             <div class="kpi-val"><?= $formTotal ?></div>
             <div class="kpi-sub"><?= $allLeads > 0 ? round(($formTotal / $allLeads) * 100) . '% of total leads' : '—' ?></div>
           </div>
         </div>
       </div>
 
-      <!-- ================================================================ -->
-      <!-- SECTION 2: SPECIAL OFFER 3-STEP CONVERSION FUNNELS               -->
-      <!-- ================================================================ -->
       <div id="sec-offers" class="section-heading">
-        <h2>2. Special Offer Conversion Funnels <?= infoTip('Tracks the full 3-step journey: Step 1 (visitor expands Read more…), Step 2 (clicks Claim Offer), and Step 3 (submits the pre-filled enquiry form).') ?></h2>
+        <h2>2. Special Offer Conversion Funnels <?= infoTip('Tracks Step 1 (Read more…), Step 2 (Claim Offer), and Step 3 (Form submit).') ?></h2>
       </div>
 
       <div class="controls-bar" role="region" aria-label="Filter and Sort Offer Funnels">
@@ -1037,27 +1001,26 @@ if ($isAuthed) {
               </div>
             </div>
 
-            <!-- 3-Step Visual Funnel -->
             <div class="funnel-grid">
               <div class="funnel-step step-1">
                 <div class="funnel-step-num">Step 1 &bull; Interest</div>
-                <div class="kpi-label">Read More Opens <?= infoTip('Number of unique visitor sessions that clicked "Read more…" to reveal the offer details and unlock the Claim buttons.') ?></div>
+                <div class="kpi-label">Read More Opens</div>
                 <div class="kpi-val" data-kpi="viewed"><?= $readMore ?></div>
                 <div class="kpi-sub">100% of engaged viewers</div>
               </div>
 
               <div class="funnel-step step-2">
                 <div class="funnel-step-num">Step 2 &bull; Intent</div>
-                <div class="kpi-label">Claim Offer Clicks <?= infoTip('Visitors who clicked a "Claim Offer" button after reading the details, navigating to the pre-filled contact form.') ?></div>
+                <div class="kpi-label">Claim Offer Clicks</div>
                 <div class="kpi-val" data-kpi="claimed"><?= $claims ?></div>
-                <div class="kpi-sub">Read &rarr; Claim rate: <strong data-kpi="claim-rate"><?= $claimRate ?></strong> <?= infoTip('Percentage of visitors who clicked Claim Offer after opening Read more…') ?></div>
+                <div class="kpi-sub">Read &rarr; Claim rate: <strong data-kpi="claim-rate"><?= $claimRate ?></strong></div>
               </div>
 
               <div class="funnel-step step-3">
                 <div class="funnel-step-num">Step 3 &bull; Conversion</div>
-                <div class="kpi-label">Enquiries Sent <?= infoTip('Visitors who completed and submitted the contact form with this offer applied.') ?></div>
+                <div class="kpi-label">Enquiries Sent</div>
                 <div class="kpi-val" data-kpi="submitted"><?= $submitted ?></div>
-                <div class="kpi-sub">Claim &rarr; Form: <strong data-kpi="submit-rate"><?= $submitRate ?></strong> &bull; Overall: <strong data-kpi="overall-rate"><?= $overallRate ?></strong> <?= infoTip('Claim -> Form is the % of claim clickers who sent the form. Overall is the % of all Read More openers who sent the form.') ?></div>
+                <div class="kpi-sub">Claim &rarr; Form: <strong data-kpi="submit-rate"><?= $submitRate ?></strong> &bull; Overall: <strong data-kpi="overall-rate"><?= $overallRate ?></strong></div>
               </div>
             </div>
 
@@ -1066,7 +1029,7 @@ if ($isAuthed) {
                 <?php foreach ($byInst as $inst => $count): ?>
                   <?php $instDisplayName = $instructorCatalog[$inst]['name'] ?? ucfirst((string)$inst); ?>
                   <div class="kpi" data-kpi-inst="<?= htmlspecialchars((string)$inst) ?>">
-                    <div class="kpi-label">Claims for <?= htmlspecialchars($instDisplayName) ?> <?= infoTip('Total Claim Offer clicks directed specifically to ' . $instDisplayName . ' (all-time total).') ?></div>
+                    <div class="kpi-label">Claims for <?= htmlspecialchars($instDisplayName) ?></div>
                     <div class="kpi-val"><?= (int)$count ?></div>
                   </div>
                 <?php endforeach; ?>
@@ -1077,10 +1040,10 @@ if ($isAuthed) {
               <table>
                 <thead>
                   <tr>
-                    <th>Date (UTC) <?= infoTip('Calendar day in Coordinated Universal Time (UTC) when activity was recorded.') ?></th>
-                    <th>Step 1: Read More <?= infoTip('Times visitors expanded Read more… on this date.') ?></th>
-                    <th>Step 2: Claim Clicks <?= infoTip('Times visitors clicked Claim Offer on this date.') ?></th>
-                    <th>Step 3: Forms Sent <?= infoTip('Completed enquiry forms submitted for this offer on this date.') ?></th>
+                    <th>Date (UTC)</th>
+                    <th>Step 1: Read More</th>
+                    <th>Step 2: Claim Clicks</th>
+                    <th>Step 3: Forms Sent</th>
                   </tr>
                 </thead>
                 <tbody data-daily-body>
@@ -1099,32 +1062,29 @@ if ($isAuthed) {
         <?php endforeach; ?>
       </div>
 
-      <!-- ================================================================ -->
-      <!-- SECTION 3: TEST ROUTE SPOTLIGHT GATED FUNNEL (test-routes.html)  -->
-      <!-- ================================================================ -->
       <div id="sec-mock-funnel" class="section-heading">
-        <h2>3. Test Route Spotlight Funnel (test-routes.html) <?= infoTip('Tracks learners who expand a Peebles or Galashiels coaching spotlight, click a Mock Test CTA button, and submit the pre-filled enquiry form.') ?></h2>
+        <h2>3. Test Route Spotlight Funnel (test-routes.html)</h2>
       </div>
 
       <div class="card">
         <div class="funnel-grid">
           <div class="funnel-step step-1">
             <div class="funnel-step-num">Step 1 &bull; Engagement</div>
-            <div class="kpi-label">Spotlights Opened <?= infoTip('Learners who expanded either the Peebles or Galashiels coaching checkpoints on test-routes.html.') ?></div>
+            <div class="kpi-label">Spotlights Opened</div>
             <div class="kpi-val"><?= $mfOpen ?></div>
             <div class="kpi-sub">100% of engaged learners</div>
           </div>
 
           <div class="funnel-step step-2">
             <div class="funnel-step-num">Step 2 &bull; Intent</div>
-            <div class="kpi-label">Mock CTA Clicks <?= infoTip('Learners who clicked a "Book a Mock Test" or "Enquire About a Mock Test" button on test-routes.html.') ?></div>
+            <div class="kpi-label">Mock CTA Clicks</div>
             <div class="kpi-val"><?= $mfClick ?></div>
             <div class="kpi-sub">Open &rarr; CTA rate: <strong><?= $mfClickRate ?></strong></div>
           </div>
 
           <div class="funnel-step step-3">
             <div class="funnel-step-num">Step 3 &bull; Conversion</div>
-            <div class="kpi-label">Mock Enquiries Sent <?= infoTip('Completed contact form submissions arriving from Test Route Guidance mock test links.') ?></div>
+            <div class="kpi-label">Mock Enquiries Sent</div>
             <div class="kpi-val"><?= $mfSubmit ?></div>
             <div class="kpi-sub">CTA &rarr; Form: <strong><?= $mfSubmitRate ?></strong> &bull; Overall: <strong><?= $mfOverall ?></strong></div>
           </div>
@@ -1156,32 +1116,29 @@ if ($isAuthed) {
         </table>
       </div>
 
-      <!-- ================================================================ -->
-      <!-- SECTION 3B: TEST READINESS CHECKLIST FUNNEL (test-readiness.html) -->
-      <!-- ================================================================ -->
       <div id="sec-readiness-funnel" class="section-heading">
-        <h2>3B. Test Readiness Checklist Funnel (test-readiness.html) <?= infoTip('Tracks learners who tick checkpoints on the 6-Point Readiness Checklist, click a recommended Mock Test / Assessment / Test Hire button, and submit the enquiry form.') ?></h2>
+        <h2>3B. Test Readiness Checklist Funnel (test-readiness.html)</h2>
       </div>
 
       <div class="card">
         <div class="funnel-grid">
           <div class="funnel-step step-1">
             <div class="funnel-step-num">Step 1 &bull; Engagement</div>
-            <div class="kpi-label">Checklists Started <?= infoTip('Unique browser sessions where a learner ticked at least 1 checkpoint on test-readiness.html.') ?></div>
+            <div class="kpi-label">Checklists Started</div>
             <div class="kpi-val"><?= $rfEngaged ?></div>
             <div class="kpi-sub">100% of engaged learners</div>
           </div>
 
           <div class="funnel-step step-2">
             <div class="funnel-step-num">Step 2 &bull; Intent</div>
-            <div class="kpi-label">Recommendation CTA Clicks <?= infoTip('Learners who clicked Book a Mock Driving Test, Book an Assessment Lesson, or Enquire About Test Day Car Hire.') ?></div>
+            <div class="kpi-label">Recommendation CTA Clicks</div>
             <div class="kpi-val"><?= $rfClick ?></div>
             <div class="kpi-sub">Check &rarr; CTA rate: <strong><?= $rfClickRate ?></strong></div>
           </div>
 
           <div class="funnel-step step-3">
             <div class="funnel-step-num">Step 3 &bull; Conversion</div>
-            <div class="kpi-label">Enquiries Sent <?= infoTip('Completed contact form submissions arriving from test-readiness.html.') ?></div>
+            <div class="kpi-label">Enquiries Sent</div>
             <div class="kpi-val"><?= $rfSubmit ?></div>
             <div class="kpi-sub">CTA &rarr; Form: <strong><?= $rfSubmitRate ?></strong> &bull; Overall: <strong><?= $rfOverall ?></strong></div>
           </div>
@@ -1210,27 +1167,132 @@ if ($isAuthed) {
           </tbody>
         </table>
       </div>
-      
-      <!-- ================================================================ -->
-      <!-- SECTION 4: DIRECT LEADS BY INSTRUCTOR & TOP CONVERTING PAGES     -->
-      <!-- ================================================================ -->
+
+      <div id="sec-tips" class="section-heading">
+        <h2>3C. Instructor Tip Engagement &amp; Helpfulness (Site-Wide &amp; Test Day) <?= infoTip('Combines opens and Helpful / Not Helpful votes from both the bottom-of-page tips and the Test Day stage tips.') ?></h2>
+        <a href="tips-admin.php" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">Edit / Rotate Tips &rarr;</a>
+      </div>
+
+      <div class="card">
+        <div class="kpis" style="margin-bottom: 1rem;">
+          <div class="kpi">
+            <div class="kpi-label">Tips Expanded</div>
+            <div class="kpi-val"><?= $tipOpens ?></div>
+            <div class="kpi-sub">Approval rate: <strong><?= $tipGoodPct ?></strong></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Good (&#128077; Helpful)</div>
+            <div class="kpi-val" style="color: var(--whatsapp);"><?= $tipGood ?></div>
+            <div class="kpi-sub"><?= $tipOpens > 0 ? round(($tipGood / $tipOpens) * 100) . '% of opens' : '—' ?></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Neutral (No Active Vote)</div>
+            <div class="kpi-val"><?= $tipNeutral ?></div>
+            <div class="kpi-sub"><?= $tipOpens > 0 ? round(($tipNeutral / $tipOpens) * 100) . '% of opens' : '—' ?></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Bad (&#128078; Not Helpful)</div>
+            <div class="kpi-val" style="color: var(--terracotta);"><?= $tipBad ?></div>
+            <div class="kpi-sub"><?= $tipOpens > 0 ? round(($tipBad / $tipOpens) * 100) . '% of opens' : '—' ?></div>
+          </div>
+        </div>
+
+        <h3 style="margin: 1rem 0 0.4rem; font-size: 0.98rem; color: var(--brown);">By Page</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Page</th>
+              <th>Expanded</th>
+              <th>Good (&#128077;)</th>
+              <th>Neutral</th>
+              <th>Bad (&#128078;)</th>
+              <th>Helpful %</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php if (empty($tipByPage)): ?>
+              <tr><td colspan="6" class="muted">No Instructor Tip interactions recorded yet.</td></tr>
+            <?php else: ?>
+              <?php
+                uasort($tipByPage, function ($a, $b) {
+                    return ((int)($b['opens'] ?? 0)) <=> ((int)($a['opens'] ?? 0));
+                });
+              ?>
+              <?php foreach ($tipByPage as $tPage => $tCounts): ?>
+                <?php
+                  $tOpen    = (int)($tCounts['opens'] ?? 0);
+                  $tGood    = (int)($tCounts['good'] ?? 0);
+                  $tNeutral = (int)($tCounts['neutral'] ?? 0);
+                  $tBad     = (int)($tCounts['bad'] ?? 0);
+                  $tRated   = $tGood + $tBad;
+                  $tRate    = $tRated > 0 ? round(($tGood / $tRated) * 100) . '%' : '—';
+                ?>
+                <tr>
+                  <td><code><?= htmlspecialchars((string)$tPage) ?></code></td>
+                  <td><?= $tOpen ?></td>
+                  <td style="color: var(--whatsapp); font-weight: 700;"><?= $tGood ?></td>
+                  <td><?= $tNeutral ?></td>
+                  <td style="color: var(--terracotta); font-weight: 700;"><?= $tBad ?></td>
+                  <td><strong><?= $tRate ?></strong></td>
+                </tr>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </tbody>
+        </table>
+
+        <h3 style="margin: 1.35rem 0 0.4rem; font-size: 0.98rem; color: var(--brown);">By Individual Tip ID</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Tip ID</th>
+              <th>Page</th>
+              <th>Expanded</th>
+              <th>Good (&#128077;)</th>
+              <th>Bad (&#128078;)</th>
+              <th>Helpful %</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php if (empty($tipByTip)): ?>
+              <tr><td colspan="6" class="muted">No per-tip vote breakdown recorded yet.</td></tr>
+            <?php else: ?>
+              <?php foreach ($tipByTip as $tid => $tItem): ?>
+                <?php
+                  $iPage  = (string)($tItem['page'] ?? '—');
+                  $iOpen  = (int)($tItem['opens'] ?? 0);
+                  $iGood  = (int)($tItem['good'] ?? 0);
+                  $iBad   = (int)($tItem['bad'] ?? 0);
+                  $iRated = $iGood + $iBad;
+                  $iRate  = $iRated > 0 ? round(($iGood / $iRated) * 100) . '%' : '—';
+                ?>
+                <tr>
+                  <td><code><?= htmlspecialchars((string)$tid) ?></code></td>
+                  <td><code><?= htmlspecialchars($iPage) ?></code></td>
+                  <td><?= $iOpen ?></td>
+                  <td style="color: var(--whatsapp); font-weight: 700;"><?= $iGood ?></td>
+                  <td style="color: var(--terracotta); font-weight: 700;"><?= $iBad ?></td>
+                  <td><strong><?= $iRate ?></strong></td>
+                </tr>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </tbody>
+        </table>
+      </div>
+
       <div id="sec-leads" class="section-heading">
-        <h2>4. Direct Leads &amp; Top Converting Pages <?= infoTip('Shows which instructor visitors are contacting and which pages generate the most WhatsApp, phone, and form leads.') ?></h2>
+        <h2>4. Direct Leads &amp; Top Converting Pages</h2>
       </div>
 
       <div class="grid-2">
-        <!-- Card A: Breakdown by Instructor -->
         <div class="card">
-          <h3 class="offer-title" style="margin-bottom: 0.65rem;">
-            Leads by Instructor <?= infoTip('Compares direct WhatsApp taps, phone call taps, and email enquiries routed to each instructor. Main rows include 100% of each instructor’s leads; indented rows are subset breakouts, not extra totals.') ?>
-          </h3>
+          <h3 class="offer-title" style="margin-bottom: 0.65rem;">Leads by Instructor</h3>
           <table>
             <thead>
               <tr>
                 <th>Instructor</th>
-                <th>WhatsApp <?= infoTip('Direct WhatsApp message taps to this instructor’s mobile.') ?></th>
-                <th>Phone <?= infoTip('Direct tel: call taps to this instructor’s mobile.') ?></th>
-                <th>Form <?= infoTip('Email enquiry forms addressed to this instructor.') ?></th>
+                <th>WhatsApp</th>
+                <th>Phone</th>
+                <th>Form</th>
                 <th>Total</th>
               </tr>
             </thead>
@@ -1259,11 +1321,8 @@ if ($isAuthed) {
           </table>
         </div>
 
-        <!-- Card B: Top Converting Pages -->
         <div class="card">
-          <h3 class="offer-title" style="margin-bottom: 0.65rem;">
-            Top Converting Pages <?= infoTip('Identifies which page a visitor was viewing when they tapped WhatsApp, tapped a phone number, or submitted the contact form.') ?>
-          </h3>
+          <h3 class="offer-title" style="margin-bottom: 0.65rem;">Top Converting Pages</h3>
           <table>
             <thead>
               <tr>
@@ -1301,9 +1360,6 @@ if ($isAuthed) {
         </div>
       </div>
 
-      <!-- ================================================================ -->
-      <!-- CLIENT-SIDE DASHBOARD INTERACTIVITY (TABS, FILTERS & SORTING)    -->
-      <!-- ================================================================ -->
       <script>
         (function () {
           const container     = document.getElementById('offersContainer');
@@ -1313,7 +1369,6 @@ if ($isAuthed) {
           const emptyNotice   = document.getElementById('allNonLiveNotice');
           const navTabs       = document.querySelectorAll('.nav-tab');
 
-          // 1. Highlight active sticky navigation tab on click
           navTabs.forEach(function (tab) {
             tab.addEventListener('click', function () {
               navTabs.forEach(t => t.classList.remove('is-active'));
@@ -1321,7 +1376,6 @@ if ($isAuthed) {
             });
           });
 
-          // 2. Sliding Pill Toggle for Scheduled / Expired Offer Cards
           if (nonLiveSwitch) {
             const nonLiveCards = document.querySelectorAll('.card.is-nonlive');
             nonLiveSwitch.addEventListener('change', function () {
@@ -1336,7 +1390,6 @@ if ($isAuthed) {
             });
           }
 
-          // 3. Date Formatting Helper ("YYYY-MM-DD" -> "D Mmm YYYY")
           const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
           function formatHumanDate(ymd) {
             const parts = String(ymd).split('-');
@@ -1348,7 +1401,6 @@ if ($isAuthed) {
             return `${day} ${MONTHS_SHORT[monthIdx]} ${year}`;
           }
 
-          // 4. Activity Window Filter for Special Offer Cards
           function applyDateFilter() {
             const rangeVal = dateSelect ? dateSelect.value : 'all';
             const cutoff = new Date();
@@ -1431,7 +1483,6 @@ if ($isAuthed) {
             });
           }
 
-          // 5. Sort Special Offer Cards
           function applySort() {
             if (!container || !sortSelect) return;
             const mode = sortSelect.value;
