@@ -1,0 +1,27 @@
+{
+    "instructor_tips": {
+        "totals": {
+            "opens": 1,
+            "good": 0,
+            "neutral": 1,
+            "bad": 0
+        },
+        "by_page": {
+            "index.html": {
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            }
+        },
+        "by_tip": {
+            "page-index": {
+                "page": "index.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            }
+        }
+    }
+}

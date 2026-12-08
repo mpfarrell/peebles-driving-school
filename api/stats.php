@@ -846,7 +846,8 @@ if ($isAuthed) {
           </div>
         </div>
         <div class="topbar-actions">
-          <a href="tips-admin.php" class="btn">Manage Instructor Tips &rarr;</a>
+          <a href="admin.php?tab=instructors" class="btn">Manage Instructors &rarr;</a>
+          <a href="admin.php?tab=tips" class="btn">Manage Tips &rarr;</a>
           <a href="stats.php" class="btn btn-outline">Refresh</a>
           <a href="stats.php?logout=1" class="btn btn-outline">Log Out</a>
         </div>

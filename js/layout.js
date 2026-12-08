@@ -15,6 +15,14 @@
 (function () {
   'use strict';
 
+  function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+  }
+
   // ========================================================================
   // 1. Browser Favicons & Apple Touch Icons (Applies to All Pages)
   // ========================================================================
@@ -41,21 +49,21 @@
   }
 
   // ========================================================================
-  // 2. Centralised Lesson Pricing (Updates Services & Terms of Business)
-  //    HOW TO EDIT: Change the numbers below (do not include the £ sign).
+  // 2. Centralised Lesson Pricing (Reads from js/site-config.js)
   // ========================================================================
-  const PDS_PRICES = {
-    hourly: 45,          // Standard 60-minute lesson rate (referenced in Terms of Business)
-    manual: 45,          // Manual Driving Lessons (per hour)
-    automatic: 45,       // Automatic Driving Lessons (per hour)
-    mockTest: 45,        // Mock Driving Tests (per hour)
-    refresher: 45,       // Refresher Sessions (per hour)
-    motorway: 45,        // Motorway & Dual Carriageway Lessons (per hour)
-    passPlus: 300,       // Complete Pass Plus Course (fixed course price)
-    get testHire() {     // Practical Test Day Car Hire — automatically 2x standard hourly rate
+  const PDS_PRICES = window.PDS_PRICES || {
+    hourly: 45,
+    manual: 45,
+    automatic: 45,
+    mockTest: 45,
+    refresher: 45,
+    motorway: 45,
+    passPlus: 300,
+    get testHire() {
       return this.hourly * 2;
     }
   };
+  window.PDS_PRICES = PDS_PRICES;
 
   document.querySelectorAll('[data-price]').forEach(function (el) {
     const key = el.getAttribute('data-price');
@@ -65,10 +73,9 @@
   });
 
   // ========================================================================
-  // 3. Coverage Areas List (Populates <div class="area-tags"> on index.html)
-  //    HOW TO EDIT: Add, edit, or remove town names inside single quotes ('...').
+  // 3. Coverage Areas List (Reads from js/site-config.js)
   // ========================================================================
-  const PDS_AREAS = [
+  const PDS_AREAS = Array.isArray(window.PDS_AREAS) ? window.PDS_AREAS : [
     'Peebles',
     'Cardrona',
     'Innerleithen',
@@ -78,11 +85,12 @@
     'Skirling',
     'Galashiels Test Area'
   ];
+  window.PDS_AREAS = PDS_AREAS;
 
   document.querySelectorAll('.area-tags').forEach(function (container) {
     container.innerHTML = PDS_AREAS
       .map(function (area) {
-        return '<span class="area-tag">' + area + '</span>';
+        return '<span class="area-tag">' + escapeHtml(area) + '</span>';
       })
       .join('');
   });
@@ -580,14 +588,6 @@
       serverVotesStore = cached;
     }
   } catch (e) {}
-
-  function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
 
   /**
    * Normalise tip body copy so both plain-text strings and rich HTML blocks

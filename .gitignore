@@ -11,3 +11,6 @@ pds-site.code-workspace
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Site managemennt backup files    
+api/site-config.backup.js
