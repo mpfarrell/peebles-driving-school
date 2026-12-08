@@ -55,13 +55,56 @@
               <li>Beginner Lessons, Refresher Sessions &amp; Motorway Confidence</li>
             </ul>
 
-            <div class="hero-actions">
-              <a href="https://calendly.com/tweedvalleycarservices/automatic_lessons"
-                 class="btn btn-primary"
-                 onclick="if (window.Calendly) { Calendly.initPopupWidget({ url: this.href }); return false; }">
-                Book Online With Martin &rarr;
-              </a>
-              <a href="contact-us.html?instructor=martin" class="btn btn-secondary">Enquire With Martin</a>
+            <!-- Unified Online Scheduling Card -->
+            <div class="calendly-booking-box">
+              <div class="calendly-booking-header">
+                <div class="calendly-booking-heading">
+                  <span class="eyebrow">Instant Diary</span>
+                  <h3>Online Scheduling</h3>
+                </div>
+                <div class="calendly-duration-badge" id="durationPricePreview" aria-live="polite">
+                  1 hour &bull; <span>&pound;45</span>
+                </div>
+              </div>
+
+              <div class="duration-slider-wrap">
+                <input type="range"
+                       id="lessonDurationSlider"
+                       class="duration-range"
+                       min="0"
+                       max="3"
+                       step="1"
+                       value="0"
+                       aria-label="Lesson duration"
+                       aria-valuetext="1 hour">
+                <div class="duration-ticks">
+                  <button type="button" class="duration-tick is-active" data-step="0">
+                    1 hr
+                    <small>Standard</small>
+                  </button>
+                  <button type="button" class="duration-tick" data-step="1">
+                    1 hr 30m
+                    <small>Extended</small>
+                  </button>
+                  <button type="button" class="duration-tick" data-step="2">
+                    2 hrs
+                    <small>Double</small>
+                  </button>
+                  <button type="button" class="duration-tick" data-step="3">
+                    3 hrs
+                    <small>Intensive</small>
+                  </button>
+                </div>
+              </div>
+
+              <div class="calendly-booking-actions">
+                <a href="https://calendly.com/tweedvalleycarservices/automatic_lessons/?duration=60&amp;background_color=F9F8F3&amp;text_color=4A3B32&amp;primary_color=5A725A&amp;hide_gdpr_banner=1"
+                   id="bookMartinCalendlyBtn"
+                   class="btn btn-primary"
+                   data-duration="60">
+                  Book Online
+                </a>
+              </div>
             </div>
 
             <!-- Nested Direct WhatsApp & Call Card for Martin -->
@@ -88,24 +131,7 @@
                   As I am often out on driving lessons during the day, I may not be able to answer immediately. Please send a WhatsApp message, text, or leave a voicemail with your <strong>name</strong> and <strong>best contact number</strong>, and I will get back to you between lessons.
                 </p>
               </div>
-              </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Full-Width Online Scheduling Section -->
-    <section class="section section-alt" id="book-online">
-      <div class="container">
-        <div class="section-header">
-          <span class="eyebrow">Online Scheduling</span>
-          <h2>Book an Automatic Lesson with Martin</h2>
-          <p>Choose an available slot below to book your lesson directly in my diary.</p>
-        </div>
-        <div class="card" style="padding: 0.5rem;">
-          <div class="calendly-inline-widget"
-               data-url="https://calendly.com/tweedvalleycarservices/automatic_lessons?hide_gdpr_banner=1"
-               style="width: 100%; height: 700px;">
+            </div>
           </div>
         </div>
       </div>
@@ -116,7 +142,127 @@
   
   <script src="js/instructors.js"></script>
   <script src="js/site-config.js"></script>
-<script src="js/layout.js"></script> 
+  <script src="js/layout.js"></script> 
   <script src="js/main.js"></script>
+  <script>
+    (function () {
+      const BASE_CALENDLY_URL = 'https://calendly.com/tweedvalleycarservices/automatic_lessons/';
+      const CALENDLY_BRAND_PARAMS = {
+        background_color: 'F9F8F3',   // Warm cream site background
+        text_color: '2E261F',         // Brand earth brown
+        primary_color: 'C84B27',      // Brand terracotta (buttons & active dates)
+        hide_gdpr_banner: '1',        // Suppress duplicate cookie banner inside modal
+        //text: 'Book Lesson',   // Custom button text inside modal
+        hide_event_type_details: '1'  // Suppress event type details inside modal
+      };
+
+      const DURATION_STEPS = [
+        { minutes: 60,  label: '1 hour',       shortText: '1 hr' },
+        { minutes: 90,  label: '1 hr 30 mins', shortText: '1 hr 30m' },
+        { minutes: 120, label: '2 hours',      shortText: '2 hrs' },
+        { minutes: 180, label: '3 hours',      shortText: '3 hrs' }
+      ];
+
+      const slider = document.getElementById('lessonDurationSlider');
+      const ticks = document.querySelectorAll('.duration-tick');
+      const bookBtn = document.getElementById('bookMartinCalendlyBtn');
+      const pricePreview = document.getElementById('durationPricePreview');
+
+      let currentStep = DURATION_STEPS[0];
+
+      function buildCalendlyUrl(minutes) {
+        const params = new URLSearchParams(Object.assign({
+          duration: String(minutes)
+        }, CALENDLY_BRAND_PARAMS));
+        return BASE_CALENDLY_URL + '?' + params.toString();
+      }
+
+      function getHourlyRate() {
+        if (window.PDS_PRICES && typeof window.PDS_PRICES.automatic === 'number') {
+          return window.PDS_PRICES.automatic;
+        }
+        return 45;
+      }
+
+      function formatCurrency(amount) {
+        return Number.isInteger(amount) ? '£' + amount : '£' + amount.toFixed(2);
+      }
+
+      function trackCalendlyClick(stepObj) {
+        const payload = JSON.stringify({
+          category: 'calendly_booking',
+          event: 'click',
+          instructor: 'martin',
+          page: 'martin.html',
+          duration: stepObj.minutes,
+          duration_label: stepObj.label
+        });
+
+        try {
+          if (navigator.sendBeacon) {
+            const blob = new Blob([payload], { type: 'application/json' });
+            if (navigator.sendBeacon('api/track.php', blob)) return;
+          }
+          fetch('api/track.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            keepalive: true
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
+      function setDurationStep(stepIndex) {
+        const idx = Math.max(0, Math.min(DURATION_STEPS.length - 1, Number(stepIndex) || 0));
+        currentStep = DURATION_STEPS[idx];
+
+        const fillPct = (idx / (DURATION_STEPS.length - 1)) * 100;
+        if (slider) {
+          slider.value = String(idx);
+          slider.style.setProperty('--fill-pct', fillPct + '%');
+          slider.setAttribute('aria-valuetext', currentStep.label);
+        }
+
+        ticks.forEach(function (tick) {
+          tick.classList.toggle('is-active', Number(tick.getAttribute('data-step')) === idx);
+        });
+
+        const targetUrl = buildCalendlyUrl(currentStep.minutes);
+        const estCost = (currentStep.minutes / 60) * getHourlyRate();
+
+        if (bookBtn) {
+          bookBtn.href = targetUrl;
+          bookBtn.setAttribute('data-duration', String(currentStep.minutes));
+        }
+        if (pricePreview) {
+          pricePreview.innerHTML = currentStep.label + ' &bull; <span>' + formatCurrency(estCost) + '</span>';
+        }
+      }
+
+      if (slider) {
+        slider.addEventListener('input', function () {
+          setDurationStep(slider.value);
+        });
+      }
+
+      ticks.forEach(function (tick) {
+        tick.addEventListener('click', function () {
+          setDurationStep(tick.getAttribute('data-step'));
+        });
+      });
+
+      if (bookBtn) {
+        bookBtn.addEventListener('click', function (e) {
+          trackCalendlyClick(currentStep);
+          if (window.Calendly && typeof window.Calendly.initPopupWidget === 'function') {
+            e.preventDefault();
+            window.Calendly.initPopupWidget({ url: bookBtn.href });
+          }
+        });
+      }
+
+      setDurationStep(0);
+    })();
+  </script>
 </body>
 </html>

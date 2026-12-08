@@ -225,6 +225,10 @@ if ($isAuthed) {
                     'page-index'  => ['page' => 'index.html',    'opens' => 3, 'good' => 1, 'neutral' => 2, 'bad' => 0],
                 ],
             ],
+            'calendly_booking' => [
+                'total' => 14,
+                'by_duration' => ['60' => 7, '90' => 4, '120' => 2, '180' => 1],
+            ],
             'daily' => [
                 $todayStr => ['whatsapp' => 4, 'phone' => 2, 'form_submit' => 3],
                 $d1       => ['whatsapp' => 6, 'phone' => 2, 'form_submit' => 3],
@@ -1278,6 +1282,48 @@ if ($isAuthed) {
             <?php endif; ?>
           </tbody>
         </table>
+      </div>
+
+      <?php
+        $calStats = $siteMetrics['calendly_booking'] ?? [
+            'total' => 0,
+            'by_duration' => ['60' => 0, '90' => 0, '120' => 0, '180' => 0],
+        ];
+        $calTotal = (int)($calStats['total'] ?? 0);
+        $calDurs  = $calStats['by_duration'] ?? [];
+      ?>
+      <div class="section-heading">
+        <h2>3D. Online Booking Clicks by Lesson Duration (Martin &mdash; Calendly)</h2>
+      </div>
+
+      <div class="card">
+        <div class="kpis">
+          <div class="kpi">
+            <div class="kpi-label">Total Calendly Opens</div>
+            <div class="kpi-val"><?= $calTotal ?></div>
+            <div class="kpi-sub">All durations combined</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">1 Hour (60m)</div>
+            <div class="kpi-val"><?= (int)($calDurs['60'] ?? 0) ?></div>
+            <div class="kpi-sub"><?= $calTotal > 0 ? round(((int)($calDurs['60'] ?? 0) / $calTotal) * 100) . '% share' : '—' ?></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">1 Hr 30 Mins (90m)</div>
+            <div class="kpi-val"><?= (int)($calDurs['90'] ?? 0) ?></div>
+            <div class="kpi-sub"><?= $calTotal > 0 ? round(((int)($calDurs['90'] ?? 0) / $calTotal) * 100) . '% share' : '—' ?></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">2 Hours (120m)</div>
+            <div class="kpi-val"><?= (int)($calDurs['120'] ?? 0) ?></div>
+            <div class="kpi-sub"><?= $calTotal > 0 ? round(((int)($calDurs['120'] ?? 0) / $calTotal) * 100) . '% share' : '—' ?></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">3 Hours (180m)</div>
+            <div class="kpi-val"><?= (int)($calDurs['180'] ?? 0) ?></div>
+            <div class="kpi-sub"><?= $calTotal > 0 ? round(((int)($calDurs['180'] ?? 0) / $calTotal) * 100) . '% share' : '—' ?></div>
+          </div>
+        </div>
       </div>
 
       <div id="sec-leads" class="section-heading">

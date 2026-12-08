@@ -824,6 +824,45 @@ if ($isAuthed) {
           </p>
         </div>
 
+      <?php
+          $calStats = $siteMetrics['calendly_booking'] ?? [
+              'total' => 0,
+              'by_duration' => ['60' => 0, '90' => 0, '120' => 0, '180' => 0],
+          ];
+          $calTotal = (int)($calStats['total'] ?? 0);
+          $calDurs  = $calStats['by_duration'] ?? [];
+        ?>
+        <div class="card">
+          <h2 style="margin: 0 0 0.85rem; font-size: 1.1rem; color: var(--brown);">Online Booking Clicks by Lesson Duration (Martin &mdash; Calendly)</h2>
+          <div class="kpis">
+            <div class="kpi">
+              <div class="kpi-label">Total Calendly Opens</div>
+              <div class="kpi-val"><?= $calTotal ?></div>
+              <div class="kpi-sub">All durations combined</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">1 Hour (60m)</div>
+              <div class="kpi-val"><?= (int)($calDurs['60'] ?? 0) ?></div>
+              <div class="kpi-sub"><?= $calTotal > 0 ? round(((int)($calDurs['60'] ?? 0) / $calTotal) * 100) . '% share' : '—' ?></div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">1 Hr 30 Mins (90m)</div>
+              <div class="kpi-val"><?= (int)($calDurs['90'] ?? 0) ?></div>
+              <div class="kpi-sub"><?= $calTotal > 0 ? round(((int)($calDurs['90'] ?? 0) / $calTotal) * 100) . '% share' : '—' ?></div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">2 Hours (120m)</div>
+              <div class="kpi-val"><?= (int)($calDurs['120'] ?? 0) ?></div>
+              <div class="kpi-sub"><?= $calTotal > 0 ? round(((int)($calDurs['120'] ?? 0) / $calTotal) * 100) . '% share' : '—' ?></div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">3 Hours (180m)</div>
+              <div class="kpi-val"><?= (int)($calDurs['180'] ?? 0) ?></div>
+              <div class="kpi-sub"><?= $calTotal > 0 ? round(((int)($calDurs['180'] ?? 0) / $calTotal) * 100) . '% share' : '—' ?></div>
+            </div>
+          </div>
+        </div>  
+
       <?php elseif ($activeTab === 'instructors'): ?>
         <!-- ================================================================
              TAB 2: INSTRUCTORS MANAGER (Writes directly to js/instructors.js)

@@ -1,13 +1,37 @@
 {
     "instructor_tips": {
         "totals": {
-            "opens": 1,
+            "opens": 5,
             "good": 0,
-            "neutral": 1,
+            "neutral": 5,
             "bad": 0
         },
         "by_page": {
             "index.html": {
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "instructor-training.html": {
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "martin.html": {
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "terms-of-business.html": {
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "contact-us.html": {
                 "opens": 1,
                 "good": 0,
                 "neutral": 1,
@@ -21,7 +45,63 @@
                 "good": 0,
                 "neutral": 1,
                 "bad": 0
+            },
+            "page-instructor-training": {
+                "page": "instructor-training.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "page-martin": {
+                "page": "martin.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "page-terms-of-business_html": {
+                "page": "terms-of-business.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "page-contact-us": {
+                "page": "contact-us.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
             }
+        }
+    },
+    "calendly_booking": {
+        "total": 11,
+        "by_duration": {
+            "60": 8,
+            "90": 1,
+            "120": 0,
+            "180": 2
+        },
+        "by_instructor": {
+            "martin": 11
+        },
+        "daily": {
+            "2026-12-08": 11
+        }
+    },
+    "mock_funnel": {
+        "spotlight_open": {
+            "total": 2,
+            "galashiels": 1,
+            "peebles": 1
+        }
+    },
+    "readiness_funnel": {
+        "checklist_engaged": {
+            "total": 1,
+            "building": 1
         }
     }
 }

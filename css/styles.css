@@ -28,6 +28,7 @@
      22. Test Readiness Checklist (test-readiness.html)
      23. Expandable Instructor Tip Panel & Feedback Controls (All Pages)
      24. Test Day Layout, Mode Switcher & Checklist Pills (test-day.html)
+     25. Interactive duration slider for online booking via Calendly (martin.html)
    ========================================================================== */
 
 /* ==========================================================================
@@ -103,7 +104,9 @@
 /* ==========================================================================
    3. Reset, Base Typography & Anchor Offsets (All Pages)
    ========================================================================== */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -145,16 +148,27 @@ a:hover {
   color: var(--brand-terracotta-dark);
 }
 
-h1, h2, h3, h4 {
+h1,
+h2,
+h3,
+h4 {
   color: var(--brand-brown);
   line-height: 1.25;
   margin-top: 0;
   font-weight: 800;
 }
 
-h1 { font-size: clamp(1.9rem, 4vw, 2.75rem); }
-h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
-h3 { font-size: 1.3rem; }
+h1 {
+  font-size: clamp(1.9rem, 4vw, 2.75rem);
+}
+
+h2 {
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+}
+
+h3 {
+  font-size: 1.3rem;
+}
 
 .container {
   width: 100%;
@@ -757,12 +771,10 @@ h3 { font-size: 1.3rem; }
 .hero-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(46, 34, 22, 0.86) 0%,
-    rgba(46, 34, 22, 0.68) 55%,
-    rgba(46, 34, 22, 0.38) 100%
-  );
+  background: linear-gradient(90deg,
+      rgba(46, 34, 22, 0.86) 0%,
+      rgba(46, 34, 22, 0.68) 55%,
+      rgba(46, 34, 22, 0.38) 100%);
 }
 
 .hero-inner {
@@ -931,9 +943,9 @@ h3 { font-size: 1.3rem; }
 }
 
 /* Prevent CSS Grid items from overflowing narrow mobile screens */
-.grid-2 > *,
-.grid-3 > *,
-.profile-grid > * {
+.grid-2>*,
+.grid-3>*,
+.profile-grid>* {
   min-width: 0;
 }
 
@@ -950,20 +962,26 @@ h3 { font-size: 1.3rem; }
 }
 
 @media (min-width: 768px) {
-  .grid-2 { grid-template-columns: repeat(2, 1fr); }
-  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
   .card {
     padding: 1.6rem;
   }
 }
 
-.card > .service-card-header {
+.card>.service-card-header {
   width: 100%;
 }
 
 /* Push final button wrapper to bottom edge so buttons align horizontally across rows */
-.card > .hero-actions:last-child,
-.card > .btn:last-child {
+.card>.hero-actions:last-child,
+.card>.btn:last-child {
   margin-top: auto !important;
   margin-bottom: 0;
   padding-top: 1.25rem;
@@ -1347,7 +1365,8 @@ textarea.form-control {
 }
 
 .review-body.is-clamped {
-  max-height: 6.8rem; /* ~4 lines of text for uniform initial card height */
+  max-height: 6.8rem;
+  /* ~4 lines of text for uniform initial card height */
   overflow: hidden;
 }
 
@@ -1653,7 +1672,7 @@ textarea.form-control {
    19. Test Centre Spotlights & Mock Test Pitch (test-routes.html)
    ========================================================================== */
 @media (min-width: 768px) {
-  [data-spotlight-card] > p {
+  [data-spotlight-card]>p {
     min-height: 5.2rem;
   }
 }
@@ -1848,6 +1867,7 @@ textarea:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
 /* ==========================================================================
    21. "Show Me, Tell Me" DVSA Exam Trainer (show-me-tell-me.html)
    ========================================================================== */
@@ -2923,4 +2943,339 @@ textarea:focus-visible {
 
 .tdg-pitch-cta-box .btn {
   width: 100%;
+}
+
+/* ==========================================================================
+ 25. Interactive duration slider for Calendly bookings (martin.html )
+  ========================================================================== */
+
+/* === Instructor Profile: Online Scheduling Card & Duration Slider === */
+.profile-grid>.card {
+  min-width: 0;
+}
+
+.calendly-booking-box {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 1.5rem 0 1.25rem;
+  padding: 1.25rem 1.35rem;
+  background: linear-gradient(180deg, #FAF9F5 0%, #F3EFE6 100%);
+  border: 1px solid #E2DCD0;
+  border-left: 4px solid var(--brand-sage, #5A725A);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(74, 59, 50, 0.05);
+}
+
+.calendly-booking-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.calendly-booking-heading h3 {
+  margin: 0.15rem 0 0;
+  font-size: 1.15rem;
+  color: var(--brand-brown, #4A3B32);
+}
+
+.calendly-duration-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  min-width: 10.75rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #DCD5C7;
+  font-size: 0.86rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--brand-brown, #4A3B32);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.calendly-duration-badge span {
+  color: var(--brand-sage, #5A725A);
+}
+
+/* Stepped Slider Track & Thumb */
+.duration-slider-wrap {
+  position: relative;
+  padding: 0.35rem 0 0.2rem;
+}
+
+.duration-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+      var(--brand-sage, #5A725A) 0%,
+      var(--brand-sage, #5A725A) var(--fill-pct, 0%),
+      #DDD6C8 var(--fill-pct, 0%),
+      #DDD6C8 100%);
+  outline: none;
+  cursor: pointer;
+  margin: 0;
+}
+
+.duration-range:focus-visible {
+  box-shadow: 0 0 0 3px rgba(90, 114, 90, 0.28);
+}
+
+.duration-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 4px solid var(--brand-sage, #5A725A);
+  box-shadow: 0 2px 6px rgba(53, 41, 34, 0.24);
+  cursor: grab;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease;
+}
+
+.duration-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  border-color: var(--brand-brown, #4A3B32);
+}
+
+.duration-range:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.06);
+}
+
+.duration-range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 4px solid var(--brand-sage, #5A725A);
+  box-shadow: 0 2px 6px rgba(53, 41, 34, 0.24);
+  cursor: grab;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease;
+}
+
+.duration-range::-moz-range-thumb:hover {
+  transform: scale(1.12);
+  border-color: var(--brand-brown, #4A3B32);
+}
+
+/* Clickable Tick Stops Underneath */
+.duration-ticks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 0.55rem;
+}
+
+.duration-tick {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0.2rem 0.1rem;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #776E68;
+  cursor: pointer;
+  text-align: center;
+  transition: color 0.15s ease;
+}
+
+.duration-tick:first-child {
+  text-align: left;
+}
+
+.duration-tick:last-child {
+  text-align: right;
+}
+
+.duration-tick:hover {
+  color: var(--brand-brown, #4A3B32);
+}
+
+.duration-tick.is-active {
+  color: var(--brand-sage, #5A725A);
+  font-weight: 800;
+}
+
+.duration-tick small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+.calendly-booking-actions {
+  margin-top: 1.05rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.calendly-booking-actions .btn {
+  min-width: 10.5rem;
+  text-align: center;
+  justify-content: center;
+}
+
+@media (max-width: 480px) {
+  .calendly-booking-actions .btn {
+    width: 100%;
+  }
+}
+
+.calendly-duration-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.calendly-duration-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--brand-brown, #4A3B32);
+}
+
+.calendly-duration-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.72rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #DCD5C7;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--brand-brown, #4A3B32);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.calendly-duration-badge span {
+  color: var(--brand-sage, #5A725A);
+}
+
+/* Stepped Slider Track & Thumb */
+.duration-slider-wrap {
+  position: relative;
+  padding: 0.35rem 0 0.2rem;
+}
+
+.duration-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+      var(--brand-sage, #5A725A) 0%,
+      var(--brand-sage, #5A725A) var(--fill-pct, 0%),
+      #DDD6C8 var(--fill-pct, 0%),
+      #DDD6C8 100%);
+  outline: none;
+  cursor: pointer;
+  margin: 0;
+}
+
+.duration-range:focus-visible {
+  box-shadow: 0 0 0 3px rgba(90, 114, 90, 0.28);
+}
+
+/* WebKit (Chrome, Safari, Edge) Thumb */
+.duration-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 4px solid var(--brand-sage, #5A725A);
+  box-shadow: 0 2px 6px rgba(53, 41, 34, 0.24);
+  cursor: grab;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease;
+}
+
+.duration-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  border-color: var(--brand-brown, #4A3B32);
+}
+
+.duration-range:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.06);
+}
+
+/* Firefox Thumb */
+.duration-range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 4px solid var(--brand-sage, #5A725A);
+  box-shadow: 0 2px 6px rgba(53, 41, 34, 0.24);
+  cursor: grab;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease;
+}
+
+.duration-range::-moz-range-thumb:hover {
+  transform: scale(1.12);
+  border-color: var(--brand-brown, #4A3B32);
+}
+
+/* Clickable Tick Stops Underneath */
+.duration-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.55rem;
+}
+
+.duration-tick {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0.2rem 0.15rem;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #776E68;
+  cursor: pointer;
+  text-align: center;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.duration-tick:first-child {
+  text-align: left;
+}
+
+.duration-tick:last-child {
+  text-align: right;
+}
+
+.duration-tick:hover {
+  color: var(--brand-brown, #4A3B32);
+}
+
+.duration-tick.is-active {
+  color: var(--brand-sage, #5A725A);
+  font-weight: 800;
+}
+
+.duration-tick small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.82;
 }

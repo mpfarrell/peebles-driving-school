@@ -9,7 +9,8 @@
 //   4. Branch B (category: "mock_funnel")      -> api/site-metrics.json
 //   5. Branch C (category: "readiness_funnel") -> api/site-metrics.json
 //   6. Branch D (category: "instructor_tip")   -> api/site-metrics.json
-//   7. Branch E (category: "offer")            -> api/offer-metrics.json
+//   7. Branch E (category: "calendly_booking") -> api/site-metrics.json
+//   8. Branch F (category: "offer")            -> api/offer-metrics.json
 // ============================================================================
 declare(strict_types=1);
 
@@ -254,7 +255,49 @@ if ($category === 'instructor_tip') {
 }
 
 // ============================================================================
-// 7. BRANCH E: Special Offer 3-Step Funnel (read_more -> claim -> form_submit)
+// 7. BRANCH E: Calendly Online Booking Clicks by Duration (martin.html)
+// ============================================================================
+if ($category === 'calendly_booking') {
+    $event      = cleanToken($data['event'] ?? null);
+    $instructor = cleanToken($data['instructor'] ?? null, 'martin');
+    $durKey     = (string)preg_replace('/[^0-9]/', '', (string)($data['duration'] ?? '60'));
+
+    if ($event !== 'click' || !in_array($durKey, ['60', '90', '120', '180'], true)) {
+        respondAndExit(400, 'Invalid calendly_booking payload');
+    }
+
+    updateJsonMetrics(SITE_METRICS_PATH, function (array $siteData) use ($instructor, $durKey, $today): array {
+        if (!isset($siteData['calendly_booking']) || !is_array($siteData['calendly_booking'])) {
+            $siteData['calendly_booking'] = [
+                'total'       => 0,
+                'by_duration' => ['60' => 0, '90' => 0, '120' => 0, '180' => 0],
+            ];
+        }
+        if (!isset($siteData['calendly_booking']['by_duration']) || !is_array($siteData['calendly_booking']['by_duration'])) {
+            $siteData['calendly_booking']['by_duration'] = ['60' => 0, '90' => 0, '120' => 0, '180' => 0];
+        }
+
+        $siteData['calendly_booking']['total']               = (int)($siteData['calendly_booking']['total'] ?? 0) + 1;
+        $siteData['calendly_booking']['by_duration'][$durKey] = (int)($siteData['calendly_booking']['by_duration'][$durKey] ?? 0) + 1;
+
+        if (!isset($siteData['calendly_booking']['by_instructor']) || !is_array($siteData['calendly_booking']['by_instructor'])) {
+            $siteData['calendly_booking']['by_instructor'] = [];
+        }
+        $siteData['calendly_booking']['by_instructor'][$instructor] = (int)($siteData['calendly_booking']['by_instructor'][$instructor] ?? 0) + 1;
+
+        if (!isset($siteData['calendly_booking']['daily']) || !is_array($siteData['calendly_booking']['daily'])) {
+            $siteData['calendly_booking']['daily'] = [];
+        }
+        $siteData['calendly_booking']['daily'][$today] = (int)($siteData['calendly_booking']['daily'][$today] ?? 0) + 1;
+
+        return $siteData;
+    });
+
+    respondAndExit(204);
+}
+
+// ============================================================================
+// 8. BRANCH F: Special Offer 3-Step Funnel (read_more -> claim -> form_submit)
 // ============================================================================
 if ($category === 'offer') {
     $offerId = cleanToken($data['offer_id'] ?? null);
