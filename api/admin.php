@@ -216,6 +216,49 @@ function loadOffersMetadata(string $jsPath): array {
     return $catalog;
 }
 
+function loadSmtmTipsFromJs(string $jsPath): array {
+    if (!file_exists($jsPath)) {
+        return [];
+    }
+    $js = preg_replace('/\/\*[\s\S]*?\*\//', '', (string)file_get_contents($jsPath));
+    if (!preg_match('/window\.PDS_SMTM_QUESTIONS\s*=\s*\[([\s\S]*?)\];/', $js, $arrayMatch)) {
+        return [];
+    }
+
+    preg_match_all('/\{[^{}]*\}/', $arrayMatch[1], $blocks);
+    $tips = [];
+
+    foreach ($blocks[0] as $block) {
+        $getStr = function (string $key) use ($block): string {
+            if (preg_match('/\b' . preg_quote($key, '/') . '\s*:\s*([\'"])((?:\\\\.|(?!\1).)*)\1/', $block, $m)) {
+                return stripcslashes($m[2]);
+            }
+            return '';
+        };
+
+        $id   = $getStr('id');
+        $type = $getStr('type');
+        $tip  = $getStr('tip');
+        $num  = preg_match('/\bnumber\s*:\s*(\d+)/', $block, $nm) ? (int)$nm[1] : 0;
+
+        if ($id === '' || $tip === '') {
+            continue;
+        }
+
+        $label = ($type === 'tell' ? 'Tell Me #' : 'Show Me #') . $num;
+        $tips[] = [
+            'id'     => $id,
+            'scope'  => 'show-me-tell-me',
+            'target' => $label,
+            'title'  => $label . ' — Instructor Tip',
+            'body'   => $tip,
+            'active' => true,
+        ];
+    }
+
+    return $tips;
+}
+
 function infoTip(string $text): string {
     $safe = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     return '<span class="info-tip" tabindex="0" role="img" aria-label="' . $safe . '" data-tip="' . $safe . '">?</span>';
@@ -258,6 +301,14 @@ if ($isAuthed) {
         $decodedTips = json_decode((string)file_get_contents($managedTipsFile), true);
         if (is_array($decodedTips) && !empty($decodedTips)) {
             $managedTips = $decodedTips;
+        }
+    }
+
+    $smtmDefaultTips = loadSmtmTipsFromJs(__DIR__ . '/../js/show-me-tell-me.js');
+    $existingTipIds  = array_column($managedTips, 'id');
+    foreach ($smtmDefaultTips as $smtmTip) {
+        if (!in_array($smtmTip['id'], $existingTipIds, true)) {
+            $managedTips[] = $smtmTip;
         }
     }
 
@@ -395,7 +446,7 @@ if ($isAuthed) {
         } elseif ($action === 'save_tip') {
             $activeTab = 'tips';
             $tipId     = preg_replace('/[^a-zA-Z0-9_.-]/', '', (string)($_POST['tip_id'] ?? ''));
-            $scope     = in_array($_POST['scope'] ?? '', ['page', 'test-day'], true) ? $_POST['scope'] : 'page';
+            $scope     = in_array($_POST['scope'] ?? '', ['page', 'test-day', 'show-me-tell-me'], true) ? $_POST['scope'] : 'page';
             $target    = trim((string)($_POST['target'] ?? 'index.html'));
             $title     = trim((string)($_POST['title'] ?? ''));
             $body      = trim((string)($_POST['body'] ?? ''));
@@ -1085,6 +1136,7 @@ if ($isAuthed) {
                 <select id="tip_scope" name="scope">
                   <option value="page">Site-Wide Page Tip</option>
                   <option value="test-day">Test Day Stage Tip</option>
+                  <option value="show-me-tell-me">Show Me, Tell Me Question Tip</option>
                 </select>
               </div>
               <div>

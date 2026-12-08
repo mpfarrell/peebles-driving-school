@@ -580,6 +580,14 @@
   const OPEN_SESSION_KEY = 'pds_tip_opened_session_v1';
   const VOTES_JSON_URL = 'api/votes.json';
   const TRACK_API_URL = 'api/track.php';
+  const MANAGED_TIPS_JSON_URL = 'api/managed-tips.json';
+  const MANAGED_TIPS_CACHE_KEY = 'pds_managed_tips_cache_v1';
+
+  let managedTipsStore = [];
+  try {
+    const cachedTips = JSON.parse(localStorage.getItem(MANAGED_TIPS_CACHE_KEY) || '[]');
+    if (Array.isArray(cachedTips)) managedTipsStore = cachedTips;
+  } catch (e) {}
 
   let serverVotesStore = {};
   try {
@@ -626,6 +634,37 @@
   window.PDS_TIP_HELPERS = {
     escapeHtml: escapeHtml,
     formatTipBodyHtml: formatTipBodyHtml,
+
+    getManagedTip: function (id) {
+      if (!Array.isArray(managedTipsStore)) return null;
+      return managedTipsStore.find(function (t) { return t && t.id === id; }) || null;
+    },
+
+    syncManagedTipsFromServer: function () {
+      return fetch(MANAGED_TIPS_JSON_URL + '?t=' + Date.now(), {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+        cache: 'no-store'
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (list) {
+          if (!Array.isArray(list)) return managedTipsStore;
+          managedTipsStore = list;
+          try {
+            localStorage.setItem(MANAGED_TIPS_CACHE_KEY, JSON.stringify(managedTipsStore));
+          } catch (e) {}
+          window.dispatchEvent(new CustomEvent('pds:managed-tips-updated', {
+            detail: { tips: managedTipsStore }
+          }));
+          return managedTipsStore;
+        })
+        .catch(function () {
+          return managedTipsStore;
+        });
+    },
 
     getVoteState: function () {
       try {
@@ -729,8 +768,9 @@
     }
   };
 
-  // Pull latest votes.json immediately on page load
+  // Pull latest votes.json and managed-tips.json immediately on page load
   window.PDS_TIP_HELPERS.syncVotesFromServer();
+  window.PDS_TIP_HELPERS.syncManagedTipsFromServer();
 
   if (mainEl && !existingTipPanel && !skipTipPages.includes(currentPage)) {
     const DEFAULT_PAGE_TIPS = {

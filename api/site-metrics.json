@@ -1,9 +1,9 @@
 {
     "instructor_tips": {
         "totals": {
-            "opens": 5,
+            "opens": 12,
             "good": 0,
-            "neutral": 5,
+            "neutral": 12,
             "bad": 0
         },
         "by_page": {
@@ -35,6 +35,12 @@
                 "opens": 1,
                 "good": 0,
                 "neutral": 1,
+                "bad": 0
+            },
+            "show-me-tell-me.html": {
+                "opens": 7,
+                "good": 0,
+                "neutral": 7,
                 "bad": 0
             }
         },
@@ -69,6 +75,55 @@
             },
             "page-contact-us": {
                 "page": "contact-us.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "sm-05": {
+                "page": "show-me-tell-me.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "sm-06": {
+                "page": "show-me-tell-me.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "sm-07": {
+                "page": "show-me-tell-me.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "sm-02": {
+                "page": "show-me-tell-me.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "sm-01": {
+                "page": "show-me-tell-me.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "tm-01": {
+                "page": "show-me-tell-me.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "tm-02": {
+                "page": "show-me-tell-me.html",
                 "opens": 1,
                 "good": 0,
                 "neutral": 1,
