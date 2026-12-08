@@ -1,9 +1,19 @@
 <?php
 // ============================================================================
 // api/stats.php — Password-Protected Conversion & Funnel Analytics Dashboard
+//
+// SECTIONS:
+//   1. Session Authentication & Config Loading
+//   2. Metadata Parsers (Offers, Instructors, Managed & SMTM Tip Catalog)
+//   3. UI Formatting Helpers (Hover Tooltips & Human Dates)
+//   4. Authenticated Data Hydration & Preview Fallback Seeding
+//   5. Dashboard View & Interactive Offer Filtering / Sorting Script
 // ============================================================================
 session_start();
 
+// ============================================================================
+// 1. Session Authentication & Config Loading
+// ============================================================================
 $LOGO_PATH = '../images/PDS-logo-transparent.png';
 
 $configFile     = __DIR__ . '/config.php';
@@ -33,14 +43,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {
 
 $isAuthed = !empty($_SESSION['pds_stats_auth']);
 
+// ============================================================================
+// 2. Metadata Parsers (Offers, Instructors, Managed & SMTM Tip Catalog)
+// ============================================================================
+
+/**
+ * Parse window.PDS_OFFERS from js/offers.js so offer names and live/scheduled
+ * date windows stay synchronised with the front end.
+ */
 function loadOffersMetadata(string $jsPath): array {
     $catalog = [];
     if (!file_exists($jsPath)) {
         return $catalog;
     }
 
-    $js = file_get_contents($jsPath);
-    $js = preg_replace('/\/\*[\s\S]*?\*\//', '', $js);
+    $js = preg_replace('/\/\*[\s\S]*?\*\//', '', (string)file_get_contents($jsPath));
 
     if (preg_match('/window\.PDS_OFFERS\s*=\s*\[([\s\S]*?)\];/', $js, $arrayMatch)) {
         preg_match_all('/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/', $arrayMatch[1], $blocks);
@@ -66,6 +83,10 @@ function loadOffersMetadata(string $jsPath): array {
     return $catalog;
 }
 
+/**
+ * Parse window.PDS_INSTRUCTORS from js/instructors.js for roster labels and
+ * active/inactive status.
+ */
 function loadInstructorsMetadata(string $jsPath): array {
     $catalog = [];
     if (!file_exists($jsPath)) {
@@ -75,8 +96,7 @@ function loadInstructorsMetadata(string $jsPath): array {
         ];
     }
 
-    $js = file_get_contents($jsPath);
-    $js = preg_replace('/\/\*[\s\S]*?\*\//', '', $js);
+    $js = preg_replace('/\/\*[\s\S]*?\*\//', '', (string)file_get_contents($jsPath));
 
     if (preg_match('/window\.PDS_INSTRUCTORS\s*=\s*\[([\s\S]*?)\];/', $js, $arrayMatch)) {
         preg_match_all('/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/', $arrayMatch[1], $blocks);
@@ -100,6 +120,74 @@ function loadInstructorsMetadata(string $jsPath): array {
     return $catalog;
 }
 
+/**
+ * Build an ID-indexed lookup catalog of all Instructor Tips across:
+ *   1. api/managed-tips.json (including auto-generated A/B variant IDs)
+ *   2. js/show-me-tell-me.js (default tm-01..tm-14 & sm-01..sm-07 bank)
+ *   3. Built-in site-wide page defaults (page-index, page-services, etc.)
+ */
+function loadTipCatalog(string $managedJsonPath, string $smtmJsPath): array {
+    $catalog = [
+        'page-index'               => ['title' => 'Choosing Between Manual and Automatic in the Scottish Borders', 'scope' => 'page', 'target' => 'index.html',               'active' => true],
+        'page-services'            => ['title' => 'Consistent Weekly Lessons Beat Cramming Before Your Test',        'scope' => 'page', 'target' => 'services.html',            'active' => true],
+        'page-ian'                 => ['title' => 'Mastering Clutch Control on Steep Borders Hills',                 'scope' => 'page', 'target' => 'ian.html',                 'active' => true],
+        'page-martin'              => ['title' => 'Using Smooth Regeneration & Early Vision in an Electric Car',      'scope' => 'page', 'target' => 'martin.html',              'active' => true],
+        'page-instructor-training' => ['title' => 'Client-Centred Coaching for Part 3 & Standards Checks',          'scope' => 'page', 'target' => 'instructor-training.html', 'active' => true],
+        'page-show-me-tell-me'     => ['title' => 'Expect the "Tell Me" Question on the Walk to the Car',            'scope' => 'page', 'target' => 'show-me-tell-me.html',     'active' => true],
+        'page-test-readiness'      => ['title' => 'Test Readiness Means Driving Without Prompting',                  'scope' => 'page', 'target' => 'test-readiness.html',      'active' => true],
+        'page-test-routes'         => ['title' => 'Focus on Road Signs & Markings — Not Memorising Turns',           'scope' => 'page', 'target' => 'test-routes.html',         'active' => true],
+        'page-resources'           => ['title' => 'Combine Hazard Perception Practice with Real On-Road Commentary', 'scope' => 'page', 'target' => 'resources.html',           'active' => true],
+        'page-reviews'             => ['title' => 'Start Your Lessons with Clear Goals After Every Drive',           'scope' => 'page', 'target' => 'reviews.html',             'active' => true],
+        'page-contact-us'          => ['title' => 'Include Your Pickup Location & Availability for a Faster Reply',  'scope' => 'page', 'target' => 'contact-us.html',          'active' => true],
+    ];
+
+    // Seed default Show Me, Tell Me question tips from js/show-me-tell-me.js
+    if (file_exists($smtmJsPath)) {
+        $js = preg_replace('/\/\*[\s\S]*?\*\//', '', (string)file_get_contents($smtmJsPath));
+        if (preg_match('/window\.PDS_SMTM_QUESTIONS\s*=\s*\[([\s\S]*?)\];/', $js, $arrayMatch)) {
+            preg_match_all('/\{[^{}]*\}/', $arrayMatch[1], $blocks);
+            foreach ($blocks[0] as $block) {
+                $id   = preg_match('/\bid\s*:\s*[\'"]([^\'"]+)[\'"]/', $block, $m) ? $m[1] : '';
+                $type = preg_match('/\btype\s*:\s*[\'"]([^\'"]+)[\'"]/', $block, $m) ? $m[1] : '';
+                $num  = preg_match('/\bnumber\s*:\s*(\d+)/', $block, $nm) ? (int)$nm[1] : 0;
+                if ($id !== '') {
+                    $label = ($type === 'tell' ? 'Tell Me #' : 'Show Me #') . $num;
+                    $catalog[$id] = [
+                        'title'  => $label . ' — Examiner & Instructor Tip',
+                        'scope'  => 'show-me-tell-me',
+                        'target' => $id,
+                        'active' => true,
+                    ];
+                }
+            }
+        }
+    }
+
+    // Layer live managed tips & A/B variants from api/managed-tips.json on top
+    if (file_exists($managedJsonPath)) {
+        $decoded = json_decode((string)file_get_contents($managedJsonPath), true);
+        if (is_array($decoded)) {
+            foreach ($decoded as $item) {
+                $id = (string)($item['id'] ?? '');
+                if ($id === '') {
+                    continue;
+                }
+                $catalog[$id] = [
+                    'title'  => (string)($item['title'] ?? $id),
+                    'scope'  => (string)($item['scope'] ?? 'page'),
+                    'target' => (string)($item['target'] ?? '—'),
+                    'active' => !empty($item['active']),
+                ];
+            }
+        }
+    }
+
+    return $catalog;
+}
+
+// ============================================================================
+// 3. UI Formatting Helpers (Hover Tooltips & Human Dates)
+// ============================================================================
 function infoTip(string $text): string {
     $safe = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     return '<span class="info-tip" tabindex="0" role="img" aria-label="' . $safe . '" data-tip="' . $safe . '">?</span>';
@@ -113,10 +201,15 @@ function formatHumanDate(string $ymd, string $fallback = ''): string {
     return $dt ? $dt->format('j M Y') : $ymd;
 }
 
+// ============================================================================
+// 4. Authenticated Data Hydration & Preview Fallback Seeding
+// ============================================================================
 $offerCatalog      = [];
 $instructorCatalog = [];
+$tipCatalog        = [];
 $metrics           = [];
 $siteMetrics       = [];
+$votesByTip        = [];
 $isDummyOffers     = false;
 $isDummySite       = false;
 $todayStr          = gmdate('Y-m-d');
@@ -125,8 +218,11 @@ $hasLogo           = file_exists(__DIR__ . '/' . $LOGO_PATH);
 if ($isAuthed) {
     $offerCatalog      = loadOffersMetadata(__DIR__ . '/../js/offers.js');
     $instructorCatalog = loadInstructorsMetadata(__DIR__ . '/../js/instructors.js');
-    $metricsFile       = __DIR__ . '/offer-metrics.json';
-    $siteFile          = __DIR__ . '/site-metrics.json';
+    $tipCatalog        = loadTipCatalog(__DIR__ . '/managed-tips.json', __DIR__ . '/../js/show-me-tell-me.js');
+
+    $metricsFile = __DIR__ . '/offer-metrics.json';
+    $siteFile    = __DIR__ . '/site-metrics.json';
+    $votesFile   = __DIR__ . '/votes.json';
 
     if (file_exists($metricsFile)) {
         $decoded = json_decode((string)file_get_contents($metricsFile), true);
@@ -139,6 +235,15 @@ if ($isAuthed) {
         $decodedSite = json_decode((string)file_get_contents($siteFile), true);
         if (is_array($decodedSite) && !empty($decodedSite)) {
             $siteMetrics = $decodedSite;
+        }
+    }
+
+    if (file_exists($votesFile)) {
+        $decodedVotes = json_decode((string)file_get_contents($votesFile), true);
+        if (is_array($decodedVotes)) {
+            $votesByTip = (isset($decodedVotes['tips']) && is_array($decodedVotes['tips']))
+                ? $decodedVotes['tips']
+                : $decodedVotes;
         }
     }
 
@@ -220,9 +325,10 @@ if ($isAuthed) {
                     'index.html'           => ['opens' => 3,  'good' => 1, 'neutral' => 2, 'bad' => 0],
                 ],
                 'by_tip' => [
-                    '1.1'         => ['page' => 'test-day.html', 'opens' => 6, 'good' => 4, 'neutral' => 2, 'bad' => 0],
-                    '4.1'         => ['page' => 'test-day.html', 'opens' => 5, 'good' => 4, 'neutral' => 1, 'bad' => 0],
-                    'page-index'  => ['page' => 'index.html',    'opens' => 3, 'good' => 1, 'neutral' => 2, 'bad' => 0],
+                    '1.1'         => ['page' => 'test-day.html',        'opens' => 6, 'good' => 4, 'neutral' => 2, 'bad' => 0],
+                    '4.1'         => ['page' => 'test-day.html',        'opens' => 5, 'good' => 4, 'neutral' => 1, 'bad' => 0],
+                    'tm-02'       => ['page' => 'show-me-tell-me.html', 'opens' => 5, 'good' => 4, 'neutral' => 1, 'bad' => 0],
+                    'page-index'  => ['page' => 'index.html',           'opens' => 3, 'good' => 1, 'neutral' => 2, 'bad' => 0],
                 ],
             ],
             'calendly_booking' => [
@@ -681,11 +787,14 @@ if ($isAuthed) {
     .status-live { background: var(--sage-light); color: var(--sage-dark); }
     .status-scheduled { background: #FFF2DC; color: #A66500; }
     .status-expired { background: #EFECE9; color: var(--muted); }
+    .badge-on { background: var(--sage-light); color: var(--sage-dark); padding: 0.16rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
+    .badge-off { background: #EFECE9; color: var(--muted); padding: 0.16rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
+    .tag-skill { display: inline-block; background: var(--tint); border: 1px solid var(--border); border-radius: 999px; padding: 0.1rem 0.5rem; font-size: 0.74rem; font-weight: 700; }
 
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 0.4rem; }
-    th, td { text-align: left; padding: 0.52rem 0.6rem; border-bottom: 1px solid var(--border); }
+    th, td { text-align: left; padding: 0.52rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
     th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
-    .muted { color: var(--muted); font-size: 0.9rem; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
 
     .login-box { max-width: 390px; margin: 3.5rem auto; }
     .login-header { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1.1rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
@@ -725,6 +834,9 @@ if ($isAuthed) {
       </div>
     <?php else: ?>
       <?php
+        // --------------------------------------------------------------------
+        // Prepare Offer Cards & Status Pills
+        // --------------------------------------------------------------------
         $nonLiveCount  = 0;
         $preparedCards = [];
 
@@ -764,6 +876,9 @@ if ($isAuthed) {
             return strcmp($startB, $startA);
         });
 
+        // --------------------------------------------------------------------
+        // Prepare Site-Wide Lead Totals & Instructor Rows
+        // --------------------------------------------------------------------
         $waTotal    = (int)($siteMetrics['totals']['whatsapp'] ?? 0);
         $phoneTotal = (int)($siteMetrics['totals']['phone'] ?? 0);
         $formTotal  = (int)($siteMetrics['totals']['form_submit'] ?? 0);
@@ -812,6 +927,9 @@ if ($isAuthed) {
             'tip'   => 'Subset of instructor leads above that originated from Test Route Guidance or Mock Test enquiry links (WhatsApp, phone, or form). Already included in each instructor’s main row total.',
         ];
 
+        // --------------------------------------------------------------------
+        // Prepare Mock Test & Test Readiness Funnel KPIs
+        // --------------------------------------------------------------------
         $mockFunnel   = $siteMetrics['mock_funnel'] ?? [];
         $mfOpen       = (int)($mockFunnel['spotlight_open']['total'] ?? 0);
         $mfClick      = (int)($mockFunnel['cta_click']['total'] ?? 0);
@@ -828,13 +946,63 @@ if ($isAuthed) {
         $rfSubmitRate  = $rfClick > 0 ? round(($rfSubmit / $rfClick) * 100) . '%' : '—';
         $rfOverall     = $rfEngaged > 0 ? round(($rfSubmit / $rfEngaged) * 100) . '%' : '—';
 
-        $tipMetrics    = $siteMetrics['instructor_tips'] ?? [];
-        $tipOpens      = (int)($tipMetrics['totals']['opens'] ?? 0);
-        $tipGood       = (int)($tipMetrics['totals']['good'] ?? 0);
-        $tipNeutral    = (int)($tipMetrics['totals']['neutral'] ?? 0);
-        $tipBad        = (int)($tipMetrics['totals']['bad'] ?? 0);
-        $tipByPage     = $tipMetrics['by_page'] ?? [];
-        $tipByTip      = $tipMetrics['by_tip'] ?? [];
+        // --------------------------------------------------------------------
+        // Reconcile Instructor Tip Performance Across site-metrics.json & votes.json
+        // --------------------------------------------------------------------
+        $tipMetrics = $siteMetrics['instructor_tips'] ?? [];
+        $tipByPage  = $tipMetrics['by_page'] ?? [];
+        $tipByTip   = $tipMetrics['by_tip'] ?? [];
+
+        $allTrackedTipIds = array_unique(array_merge(
+            array_keys($tipByTip),
+            array_keys($votesByTip)
+        ));
+
+        $resolvedTipRows = [];
+        $reconciledOpens = (int)($tipMetrics['totals']['opens'] ?? 0);
+        $reconciledGood  = (int)($tipMetrics['totals']['good'] ?? 0);
+        $reconciledBad   = (int)($tipMetrics['totals']['bad'] ?? 0);
+        $tipNeutral      = (int)($tipMetrics['totals']['neutral'] ?? 0);
+
+        $sumRowOpens = 0;
+        $sumRowGood  = 0;
+        $sumRowBad   = 0;
+
+        foreach ($allTrackedTipIds as $tid) {
+            $mRow = is_array($tipByTip[$tid] ?? null) ? $tipByTip[$tid] : [];
+            $vRow = is_array($votesByTip[$tid] ?? null) ? $votesByTip[$tid] : [];
+            $meta = $tipCatalog[$tid] ?? null;
+
+            $iOpens = max((int)($mRow['opens'] ?? 0), (int)($vRow['opens'] ?? 0));
+            $iGood  = max((int)($mRow['good'] ?? 0),  (int)($vRow['good'] ?? 0));
+            $iBad   = max((int)($mRow['bad'] ?? 0),   (int)($vRow['bad'] ?? 0));
+            $iRated = $iGood + $iBad;
+
+            $sumRowOpens += $iOpens;
+            $sumRowGood  += $iGood;
+            $sumRowBad   += $iBad;
+
+            $resolvedTipRows[] = [
+                'id'     => (string)$tid,
+                'title'  => $meta['title'] ?? (string)$tid,
+                'scope'  => $meta['scope'] ?? 'page',
+                'target' => $meta['target'] ?? (string)($mRow['page'] ?? '—'),
+                'active' => $meta ? !empty($meta['active']) : true,
+                'opens'  => $iOpens,
+                'good'   => $iGood,
+                'bad'    => $iBad,
+                'rate'   => $iRated > 0 ? round(($iGood / $iRated) * 100) : null,
+            ];
+        }
+
+        // Sort most-expanded tips first, breaking ties by Helpful votes
+        usort($resolvedTipRows, static function (array $a, array $b): int {
+            return ($b['opens'] <=> $a['opens']) ?: ($b['good'] <=> $a['good']);
+        });
+
+        $tipOpens      = max($reconciledOpens, $sumRowOpens);
+        $tipGood       = max($reconciledGood, $sumRowGood);
+        $tipBad        = max($reconciledBad, $sumRowBad);
         $tipRatedTotal = $tipGood + $tipBad;
         $tipGoodPct    = $tipRatedTotal > 0 ? round(($tipGood / $tipRatedTotal) * 100) . '%' : '—';
       ?>
@@ -885,6 +1053,9 @@ if ($isAuthed) {
         </div>
       <?php endif; ?>
 
+      <!-- ==================================================================
+           SECTION 1: SITE-WIDE LEAD OVERVIEW
+           ================================================================== -->
       <div id="sec-overview" class="section-heading">
         <h2>1. Site-Wide Lead Overview (All Time) <?= infoTip('Combined high-intent contact actions recorded across all pages of peeblesdrivingschool.com.') ?></h2>
       </div>
@@ -914,6 +1085,9 @@ if ($isAuthed) {
         </div>
       </div>
 
+      <!-- ==================================================================
+           SECTION 2: SPECIAL OFFER CONVERSION FUNNELS
+           ================================================================== -->
       <div id="sec-offers" class="section-heading">
         <h2>2. Special Offer Conversion Funnels <?= infoTip('Tracks Step 1 (Read more…), Step 2 (Claim Offer), and Step 3 (Form submit).') ?></h2>
       </div>
@@ -1067,6 +1241,9 @@ if ($isAuthed) {
         <?php endforeach; ?>
       </div>
 
+      <!-- ==================================================================
+           SECTION 3: TEST ROUTE SPOTLIGHT FUNNEL
+           ================================================================== -->
       <div id="sec-mock-funnel" class="section-heading">
         <h2>3. Test Route Spotlight Funnel (test-routes.html)</h2>
       </div>
@@ -1121,6 +1298,9 @@ if ($isAuthed) {
         </table>
       </div>
 
+      <!-- ==================================================================
+           SECTION 3B: TEST READINESS CHECKLIST FUNNEL
+           ================================================================== -->
       <div id="sec-readiness-funnel" class="section-heading">
         <h2>3B. Test Readiness Checklist Funnel (test-readiness.html)</h2>
       </div>
@@ -1173,9 +1353,12 @@ if ($isAuthed) {
         </table>
       </div>
 
+      <!-- ==================================================================
+           SECTION 3C: INSTRUCTOR TIP ENGAGEMENT & A/B VARIANT VOTES
+           ================================================================== -->
       <div id="sec-tips" class="section-heading">
-        <h2>3C. Instructor Tip Engagement &amp; Helpfulness (Site-Wide &amp; Test Day) <?= infoTip('Combines opens and Helpful / Not Helpful votes from both the bottom-of-page tips and the Test Day stage tips.') ?></h2>
-        <a href="tips-admin.php" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">Edit / Rotate Tips &rarr;</a>
+        <h2>3C. Instructor Tip Engagement &amp; Helpfulness (Site-Wide, Test Day &amp; SMTM) <?= infoTip('Reconciles opens and Helpful / Not Helpful votes across site-metrics.json and votes.json, resolving auto-generated variant IDs (tip-xxxxxxxx) to their titles and targets.') ?></h2>
+        <a href="admin.php?tab=tips" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">Edit / Rotate Tips &rarr;</a>
       </div>
 
       <div class="card">
@@ -1245,12 +1428,13 @@ if ($isAuthed) {
           </tbody>
         </table>
 
-        <h3 style="margin: 1.35rem 0 0.4rem; font-size: 0.98rem; color: var(--brown);">By Individual Tip ID</h3>
+        <h3 style="margin: 1.35rem 0 0.4rem; font-size: 0.98rem; color: var(--brown);">By Individual Tip &amp; A/B Variant</h3>
         <table>
           <thead>
             <tr>
-              <th>Tip ID</th>
-              <th>Page</th>
+              <th>Tip Title &amp; ID</th>
+              <th>Placement &amp; Target</th>
+              <th>Status</th>
               <th>Expanded</th>
               <th>Good (&#128077;)</th>
               <th>Bad (&#128078;)</th>
@@ -1258,25 +1442,26 @@ if ($isAuthed) {
             </tr>
           </thead>
           <tbody>
-            <?php if (empty($tipByTip)): ?>
-              <tr><td colspan="6" class="muted">No per-tip vote breakdown recorded yet.</td></tr>
+            <?php if (empty($resolvedTipRows)): ?>
+              <tr><td colspan="7" class="muted">No per-tip vote breakdown recorded yet.</td></tr>
             <?php else: ?>
-              <?php foreach ($tipByTip as $tid => $tItem): ?>
-                <?php
-                  $iPage  = (string)($tItem['page'] ?? '—');
-                  $iOpen  = (int)($tItem['opens'] ?? 0);
-                  $iGood  = (int)($tItem['good'] ?? 0);
-                  $iBad   = (int)($tItem['bad'] ?? 0);
-                  $iRated = $iGood + $iBad;
-                  $iRate  = $iRated > 0 ? round(($iGood / $iRated) * 100) . '%' : '—';
-                ?>
+              <?php foreach ($resolvedTipRows as $tr): ?>
                 <tr>
-                  <td><code><?= htmlspecialchars((string)$tid) ?></code></td>
-                  <td><code><?= htmlspecialchars($iPage) ?></code></td>
-                  <td><?= $iOpen ?></td>
-                  <td style="color: var(--whatsapp); font-weight: 700;"><?= $iGood ?></td>
-                  <td style="color: var(--terracotta); font-weight: 700;"><?= $iBad ?></td>
-                  <td><strong><?= $iRate ?></strong></td>
+                  <td>
+                    <strong><?= htmlspecialchars($tr['title']) ?></strong><br>
+                    <code><?= htmlspecialchars($tr['id']) ?></code>
+                  </td>
+                  <td>
+                    <span class="tag-skill"><?= htmlspecialchars($tr['scope']) ?></span><br>
+                    <span class="muted"><?= htmlspecialchars($tr['target']) ?></span>
+                  </td>
+                  <td>
+                    <?= $tr['active'] ? '<span class="badge-on">Active</span>' : '<span class="badge-off">Paused</span>' ?>
+                  </td>
+                  <td><?= $tr['opens'] ?></td>
+                  <td style="color: var(--whatsapp); font-weight: 700;"><?= $tr['good'] ?></td>
+                  <td style="color: var(--terracotta); font-weight: 700;"><?= $tr['bad'] ?></td>
+                  <td><strong><?= $tr['rate'] !== null ? $tr['rate'] . '%' : '—' ?></strong></td>
                 </tr>
               <?php endforeach; ?>
             <?php endif; ?>
@@ -1284,6 +1469,9 @@ if ($isAuthed) {
         </table>
       </div>
 
+      <!-- ==================================================================
+           SECTION 3D: ONLINE BOOKING CLICKS (CALENDLY)
+           ================================================================== -->
       <?php
         $calStats = $siteMetrics['calendly_booking'] ?? [
             'total' => 0,
@@ -1326,6 +1514,9 @@ if ($isAuthed) {
         </div>
       </div>
 
+      <!-- ==================================================================
+           SECTION 4: DIRECT LEADS & TOP CONVERTING PAGES
+           ================================================================== -->
       <div id="sec-leads" class="section-heading">
         <h2>4. Direct Leads &amp; Top Converting Pages</h2>
       </div>
@@ -1407,6 +1598,9 @@ if ($isAuthed) {
         </div>
       </div>
 
+      <!-- ==================================================================
+           5. CLIENT-SIDE OFFER FILTERING & SORTING SCRIPT
+           ================================================================== -->
       <script>
         (function () {
           const container     = document.getElementById('offersContainer');

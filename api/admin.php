@@ -225,7 +225,7 @@ function loadSmtmTipsFromJs(string $jsPath): array {
         return [];
     }
 
-    preg_match_all('/\{[^{}]*\}/', $arrayMatch[1], $blocks);
+    preg_match_all('/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/', $arrayMatch[1], $blocks);
     $tips = [];
 
     foreach ($blocks[0] as $block) {
@@ -443,16 +443,68 @@ if ($isAuthed) {
             unset($item);
             file_put_contents($managedTipsFile, json_encode($managedTips, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
             $statusMessage = 'Tip rotation status updated in api/managed-tips.json.';
+          } elseif ($action === 'pause_all_tips' || $action === 'resume_all_tips') {
+            $activeTab     = 'tips';
+            $newState      = ($action === 'resume_all_tips');
+            $filterScope   = in_array($_POST['filter_scope'] ?? '', ['all', 'page', 'test-day', 'show-me-tell-me'], true)
+                ? $_POST['filter_scope']
+                : 'all';
+            $filterStatus  = in_array($_POST['filter_status'] ?? '', ['all', 'active', 'paused'], true)
+                ? $_POST['filter_status']
+                : 'all';
+
+            $affectedCount = 0;
+            foreach ($managedTips as &$item) {
+                $itemScope  = (string)($item['scope'] ?? 'page');
+                $itemStatus = !empty($item['active']) ? 'active' : 'paused';
+
+                $matchesScope  = ($filterScope === 'all') || ($itemScope === $filterScope);
+                $matchesStatus = ($filterStatus === 'all') || ($itemStatus === $filterStatus);
+
+                if ($matchesScope && $matchesStatus) {
+                    $item['active'] = $newState;
+                    $affectedCount++;
+                }
+            }
+            unset($item);
+            file_put_contents($managedTipsFile, json_encode($managedTips, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
+
+            $verb = $newState ? 'resumed (Active)' : 'paused';
+            $scopeLabel = ($filterScope === 'all' && $filterStatus === 'all')
+                ? 'All tips'
+                : "{$affectedCount} filtered tip(s)";
+            $statusMessage = "{$scopeLabel} in api/managed-tips.json have been {$verb}.";
         } elseif ($action === 'save_tip') {
             $activeTab = 'tips';
             $tipId     = preg_replace('/[^a-zA-Z0-9_.-]/', '', (string)($_POST['tip_id'] ?? ''));
             $scope     = in_array($_POST['scope'] ?? '', ['page', 'test-day', 'show-me-tell-me'], true) ? $_POST['scope'] : 'page';
-            $target    = trim((string)($_POST['target'] ?? 'index.html'));
+            $target    = trim((string)($_POST['target'] ?? ''));
             $title     = trim((string)($_POST['title'] ?? ''));
             $body      = trim((string)($_POST['body'] ?? ''));
             $active    = !empty($_POST['active']);
 
-            if ($title !== '' && $body !== '') {
+            $validPages = [
+                'index.html', 'services.html', 'ian.html', 'martin.html',
+                'instructor-training.html', 'show-me-tell-me.html',
+                'test-readiness.html', 'test-routes.html', 'resources.html',
+                'reviews.html', 'contact-us.html',
+            ];
+            $validSmtmIds = array_map(fn($t) => $t['id'], loadSmtmTipsFromJs(__DIR__ . '/../js/show-me-tell-me.js'));
+
+            $isTargetValid = false;
+            if ($scope === 'page') {
+                $isTargetValid = in_array($target, $validPages, true);
+            } elseif ($scope === 'show-me-tell-me') {
+                $isTargetValid = in_array($target, $validSmtmIds, true);
+            } elseif ($scope === 'test-day') {
+                $isTargetValid = (bool)preg_match('/^(Stage\s+[1-6]|\d+\.\d+)$/i', $target);
+            }
+
+            if ($title === '' || $body === '') {
+                $errorMessage = 'Tip Title and Tip Body cannot be blank.';
+            } elseif (!$isTargetValid) {
+                $errorMessage = "Invalid target \"{$target}\" for placement type \"{$scope}\". Please pick a valid option from the dropdown.";
+            } else {
                 if ($tipId === '') {
                     $tipId = 'tip-' . substr(md5($title . microtime(true)), 0, 8);
                 }
@@ -480,7 +532,7 @@ if ($isAuthed) {
                     ];
                 }
                 file_put_contents($managedTipsFile, json_encode($managedTips, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
-                $statusMessage = 'Saved tip "' . $title . '" to api/managed-tips.json.';
+                $statusMessage = 'Saved tip "' . $title . '" (' . $tipId . ') to api/managed-tips.json.';
             }
         }
     }
@@ -725,6 +777,47 @@ if ($isAuthed) {
     .badge-off { background: #EFECE9; color: var(--muted); padding: 0.16rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
     .tag-skill { display: inline-block; background: var(--tint); border: 1px solid var(--border); border-radius: 999px; padding: 0.1rem 0.5rem; font-size: 0.76rem; font-weight: 700; margin-right: 0.25rem; }
     .muted { color: var(--muted); font-size: 0.88rem; }
+
+    /* infotip styles */
+    .info-tip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      margin-left: 0.3rem;
+      border-radius: 50%;
+      background: var(--tint);
+      border: 1px solid var(--brown);
+      color: var(--brown);
+      font-size: 0.72rem;
+      font-weight: 800;
+      line-height: 1;
+      cursor: help;
+      position: relative;
+      vertical-align: middle;
+    }
+    .info-tip:hover::after,
+    .info-tip:focus::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 7px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: 270px;
+      padding: 0.5rem 0.65rem;
+      background: var(--brown-dark);
+      color: #FFFFFF;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.35;
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      z-index: 50;
+      white-space: normal;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
@@ -1116,45 +1209,111 @@ if ($isAuthed) {
         </script>
 
       <?php elseif ($activeTab === 'tips'): ?>
-        <!-- ================================================================
-             TAB 3: INSTRUCTOR TIPS ROTATION (Formerly tips-admin.php)
-             ================================================================ -->
+        <?php
+          $smtmCatalog = loadSmtmTipsFromJs(__DIR__ . '/../js/show-me-tell-me.js');
+          $pageTargets = [
+              'index.html'               => 'index.html (Home Page)',
+              'services.html'            => 'services.html (Lessons & Services)',
+              'ian.html'                 => 'ian.html (Ian Profile)',
+              'martin.html'              => 'martin.html (Martin Profile)',
+              'instructor-training.html' => 'instructor-training.html (ADI Training)',
+              'show-me-tell-me.html'     => 'show-me-tell-me.html (Page Footer Tip)',
+              'test-readiness.html'      => 'test-readiness.html (Readiness Checklist)',
+              'test-routes.html'         => 'test-routes.html (Test Route Guidance)',
+              'resources.html'           => 'resources.html (Useful Links & Guides)',
+              'reviews.html'             => 'reviews.html (Pupil Reviews)',
+              'contact-us.html'          => 'contact-us.html (Contact Us)',
+          ];
+          $testDayTargets = [
+              '1.1'     => '1.1 — Warm-Up & Arrival (Stage 1)',
+              '2.1'     => '2.1 — Eyesight & Tell Me Check (Stage 2)',
+              '3.1'     => '3.1 — General Drive & Junctions (Stage 3)',
+              '4.1'     => '4.1 — Reversing Manoeuvres (Stage 4)',
+              '5.1'     => '5.1 — Independent Driving (Stage 5)',
+              '6.1'     => '6.1 — Debrief & Result (Stage 6)',
+              'Stage 1' => 'Stage 1 (General)',
+              'Stage 2' => 'Stage 2 (General)',
+              'Stage 3' => 'Stage 3 (General)',
+              'Stage 4' => 'Stage 4 (General)',
+              'Stage 5' => 'Stage 5 (General)',
+              'Stage 6' => 'Stage 6 (General)',
+          ];
+          $smtmTargets = [];
+          foreach ($smtmCatalog as $sq) {
+              $cleanBody = preg_replace('/\s+/', ' ', trim($sq['body']));
+              $shortBody = preg_match('/^(.{1,52})\b/u', $cleanBody, $m) && strlen($cleanBody) > 55
+                  ? $m[1] . '...'
+                  : $cleanBody;
+              $smtmTargets[$sq['id']] = strtoupper($sq['id']) . ' (' . $sq['target'] . ') — ' . $shortBody;
+          }
+          $targetOptionsJson = json_encode([
+              'page'            => $pageTargets,
+              'test-day'        => $testDayTargets,
+              'show-me-tell-me' => $smtmTargets,
+          ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
+        ?>
+
         <div class="card is-terracotta">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-            <h2 style="margin: 0; font-size: 1.1rem; color: var(--brown);" id="tipFormHeading">Add or Update Tip</h2>
-            <button type="button" class="btn btn-outline btn-sm" id="resetTipFormBtn">Clear / New Tip</button>
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+            <h2 style="margin: 0; font-size: 1.1rem; color: var(--brown);" id="tipFormHeading">Add New Tip Variant</h2>
+            <button type="button" class="btn btn-outline btn-sm" id="generateTipIdBtn">+ Generate New Tip ID</button>
           </div>
+
           <form method="post" class="form-grid" id="tipForm">
             <input type="hidden" name="action" value="save_tip">
             <div class="form-grid form-grid-3">
               <div>
-                <label for="tip_id">Tip ID (leave blank for new)</label>
-                <input type="text" id="tip_id" name="tip_id" placeholder="e.g. page-index or 1.1">
-              </div>
-              <div>
-                <label for="tip_scope">Placement Type</label>
-                <select id="tip_scope" name="scope">
+                <label for="tip_scope">
+                  Placement Type *
+                  <?= infoTip('Choose where this tip appears: the bottom of a standard page, inside a Test Day stage, or inside a specific Show Me, Tell Me question card.') ?>
+                </label>
+                <select id="tip_scope" name="scope" required>
                   <option value="page">Site-Wide Page Tip</option>
                   <option value="test-day">Test Day Stage Tip</option>
                   <option value="show-me-tell-me">Show Me, Tell Me Question Tip</option>
                 </select>
               </div>
               <div>
-                <label for="tip_target">Page or Stage</label>
-                <input type="text" id="tip_target" name="target" value="index.html" placeholder="e.g. index.html or Stage 4">
+                <label for="tip_target">
+                  Target Page / Question *
+                  <?= infoTip('Automatically updates to valid targets for your chosen Placement Type. Adding multiple active tips to the same target rotates them randomly per visitor session.') ?>
+                </label>
+                <select id="tip_target" name="target" required></select>
+              </div>
+              <div>
+                <label for="tip_id">
+                  Tip ID (Protected)
+                  <?= infoTip('Read-only identifier used to track opens and Helpful/Not Helpful votes separately for each variant. Click "Edit" on an existing tip below to load its ID, or click "+ Generate New Tip ID" to create a fresh variant.') ?>
+                </label>
+                <input type="text"
+                       id="tip_id"
+                       name="tip_id"
+                       readonly
+                       placeholder="Click '+ Generate New Tip ID'"
+                       style="background: var(--tint); color: var(--muted); font-family: monospace; font-weight: 700; cursor: not-allowed;">
               </div>
             </div>
+
             <div>
-              <label for="tip_title">Tip Title</label>
-              <input type="text" id="tip_title" name="title" required placeholder="Short title shown in the tip header">
+              <label for="tip_title">
+                Tip Title *
+                <?= infoTip('Shown in the clickable header bar of the tip panel before the learner expands it. Cannot be blank.') ?>
+              </label>
+              <input type="text" id="tip_title" name="title" required placeholder="Short, practical title shown in the tip header">
             </div>
+
             <div>
-              <label for="tip_body">Tip Body</label>
-              <textarea id="tip_body" name="body" required placeholder="Practical coaching tip shown when expanded"></textarea>
+              <label for="tip_body">
+                Tip Body * (supports <code>[link text](url)</code>)
+                <?= infoTip('Shown when expanded. Separate paragraphs with a blank line. Add links using [Link Text](test-routes.html) or [DVSA Guide](https://www.gov.uk/...).') ?>
+              </label>
+              <textarea id="tip_body" name="body" required placeholder="Practical coaching tip shown when expanded. Example: Book a [mock driving test](test-routes.html) before test day."></textarea>
             </div>
+
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
               <label style="display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; cursor: pointer;">
                 <input type="checkbox" id="tip_active" name="active" value="1" checked> Active in rotation
+                <?= infoTip('Paused tips stay saved here with their historical vote stats intact, but will not be shown to visitors.') ?>
               </label>
               <button type="submit" class="btn">Save Tip</button>
             </div>
@@ -1162,7 +1321,49 @@ if ($isAuthed) {
         </div>
 
         <div class="card">
-          <h2 style="margin: 0 0 0.75rem; font-size: 1.1rem; color: var(--brown);">Tip Rotation Library (<code>api/managed-tips.json</code>)</h2>
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.85rem;">
+            <div>
+              <h2 style="margin: 0; font-size: 1.1rem; color: var(--brown);">Tip Rotation Library (<code>api/managed-tips.json</code>)</h2>
+              <span class="muted" id="tipFilterCount">Showing <?= count($managedTips) ?> of <?= count($managedTips) ?> tips</span>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
+              <form method="post" class="js-bulk-tips-form" style="margin: 0;" data-bulk-verb="Pause">
+                <input type="hidden" name="action" value="pause_all_tips">
+                <input type="hidden" name="filter_scope" value="all">
+                <input type="hidden" name="filter_status" value="all">
+                <button type="submit" class="btn btn-outline btn-sm" id="bulkPauseBtn">Pause All</button>
+              </form>
+              <form method="post" class="js-bulk-tips-form" style="margin: 0;" data-bulk-verb="Resume">
+                <input type="hidden" name="action" value="resume_all_tips">
+                <input type="hidden" name="filter_scope" value="all">
+                <input type="hidden" name="filter_status" value="all">
+                <button type="submit" class="btn btn-outline btn-sm" id="bulkResumeBtn">Resume All</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.65rem 0.85rem; margin-bottom: 0.9rem;">
+            <div style="min-width: 210px; flex: 1;">
+              <label for="filterTipScope" style="margin-bottom: 0.2rem;">Filter by Placement</label>
+              <select id="filterTipScope">
+                <option value="all">All Placements</option>
+                <option value="page">Site-Wide Page Tips</option>
+                <option value="test-day">Test Day Stage Tips</option>
+                <option value="show-me-tell-me">Show Me, Tell Me Tips</option>
+              </select>
+            </div>
+            <div style="min-width: 180px; flex: 1;">
+              <label for="filterTipStatus" style="margin-bottom: 0.2rem;">Filter by Status</label>
+              <select id="filterTipStatus">
+                <option value="all">All Statuses</option>
+                <option value="active">Active Only</option>
+                <option value="paused">Paused Only</option>
+              </select>
+            </div>
+          </div>
+
           <table>
             <thead>
               <tr>
@@ -1172,12 +1373,18 @@ if ($isAuthed) {
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="tipLibraryTbody">
               <?php foreach ($managedTips as $tip): ?>
-                <tr>
+                <?php
+                  $rowScope  = (string)($tip['scope'] ?? 'page');
+                  $rowStatus = !empty($tip['active']) ? 'active' : 'paused';
+                ?>
+                <tr class="js-tip-row"
+                    data-scope="<?= htmlspecialchars($rowScope) ?>"
+                    data-status="<?= $rowStatus ?>">
                   <td>
                     <code><?= htmlspecialchars((string)($tip['id'] ?? '')) ?></code><br>
-                    <span class="muted"><?= htmlspecialchars((string)($tip['scope'] ?? '')) ?> &bull; <?= htmlspecialchars((string)($tip['target'] ?? '')) ?></span>
+                    <span class="muted"><?= htmlspecialchars($rowScope) ?> &bull; <strong><?= htmlspecialchars((string)($tip['target'] ?? '')) ?></strong></span>
                   </td>
                   <td>
                     <strong><?= htmlspecialchars((string)($tip['title'] ?? '')) ?></strong><br>
@@ -1208,36 +1415,175 @@ if ($isAuthed) {
                   </td>
                 </tr>
               <?php endforeach; ?>
+              <tr id="noFilteredTipsRow" hidden>
+                <td colspan="4" class="muted" style="text-align: center; padding: 1rem;">No tips match the selected placement and status filters.</td>
+              </tr>
             </tbody>
           </table>
         </div>
 
         <script>
           (function () {
-            const form = document.getElementById('tipForm');
-            const heading = document.getElementById('tipFormHeading');
-            const resetBtn = document.getElementById('resetTipFormBtn');
+            const TARGET_CATALOG = <?= $targetOptionsJson ?>;
+            const form         = document.getElementById('tipForm');
+            const heading      = document.getElementById('tipFormHeading');
+            const generateBtn  = document.getElementById('generateTipIdBtn');
+            const scopeSelect  = document.getElementById('tip_scope');
+            const targetSelect = document.getElementById('tip_target');
+            const tipIdInput   = document.getElementById('tip_id');
+            const titleInput   = document.getElementById('tip_title');
+            const bodyInput    = document.getElementById('tip_body');
+            const activeCheck  = document.getElementById('tip_active');
 
+            function mintTipId() {
+              const rand = Math.random().toString(16).slice(2, 10);
+              return 'tip-' + rand.padEnd(8, '0');
+            }
+
+            function populateTargetOptions(scope, selectedValue) {
+              const map = TARGET_CATALOG[scope] || TARGET_CATALOG['page'] || {};
+              targetSelect.innerHTML = '';
+              Object.entries(map).forEach(function ([val, label]) {
+                const opt = document.createElement('option');
+                opt.value = val;
+                opt.textContent = label;
+                targetSelect.appendChild(opt);
+              });
+              if (selectedValue && Object.prototype.hasOwnProperty.call(map, selectedValue)) {
+                targetSelect.value = selectedValue;
+              } else if (selectedValue) {
+                const customOpt = document.createElement('option');
+                customOpt.value = selectedValue;
+                customOpt.textContent = selectedValue + ' (Custom)';
+                targetSelect.appendChild(customOpt);
+                targetSelect.value = selectedValue;
+              }
+            }
+
+            scopeSelect.addEventListener('change', function () {
+              populateTargetOptions(scopeSelect.value, '');
+            });
+
+            // Validate placement + target and generate a fresh protected Tip ID
+            if (generateBtn) {
+              generateBtn.addEventListener('click', function () {
+                if (!scopeSelect.value || !targetSelect.value) {
+                  alert('Please select both a Placement Type and a Target Page / Question first.');
+                  return;
+                }
+                const newId = mintTipId();
+                tipIdInput.value = newId;
+                titleInput.value = '';
+                bodyInput.value = '';
+                activeCheck.checked = true;
+                heading.textContent = 'New Tip Variant (' + newId + ')';
+                titleInput.focus();
+              });
+            }
+
+            // Prevent whitespace-only titles/descriptions before POST
+            form.addEventListener('submit', function (e) {
+              if (!scopeSelect.value || !targetSelect.value) {
+                e.preventDefault();
+                alert('Please select both a Placement Type and a Target Page / Question.');
+                return;
+              }
+              if (!titleInput.value.trim() || !bodyInput.value.trim()) {
+                e.preventDefault();
+                alert('Tip Title and Tip Body cannot be blank.');
+                return;
+              }
+              if (!tipIdInput.value.trim()) {
+                tipIdInput.value = mintTipId();
+              }
+            });
+
+            // Load existing tip into locked-ID editor
             document.querySelectorAll('.js-edit-tip').forEach(function (btn) {
               btn.addEventListener('click', function () {
                 const tip = JSON.parse(btn.getAttribute('data-tip'));
-                document.getElementById('tip_id').value = tip.id || '';
-                document.getElementById('tip_scope').value = tip.scope || 'page';
-                document.getElementById('tip_target').value = tip.target || '';
-                document.getElementById('tip_title').value = tip.title || '';
-                document.getElementById('tip_body').value = tip.body || '';
-                document.getElementById('tip_active').checked = Boolean(tip.active);
+                const scope = tip.scope || 'page';
+                tipIdInput.value = tip.id || '';
+                scopeSelect.value = scope;
+                populateTargetOptions(scope, tip.target || '');
+                titleInput.value = tip.title || '';
+                bodyInput.value = tip.body || '';
+                activeCheck.checked = Boolean(tip.active);
                 heading.textContent = 'Editing Tip: ' + (tip.id || tip.title);
                 form.scrollIntoView({ behavior: 'smooth' });
               });
             });
 
-            if (resetBtn) {
-              resetBtn.addEventListener('click', function () {
-                form.reset();
-                heading.textContent = 'Add or Update Tip';
+       // Live library filtering by Placement & Status
+            const filterScope   = document.getElementById('filterTipScope');
+            const filterStatus  = document.getElementById('filterTipStatus');
+            const tipRows       = Array.from(document.querySelectorAll('.js-tip-row'));
+            const emptyRow      = document.getElementById('noFilteredTipsRow');
+            const countLabel    = document.getElementById('tipFilterCount');
+            const bulkForms     = Array.from(document.querySelectorAll('.js-bulk-tips-form'));
+            const bulkPauseBtn  = document.getElementById('bulkPauseBtn');
+            const bulkResumeBtn = document.getElementById('bulkResumeBtn');
+
+            function applyTipFilters() {
+              const wantScope  = filterScope ? filterScope.value : 'all';
+              const wantStatus = filterStatus ? filterStatus.value : 'all';
+              let visible = 0;
+
+              tipRows.forEach(function (row) {
+                const matchScope  = (wantScope === 'all') || (row.getAttribute('data-scope') === wantScope);
+                const matchStatus = (wantStatus === 'all') || (row.getAttribute('data-status') === wantStatus);
+                const show = matchScope && matchStatus;
+                row.hidden = !show;
+                if (show) visible++;
+              });
+
+              if (emptyRow) emptyRow.hidden = visible > 0;
+              if (countLabel) {
+                countLabel.textContent = 'Showing ' + visible + ' of ' + tipRows.length + ' tips';
+              }
+
+              const isFiltered = (wantScope !== 'all') || (wantStatus !== 'all');
+              if (bulkPauseBtn) {
+                bulkPauseBtn.textContent = isFiltered ? 'Pause Visible (' + visible + ')' : 'Pause All';
+                bulkPauseBtn.disabled = (visible === 0);
+              }
+              if (bulkResumeBtn) {
+                bulkResumeBtn.textContent = isFiltered ? 'Resume Visible (' + visible + ')' : 'Resume All';
+                bulkResumeBtn.disabled = (visible === 0);
+              }
+
+              bulkForms.forEach(function (f) {
+                const sInput = f.querySelector('input[name="filter_scope"]');
+                const stInput = f.querySelector('input[name="filter_status"]');
+                if (sInput) sInput.value = wantScope;
+                if (stInput) stInput.value = wantStatus;
               });
             }
+
+            bulkForms.forEach(function (f) {
+              f.addEventListener('submit', function (e) {
+                const verb = f.getAttribute('data-bulk-verb') || 'Update';
+                const wantScope  = filterScope ? filterScope.value : 'all';
+                const wantStatus = filterStatus ? filterStatus.value : 'all';
+                const isFiltered = (wantScope !== 'all') || (wantStatus !== 'all');
+                const visibleCount = tipRows.filter(function (r) { return !r.hidden; }).length;
+
+                const msg = isFiltered
+                  ? verb + ' the ' + visibleCount + ' currently filtered tip(s)?'
+                  : verb + ' ALL ' + tipRows.length + ' tips in rotation?';
+
+                if (!confirm(msg)) {
+                  e.preventDefault();
+                }
+              });
+            });
+
+            if (filterScope) filterScope.addEventListener('change', applyTipFilters);
+            if (filterStatus) filterStatus.addEventListener('change', applyTipFilters);
+
+            // Initialise default placement + auto-mint an initial ID for a new entry
+            populateTargetOptions(scopeSelect.value, 'index.html');
+            tipIdInput.value = mintTipId();
           })();
         </script>
       <?php endif; ?>

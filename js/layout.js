@@ -16,13 +16,26 @@
   'use strict';
 
   function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
+  function formatTipParagraphHtml(rawText) {
+    const escaped = escapeHtml(rawText);
+    return escaped.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_match, label, url) {
+      const isExternal = /^https?:\/\//i.test(url);
+      const isRelative = /^(?:\/|\.{1,2}\/)?[a-zA-Z0-9_./#-]+$/.test(url) && !/^javascript:/i.test(url);
+      if (!isExternal && !isRelative) {
+        return label;
+      }
+      const extraAttrs = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+      return `<a href="${url}"${extraAttrs} style="color: var(--sage-dark); font-weight: 700; text-decoration: underline;">${label}</a>`;
+    });
+  }
+  
   // ========================================================================
   // 1. Browser Favicons & Apple Touch Icons (Applies to All Pages)
   // ========================================================================
@@ -610,7 +623,7 @@
     return trimmed
       .split(/\n\s*\n/)
       .map(function (para) {
-        return '<p>' + escapeHtml(para.trim()).replace(/\n/g, '<br>') + '</p>';
+        return '<p>' + formatTipParagraphHtml(para.trim()).replace(/\n/g, '<br>') + '</p>';
       })
       .join('');
   }
@@ -638,6 +651,49 @@
     getManagedTip: function (id) {
       if (!Array.isArray(managedTipsStore)) return null;
       return managedTipsStore.find(function (t) { return t && t.id === id; }) || null;
+    },
+
+    getManagedTipPool: function (scope, target) {
+      if (!Array.isArray(managedTipsStore)) return [];
+      return managedTipsStore.filter(function (t) {
+        return t && t.scope === scope && t.target === target;
+      });
+    },
+
+    /**
+     * Pick one active tip from all managed tips matching (scope, target).
+     * Sticky per browser session via sessionStorage; falls back to defaultTipObj
+     * if no managed entries exist (or returns null if all matching entries are paused).
+     */
+    pickManagedTip: function (scope, target, defaultTipObj) {
+      const pool = this.getManagedTipPool(scope, target);
+      if (pool.length === 0) {
+        return defaultTipObj || null;
+      }
+
+      const activePool = pool.filter(function (t) { return t.active !== false; });
+      if (activePool.length === 0) {
+        return null; // Explicitly paused in admin.php
+      }
+
+      if (activePool.length === 1) {
+        return activePool[0];
+      }
+
+      const pickKey = 'pds_tip_pick_' + scope + '_' + target;
+      try {
+        const savedId = sessionStorage.getItem(pickKey);
+        if (savedId) {
+          const matched = activePool.find(function (t) { return t.id === savedId; });
+          if (matched) return matched;
+        }
+      } catch (e) {}
+
+      const chosen = activePool[Math.floor(Math.random() * activePool.length)];
+      try {
+        sessionStorage.setItem(pickKey, chosen.id);
+      } catch (e) {}
+      return chosen;
     },
 
     syncManagedTipsFromServer: function () {
@@ -861,6 +917,19 @@
       }
     } catch (e) {}
 
+    const pickedPageTip = window.PDS_TIP_HELPERS.pickManagedTip('page', currentPage, tipConfig);
+    if (pickedPageTip) {
+      tipConfig = Object.assign({}, tipConfig, {
+        id: pickedPageTip.id || tipConfig.id,
+        heading: pickedPageTip.title || pickedPageTip.heading || tipConfig.heading,
+        body: pickedPageTip.body || tipConfig.body,
+        active: pickedPageTip.active !== false
+      });
+    } else if (window.PDS_TIP_HELPERS.getManagedTipPool('page', currentPage).length > 0) {
+      // All managed tips for this page were paused in admin.php
+      tipConfig = null;
+    }
+
     if (tipConfig && tipConfig.active !== false) {
       const tipId = tipConfig.id || ('page-' + currentPage);
       const formattedBody = formatTipBodyHtml(tipConfig.body);
@@ -917,11 +986,12 @@
       const thanksEl = panelEl.querySelector('.instructor-tip-thanks');
 
       function refreshPageTipVoteUI() {
+        const activeTipId = panelEl.getAttribute('data-tip-id') || tipId;
         const votes = window.PDS_TIP_HELPERS.getVoteState();
-        const currentVote = votes[tipId] || null;
+        const currentVote = votes[activeTipId] || null;
         const isGood = currentVote === 'good';
         const isBad = currentVote === 'bad';
-        const counts = window.PDS_TIP_HELPERS.getTipVoteCounts(tipId);
+        const counts = window.PDS_TIP_HELPERS.getTipVoteCounts(activeTipId);
 
         goodBtn.setAttribute('aria-pressed', isGood ? 'true' : 'false');
         badBtn.setAttribute('aria-pressed', isBad ? 'true' : 'false');
@@ -933,8 +1003,23 @@
 
       refreshPageTipVoteUI();
       window.addEventListener('pds:votes-updated', refreshPageTipVoteUI);
+      window.addEventListener('pds:managed-tips-updated', function () {
+        const updated = window.PDS_TIP_HELPERS.pickManagedTip('page', currentPage, tipConfig);
+        if (!updated) {
+          panelEl.closest('section').hidden = true;
+          return;
+        }
+        panelEl.closest('section').hidden = false;
+        panelEl.setAttribute('data-tip-id', updated.id);
+        const hEl = panelEl.querySelector('.instructor-tip-heading');
+        const cEl = panelEl.querySelector('.instructor-tip-copy');
+        if (hEl) hEl.textContent = updated.title || updated.heading || '';
+        if (cEl) cEl.innerHTML = formatTipBodyHtml(updated.body);
+        refreshPageTipVoteUI();
+      });
 
       toggleBtn.addEventListener('click', function () {
+        const activeTipId = panelEl.getAttribute('data-tip-id') || tipId;
         const willOpen = bodyEl.hidden;
         bodyEl.hidden = !willOpen;
         toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
@@ -948,8 +1033,8 @@
           } catch (e) {
             openedSet = [];
           }
-          if (!openedSet.includes(tipId)) {
-            openedSet.push(tipId);
+          if (!openedSet.includes(activeTipId)) {
+            openedSet.push(activeTipId);
             try {
               sessionStorage.setItem(OPEN_SESSION_KEY, JSON.stringify(openedSet));
             } catch (e) {}
@@ -957,7 +1042,7 @@
               category: 'instructor_tip',
               event: 'open',
               scope: 'page',
-              tip_id: tipId,
+              tip_id: activeTipId,
               page: currentPage
             });
           }
@@ -965,15 +1050,16 @@
       });
 
       function handleVoteClick(clickedVote) {
+        const activeTipId = panelEl.getAttribute('data-tip-id') || tipId;
         const state = window.PDS_TIP_HELPERS.getVoteState();
-        const prevVote = state[tipId] || 'neutral';
+        const prevVote = state[activeTipId] || 'neutral';
         let nextVote = clickedVote;
 
         if (prevVote === clickedVote) {
           nextVote = 'neutral';
-          delete state[tipId];
+          delete state[activeTipId];
         } else {
-          state[tipId] = nextVote;
+          state[activeTipId] = nextVote;
         }
 
         window.PDS_TIP_HELPERS.setVoteState(state);
@@ -982,12 +1068,11 @@
           category: 'instructor_tip',
           event: nextVote === 'neutral' ? 'unvote' : 'vote',
           scope: 'page',
-          tip_id: tipId,
+          tip_id: activeTipId,
           page: currentPage,
           rating: nextVote,
           prev: prevVote
         });
-
         refreshPageTipVoteUI();
       }
 

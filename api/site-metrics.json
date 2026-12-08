@@ -1,16 +1,16 @@
 {
     "instructor_tips": {
         "totals": {
-            "opens": 12,
-            "good": 0,
-            "neutral": 12,
+            "opens": 13,
+            "good": 2,
+            "neutral": 11,
             "bad": 0
         },
         "by_page": {
             "index.html": {
-                "opens": 1,
-                "good": 0,
-                "neutral": 1,
+                "opens": 2,
+                "good": 2,
+                "neutral": 0,
                 "bad": 0
             },
             "instructor-training.html": {
@@ -47,8 +47,8 @@
         "by_tip": {
             "page-index": {
                 "page": "index.html",
-                "opens": 1,
-                "good": 0,
+                "opens": 2,
+                "good": 1,
                 "neutral": 1,
                 "bad": 0
             },
@@ -127,6 +127,13 @@
                 "opens": 1,
                 "good": 0,
                 "neutral": 1,
+                "bad": 0
+            },
+            "default": {
+                "page": "index.html",
+                "opens": 0,
+                "good": 1,
+                "neutral": 0,
                 "bad": 0
             }
         }

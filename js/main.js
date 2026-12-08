@@ -16,6 +16,26 @@
 //  12. Interactive Instructor Tip Panel & Good / Neutral / Bad Tracking (All Pages)
 // ==========================================================================
 
+// Used for Show-Me, Tell-Me and Instructor Tip Panels to safely render user input or dynamic content
+function formatTipParagraphHtml(rawText) {
+  // 1. Escape raw HTML first so user input can never inject scripts/tags
+  const escaped = String(rawText || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+  // 2. Convert safe [label](url) links (relative paths, #anchors, or http/https)
+  return escaped.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_match, label, url) {
+    const isExternal = /^https?:\/\//i.test(url);
+    const isRelative = /^(?:\/|\.{1,2}\/)?[a-zA-Z0-9_./#-]+$/.test(url) && !/^javascript:/i.test(url);
+    if (!isExternal && !isRelative) {
+      return label;
+    }
+    const extraAttrs = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+    return `<a href="${url}"${extraAttrs} style="color: var(--sage-dark); font-weight: 700; text-decoration: underline;">${label}</a>`;
+  });
+}
 document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search);
   const currentPageName = window.location.pathname.split('/').pop() || 'index.html';
@@ -594,7 +614,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const escape = tipHelpers ? tipHelpers.escapeHtml : (s) => String(s || '');
       const bodyHtml = tipHelpers
         ? tipHelpers.formatTipBodyHtml(bodyRaw)
-        : `<p>${escape(bodyRaw)}</p>`;
+        : `<p>${formatTipParagraphHtml(bodyRaw)}</p>`;
       const votes = tipHelpers ? tipHelpers.getVoteState() : {};
       const currentVote = votes[item.id] || null;
       const counts = tipHelpers ? tipHelpers.getTipVoteCounts(item.id) : { good: 0, bad: 0 };

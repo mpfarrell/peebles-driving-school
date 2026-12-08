@@ -4,7 +4,7 @@
         "scope": "page",
         "target": "index.html",
         "title": "Choosing Between Manual and Automatic in the Scottish Borders",
-        "body": "If hill starts on Peebles High Street or busy roundabouts around Galashiels feel overwhelming in a manual, switching to electric automatic lets you focus 100% on hazard perception and road positioning while keeping all your existing road knowledge.",
+        "body": "If tight roundabouts in Peebles or hill starts around Galashiels feel overwhelming in a manual, switching to electric automatic lets you focus 100% on hazard perception and road positioning while keeping all your existing road knowledge.\r\n\r\nTake our [Manual vs. Automatic Helper quiz](services.html#transmission-selector) to find the best choice for you.",
         "active": true
     },
     {
@@ -237,6 +237,14 @@
         "target": "Show Me #7",
         "title": "Show Me #7 \u2014 Instructor Tip",
         "body": "You only need to open it a couple of inches before closing it again.",
+        "active": true
+    },
+    {
+        "id": "tip-71f75b0e",
+        "scope": "page",
+        "target": "index.html",
+        "title": "Practice Makes Perfect",
+        "body": "If you have access to a suitable car and a qualified supervising driver, practising what we cover in your lessons between sessions can really accelerate your progress and build confidence on familiar Borders roads. Even 30 minutes of calm, low-pressure driving helps turn new routines into natural habits.\r\n\r\nIf you're heading out with family or friends, check out Ian's practical guide for learner drivers and supervising parents on our [resources page](resources.html#practice-makes-perfect) \u2014 it walks through how to structure private practice sessions safely and keep everyone relaxed in the car.",
         "active": true
     }
 ]
