@@ -652,6 +652,21 @@ h3 {
   margin-bottom: 0;
 }
 
+/* Compact variant for contact-us.html */
+.promo-section--compact {
+  padding-top: 1.5rem;
+  padding-bottom: 0;
+}
+
+.promo-section--compact .promo-card {
+  padding: 1rem 1.25rem;
+}
+
+.promo-section--compact .promo-card-title {
+  font-size: 1.15rem;
+  margin-bottom: 0.2rem;
+}
+
 /* ==========================================================================
    6. Shared Buttons, Eyebrows & Badges (All Pages)
    ========================================================================== */

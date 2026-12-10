@@ -1,9 +1,22 @@
 # Disable directory listing inside /api/
 Options -Indexes
 
+# Serve public JSON files as UTF-8
+AddCharset UTF-8 .json
+
 # Block direct HTTP access to JSON data, logs, and config.php
 <FilesMatch "\.(json|log)$">
   Require all denied
+</FilesMatch>
+
+# Allow public read access (GET/HEAD) to safe front-end JSON feeds
+<FilesMatch "^(votes|managed-tips|offers)\.json$">
+  <Limit GET HEAD>
+    Require all granted
+  </Limit>
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </IfModule>
 </FilesMatch>
 
 <Files "config.php">

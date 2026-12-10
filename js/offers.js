@@ -1,5 +1,6 @@
 // ==========================================================================
-// js/offers.js — Single Source of Truth for Special Offers (index.html & contact-us.html)
+// js/offers.js — Special Offers Loader & Helpers (index.html & contact-us.html)
+// Live data is managed in api/offers.json via api/admin.php; array below is fallback.
 // ==========================================================================
 
 window.PDS_OFFERS = [
@@ -9,7 +10,7 @@ window.PDS_OFFERS = [
     expiryDate: '2027-01-31',
     id: 'jan-2027-anniversary-offer',
     name: '25 Year Anniversary Offer',
-    offerPrice: '25% off a 5-hour January lesson block',
+    offerPrice: '🎉 25% off a 5-hour January lesson block 🎉',
     badge: '25 Year Anniversary Offer',
     headline: 'Purchase a 5 hour lesson block for January and get 25% off',
     text: 'Lessons must be used in January 2027',
@@ -27,7 +28,6 @@ Whether you are completely new behind the wheel or brushing up ahead of your pra
       'One introductory offer per pupil; standard 24-hour cancellation policy applies.'
     ]
   },
-
   {
     active: true,
     startDate: '2026-12-01',
@@ -54,9 +54,19 @@ Ideal for beginners building solid foundations or learners working towards test 
   }
 ];
 
-// Shared helpers & tracking (Do not edit below this line)
+// Hydrate from localStorage cache immediately if available
+try {
+  const cachedOffers = JSON.parse(localStorage.getItem('pds_offers_cache_v1') || 'null');
+  if (Array.isArray(cachedOffers) && cachedOffers.length > 0) {
+    window.PDS_OFFERS = cachedOffers;
+  }
+} catch (e) {}
+
+// Shared helpers & tracking
 window.PDS_OFFER_HELPERS = {
   trackingEndpoint: 'api/track.php',
+  offersJsonUrl: 'api/offers.json',
+  cacheKey: 'pds_offers_cache_v1',
 
   isLive(offer) {
     if (!offer || !offer.active) return false;
@@ -92,9 +102,32 @@ window.PDS_OFFER_HELPERS = {
     const gearboxNote = instructorKey === 'ian'
       ? 'Preferred gearbox: Manual (Ian)'
       : instructorKey === 'martin'
-        ? 'Preferred gearbox: Automatic (Martin)'
-        : 'Preferred gearbox (Manual / Automatic): ';
+      ? 'Preferred gearbox: Automatic (Martin)'
+      : 'Preferred gearbox (Manual / Automatic): ';
     return `Hi, I would like to claim the ${this.getTitle(offer)}.\n\n${gearboxNote}\nPostcode: `;
+  },
+  syncFromServer() {
+    return fetch(`${this.offersJsonUrl}?t=${Date.now()}`, {
+      method: 'GET',
+      headers: { 'Accept': 'application/json' },
+      cache: 'no-store'
+    })
+      .then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(list => {
+        if (!Array.isArray(list)) return window.PDS_OFFERS;
+        window.PDS_OFFERS = list;
+        try {
+          localStorage.setItem(this.cacheKey, JSON.stringify(list));
+        } catch (e) {}
+        window.dispatchEvent(new CustomEvent('pds:offers-updated', {
+          detail: { offers: list }
+        }));
+        return list;
+      })
+      .catch(() => window.PDS_OFFERS);
   },
   trackEvent(offerId, eventName, meta) {
     if (!this.trackingEndpoint || !offerId) return;

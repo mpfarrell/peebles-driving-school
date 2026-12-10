@@ -108,32 +108,39 @@
       .join('');
   });
 
-  // ========================================================================
-  // 4. Special Offer Banner Renderer (Reads data from js/offers.js)
+// ========================================================================
+  // 4. Special Offer Banner Renderer (Reads data from api/offers.json & js/offers.js)
   // ========================================================================
   const promoTarget = document.getElementById('promo-banner');
   const offerHelpers = window.PDS_OFFER_HELPERS;
 
   if (promoTarget && offerHelpers) {
-    const liveOffers = offerHelpers.getLiveOffers();
+    const isCompact = promoTarget.getAttribute('data-promo-variant') === 'compact';
 
-    if (liveOffers.length > 0) {
+    function renderPromoBanner() {
+      const liveOffers = offerHelpers.getLiveOffers();
+
+      if (liveOffers.length === 0) {
+        promoTarget.innerHTML = '';
+        return;
+      }
+
       const cardsHTML = liveOffers.map(function (offer, idx) {
         const moreBodyId = `promo-more-body-${idx}`;
         const actionId = `promo-actions-${idx}`;
 
         const rulesHTML = (offer.rules && offer.rules.length)
           ? `<details class="promo-rules">
-               <summary aria-label="View offer terms and rules">
-                 <span class="promo-info-icon" aria-hidden="true">i</span> ${offer.rulesLabel || 'Offer Details'}
-               </summary>
-               <div class="promo-popover" role="region" aria-label="Offer Terms and Conditions">
-                 <strong>${offer.rulesLabel || 'Offer Details'}</strong>
-                 <ul>
-                   ${offer.rules.map(rule => `<li>${rule}</li>`).join('')}
-                 </ul>
-               </div>
-             </details>`
+              <summary aria-label="View offer terms and rules">
+                <span class="promo-info-icon" aria-hidden="true">i</span> ${escapeHtml(offer.rulesLabel || 'Offer Details')}
+              </summary>
+              <div class="promo-popover" role="region" aria-label="Offer Terms and Conditions">
+                <strong>${escapeHtml(offer.rulesLabel || 'Offer Details')}</strong>
+                <ul>
+                  ${offer.rules.map(rule => `<li>${escapeHtml(rule)}</li>`).join('')}
+                </ul>
+              </div>
+            </details>`
           : '';
 
         const moreParagraphs = String(offer.moreText || '')
@@ -145,24 +152,24 @@
         const hasMore = moreParagraphs.length > 0;
         const moreHTML = hasMore
           ? `<div id="${moreBodyId}" class="promo-more-body" hidden>
-               ${moreParagraphs.map(p => `<p>${p}</p>`).join('')}
-             </div>
-             <button type="button" class="promo-more-toggle" data-offer-id="${offer.id}" aria-expanded="false" aria-controls="${moreBodyId}">
-               Read more&hellip; &darr;
-             </button>`
+              ${moreParagraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('')}
+            </div>
+            <button type="button" class="promo-more-toggle" data-offer-id="${escapeHtml(offer.id)}" aria-expanded="false" aria-controls="${moreBodyId}">
+              Read more&hellip; &darr;
+            </button>`
           : '';
 
         const buttonsHTML = (offer.buttons && offer.buttons.length)
           ? `<div id="${actionId}" class="promo-card-action"${hasMore ? ' hidden' : ''}>
-               ${offer.buttons.map(btn => {
-                 const btnClass = btn.style === 'sage'
-                   ? 'btn btn-sage'
-                   : btn.style === 'secondary'
-                     ? 'btn btn-secondary'
-                     : 'btn btn-primary';
-                 return `<a href="${offerHelpers.getButtonLink(offer, btn.instructor)}" class="${btnClass}" data-offer-id="${offer.id}" data-offer-claim="${btn.instructor || 'general'}">${btn.label} &rarr;</a>`;
-               }).join('')}
-             </div>`
+              ${offer.buttons.map(btn => {
+                const btnClass = btn.style === 'sage'
+                  ? 'btn btn-sage'
+                  : btn.style === 'secondary'
+                  ? 'btn btn-secondary'
+                  : 'btn btn-primary';
+                return `<a href="${escapeHtml(offerHelpers.getButtonLink(offer, btn.instructor))}" class="${btnClass}" data-offer-id="${escapeHtml(offer.id)}" data-offer-claim="${escapeHtml(btn.instructor || 'general')}">${escapeHtml(btn.label)} &rarr;</a>`;
+              }).join('')}
+            </div>`
           : '';
 
         return `
@@ -170,11 +177,11 @@
             <div class="promo-card-main">
               <div class="promo-card-copy">
                 <div class="promo-card-meta">
-                  <span class="promo-badge">${offer.badge}</span>
+                  <span class="promo-badge">${escapeHtml(offer.badge)}</span>
                   ${rulesHTML}
                 </div>
-                <h2 class="promo-card-title">${offer.headline || offerHelpers.getTitle(offer)}</h2>
-                <p class="promo-card-text">${offer.text}</p>
+                <h2 class="promo-card-title">${escapeHtml(offer.headline || offerHelpers.getTitle(offer))}</h2>
+                <p class="promo-card-text">${escapeHtml(offer.text)}</p>
                 ${moreHTML}
               </div>
               ${buttonsHTML}
@@ -182,14 +189,14 @@
           </div>`;
       }).join('');
 
-      promoTarget.outerHTML = `
-        <section class="promo-section" aria-label="Special Offers">
+      promoTarget.innerHTML = `
+        <section class="promo-section${isCompact ? ' promo-section--compact' : ''}" aria-label="Special Offers">
           <div class="container promo-stack">
             ${cardsHTML}
           </div>
         </section>`;
 
-      document.querySelectorAll('.promo-more-toggle').forEach(function (toggle) {
+      promoTarget.querySelectorAll('.promo-more-toggle').forEach(function (toggle) {
         toggle.addEventListener('click', function () {
           const targetBody = document.getElementById(toggle.getAttribute('aria-controls'));
           const card = toggle.closest('.promo-card');
@@ -212,7 +219,7 @@
         });
       });
 
-      document.querySelectorAll('[data-offer-claim]').forEach(function (btn) {
+      promoTarget.querySelectorAll('[data-offer-claim]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           offerHelpers.trackEvent(
             btn.getAttribute('data-offer-id'),
@@ -221,6 +228,12 @@
           );
         });
       });
+    }
+
+    renderPromoBanner();
+    window.addEventListener('pds:offers-updated', renderPromoBanner);
+    if (typeof offerHelpers.syncFromServer === 'function') {
+      offerHelpers.syncFromServer();
     }
   }
 
