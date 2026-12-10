@@ -15,6 +15,17 @@
 (function () {
   'use strict';
 
+  // Inject published Brand & Theme CSS overrides if present (falls back silently to styles.css)
+  (function injectThemeOverrides() {
+    if (document.getElementById('pds-theme-overrides')) return;
+    const link = document.createElement('link');
+    link.id = 'pds-theme-overrides';
+    link.rel = 'stylesheet';
+    link.href = 'css/theme-overrides.css';
+    link.onerror = function () { link.remove(); };
+    document.head.appendChild(link);
+  })();
+
   function escapeHtml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -35,7 +46,7 @@
       return `<a href="${url}"${extraAttrs} style="color: var(--sage-dark); font-weight: 700; text-decoration: underline;">${label}</a>`;
     });
   }
-  
+
   // ========================================================================
   // 1. Browser Favicons & Apple Touch Icons (Applies to All Pages)
   // ========================================================================
@@ -108,8 +119,8 @@
       .join('');
   });
 
-// ========================================================================
-  // 4. Special Offer Banner Renderer (Reads data from api/offers.json & js/offers.js)
+  // ========================================================================
+  // 4. Special Offer Banner Renderer (Reads data from data/offers.json & js/offers.js)
   // ========================================================================
   const promoTarget = document.getElementById('promo-banner');
   const offerHelpers = window.PDS_OFFER_HELPERS;
@@ -162,13 +173,13 @@
         const buttonsHTML = (offer.buttons && offer.buttons.length)
           ? `<div id="${actionId}" class="promo-card-action"${hasMore ? ' hidden' : ''}>
               ${offer.buttons.map(btn => {
-                const btnClass = btn.style === 'sage'
-                  ? 'btn btn-sage'
-                  : btn.style === 'secondary'
-                  ? 'btn btn-secondary'
-                  : 'btn btn-primary';
-                return `<a href="${escapeHtml(offerHelpers.getButtonLink(offer, btn.instructor))}" class="${btnClass}" data-offer-id="${escapeHtml(offer.id)}" data-offer-claim="${escapeHtml(btn.instructor || 'general')}">${escapeHtml(btn.label)} &rarr;</a>`;
-              }).join('')}
+            const btnClass = btn.style === 'sage'
+              ? 'btn btn-sage'
+              : btn.style === 'secondary'
+                ? 'btn btn-secondary'
+                : 'btn btn-primary';
+            return `<a href="${escapeHtml(offerHelpers.getButtonLink(offer, btn.instructor))}" class="${btnClass}" data-offer-id="${escapeHtml(offer.id)}" data-offer-claim="${escapeHtml(btn.instructor || 'general')}">${escapeHtml(btn.label)} &rarr;</a>`;
+          }).join('')}
             </div>`
           : '';
 
@@ -590,7 +601,7 @@
       closeBtn.addEventListener('click', function () {
         barEl.remove();
         document.body.classList.remove('has-mobile-quick-bar');
-        try { sessionStorage.setItem('pds_mobile_bar_closed', '1'); } catch (e) {}
+        try { sessionStorage.setItem('pds_mobile_bar_closed', '1'); } catch (e) { }
       });
     }
   }
@@ -604,16 +615,16 @@
   const VOTE_STATE_KEY = 'pds_tip_vote_state_v1';
   const SERVER_VOTES_CACHE_KEY = 'pds_server_votes_cache_v1';
   const OPEN_SESSION_KEY = 'pds_tip_opened_session_v1';
-  const VOTES_JSON_URL = 'api/votes.json';
+  const VOTES_JSON_URL = 'data/public-votes.json';
   const TRACK_API_URL = 'api/track.php';
-  const MANAGED_TIPS_JSON_URL = 'api/managed-tips.json';
+  const MANAGED_TIPS_JSON_URL = 'data/public-tips.json';
   const MANAGED_TIPS_CACHE_KEY = 'pds_managed_tips_cache_v1';
 
   let managedTipsStore = [];
   try {
     const cachedTips = JSON.parse(localStorage.getItem(MANAGED_TIPS_CACHE_KEY) || '[]');
     if (Array.isArray(cachedTips)) managedTipsStore = cachedTips;
-  } catch (e) {}
+  } catch (e) { }
 
   let serverVotesStore = {};
   try {
@@ -621,7 +632,7 @@
     if (cached && typeof cached === 'object') {
       serverVotesStore = cached;
     }
-  } catch (e) {}
+  } catch (e) { }
 
   /**
    * Normalise tip body copy so both plain-text strings and rich HTML blocks
@@ -653,8 +664,8 @@
         headers: { 'Content-Type': 'application/json' },
         body: body,
         keepalive: true
-      }).catch(function () {});
-    } catch (e) {}
+      }).catch(function () { });
+    } catch (e) { }
   }
 
   window.PDS_TIP_HELPERS = {
@@ -686,7 +697,7 @@
 
       const activePool = pool.filter(function (t) { return t.active !== false; });
       if (activePool.length === 0) {
-        return null; // Explicitly paused in admin.php
+        return null; // Explicitly paused in admin
       }
 
       if (activePool.length === 1) {
@@ -700,12 +711,12 @@
           const matched = activePool.find(function (t) { return t.id === savedId; });
           if (matched) return matched;
         }
-      } catch (e) {}
+      } catch (e) { }
 
       const chosen = activePool[Math.floor(Math.random() * activePool.length)];
       try {
         sessionStorage.setItem(pickKey, chosen.id);
-      } catch (e) {}
+      } catch (e) { }
       return chosen;
     },
 
@@ -724,7 +735,7 @@
           managedTipsStore = list;
           try {
             localStorage.setItem(MANAGED_TIPS_CACHE_KEY, JSON.stringify(managedTipsStore));
-          } catch (e) {}
+          } catch (e) { }
           window.dispatchEvent(new CustomEvent('pds:managed-tips-updated', {
             detail: { tips: managedTipsStore }
           }));
@@ -746,7 +757,7 @@
     setVoteState: function (state) {
       try {
         localStorage.setItem(VOTE_STATE_KEY, JSON.stringify(state || {}));
-      } catch (e) {}
+      } catch (e) { }
     },
 
     getServerVotes: function () {
@@ -766,7 +777,31 @@
     },
 
     /**
-     * Pull latest aggregate/state votes from server api/votes.json and notify listeners.
+     * Optimistically apply a local vote or unvote delta to serverVotesStore,
+     * persist to localStorage, and notify UI listeners.
+     */
+    applyLocalVoteDelta: function (tipId, prevVote, nextVote) {
+      if (!tipId) return;
+      if (!serverVotesStore[tipId] || typeof serverVotesStore[tipId] !== 'object') {
+        serverVotesStore[tipId] = { opens: 0, good: 0, bad: 0 };
+      }
+      const rec = serverVotesStore[tipId];
+      if ((prevVote === 'good' || prevVote === 'bad') && prevVote !== nextVote) {
+        rec[prevVote] = Math.max(0, Number(rec[prevVote] || 0) - 1);
+      }
+      if ((nextVote === 'good' || nextVote === 'bad') && nextVote !== prevVote) {
+        rec[nextVote] = Number(rec[nextVote] || 0) + 1;
+      }
+      try {
+        localStorage.setItem(SERVER_VOTES_CACHE_KEY, JSON.stringify(serverVotesStore));
+      } catch (e) { }
+      window.dispatchEvent(new CustomEvent('pds:votes-updated', {
+        detail: { votes: serverVotesStore }
+      }));
+    },
+
+    /**
+     * Pull latest aggregate/state votes from server data/public-votes.json and notify listeners.
      */
     syncVotesFromServer: function () {
       return fetch(VOTES_JSON_URL + '?t=' + Date.now(), {
@@ -784,7 +819,7 @@
           serverVotesStore = tipsMap;
           try {
             localStorage.setItem(SERVER_VOTES_CACHE_KEY, JSON.stringify(serverVotesStore));
-          } catch (e) {}
+          } catch (e) { }
 
           // Hydrate any missing local user vote choices if server payload includes user_votes
           if (data.user_votes && typeof data.user_votes === 'object') {
@@ -804,32 +839,24 @@
     },
 
     /**
-     * Push tip open or vote mutation to the server (updates votes.json via track.php).
+     * Push tip open, vote, or unvote mutation to the server (updates private votes.json & publishes public-votes.json via track.php).
      */
     sendTipBeacon: function (payload) {
       if (!payload || typeof payload !== 'object') return;
 
-      // Optimistically update local serverVotesStore cache for instant UI feedback
       const tipId = payload.tip_id;
       if (tipId) {
-        if (!serverVotesStore[tipId] || typeof serverVotesStore[tipId] !== 'object') {
-          serverVotesStore[tipId] = { opens: 0, good: 0, bad: 0 };
-        }
-        const rec = serverVotesStore[tipId];
         if (payload.event === 'open') {
-          rec.opens = Number(rec.opens || 0) + 1;
-        } else if (payload.event === 'vote') {
-          if (payload.prev === 'good') rec.good = Math.max(0, Number(rec.good || 0) - 1);
-          if (payload.prev === 'bad') rec.bad = Math.max(0, Number(rec.bad || 0) - 1);
-          if (payload.rating === 'good') rec.good = Number(rec.good || 0) + 1;
-          if (payload.rating === 'bad') rec.bad = Number(rec.bad || 0) + 1;
-        } else if (payload.event === 'unvote') {
-          if (payload.prev === 'good') rec.good = Math.max(0, Number(rec.good || 0) - 1);
-          if (payload.prev === 'bad') rec.bad = Math.max(0, Number(rec.bad || 0) - 1);
+          if (!serverVotesStore[tipId] || typeof serverVotesStore[tipId] !== 'object') {
+            serverVotesStore[tipId] = { opens: 0, good: 0, bad: 0 };
+          }
+          serverVotesStore[tipId].opens = Number(serverVotesStore[tipId].opens || 0) + 1;
+          try {
+            localStorage.setItem(SERVER_VOTES_CACHE_KEY, JSON.stringify(serverVotesStore));
+          } catch (e) { }
+        } else if (payload.event === 'vote' || payload.event === 'unvote') {
+          this.applyLocalVoteDelta(tipId, payload.prev || 'neutral', payload.rating || 'neutral');
         }
-        try {
-          localStorage.setItem(SERVER_VOTES_CACHE_KEY, JSON.stringify(serverVotesStore));
-        } catch (e) {}
       }
 
       const enrichedPayload = Object.assign({ target: 'votes.json' }, payload);
@@ -928,7 +955,7 @@
           tipConfig = Object.assign({}, tipConfig, override);
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     const pickedPageTip = window.PDS_TIP_HELPERS.pickManagedTip('page', currentPage, tipConfig);
     if (pickedPageTip) {
@@ -1050,7 +1077,7 @@
             openedSet.push(activeTipId);
             try {
               sessionStorage.setItem(OPEN_SESSION_KEY, JSON.stringify(openedSet));
-            } catch (e) {}
+            } catch (e) { }
             window.PDS_TIP_HELPERS.sendTipBeacon({
               category: 'instructor_tip',
               event: 'open',

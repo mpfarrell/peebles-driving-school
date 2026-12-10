@@ -1,0 +1,8 @@
+# Deny 100% of direct HTTP access to private admin data & backups
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

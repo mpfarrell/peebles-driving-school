@@ -1,6 +1,6 @@
 // ==========================================================================
 // js/offers.js — Special Offers Loader & Helpers (index.html & contact-us.html)
-// Live data is managed in api/offers.json via api/admin.php; array below is fallback.
+// Live data is managed in data/public-offers.json via admin/admin.php; array below is fallback.
 // ==========================================================================
 
 window.PDS_OFFERS = [
@@ -65,7 +65,7 @@ try {
 // Shared helpers & tracking
 window.PDS_OFFER_HELPERS = {
   trackingEndpoint: 'api/track.php',
-  offersJsonUrl: 'api/offers.json',
+  offersJsonUrl: 'data/public-offers.json',
   cacheKey: 'pds_offers_cache_v1',
 
   isLive(offer) {

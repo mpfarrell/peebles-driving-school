@@ -13,7 +13,6 @@
 //   9. Footer Copyright Year Fallback
 //  10. Interactive "Show Me, Tell Me" DVSA Exam Trainer (show-me-tell-me.html)
 //  11. Interactive 6-Point Test Readiness Checklist (test-readiness.html)
-//  12. Interactive Instructor Tip Panel & Good / Neutral / Bad Tracking (All Pages)
 // ==========================================================================
 
 // Used for Show-Me, Tell-Me and Instructor Tip Panels to safely render user input or dynamic content
@@ -1013,93 +1012,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     updateReadinessUI(false);
-  }
-
-  // ========================================================================
-  // 12. Interactive Instructor Tip Panel & Good / Neutral / Bad Tracking
-  // ========================================================================
-  const tipPanel = document.getElementById('instructor-tip-panel');
-
-  if (tipPanel) {
-    const tipDetails = tipPanel.querySelector('.instructor-tip-details');
-    const toggleLabel = tipPanel.querySelector('.instructor-tip-toggle-label');
-    const voteButtons = Array.from(tipPanel.querySelectorAll('[data-tip-vote]'));
-    const thanksEl = tipPanel.querySelector('.instructor-tip-thanks');
-    const tipPage = tipPanel.getAttribute('data-tip-page') || currentPageName;
-
-    const OPEN_STORAGE_KEY = `pds_tip_opened_${tipPage}`;
-    const VOTE_STORAGE_KEY = `pds_tip_vote_${tipPage}`;
-
-    let currentVote = '';
-    try {
-      currentVote = sessionStorage.getItem(VOTE_STORAGE_KEY) || '';
-    } catch (e) {}
-
-    function syncVoteButtons(rating) {
-      voteButtons.forEach((btn) => {
-        const isMatch = btn.getAttribute('data-tip-vote') === rating;
-        btn.classList.toggle('is-selected', isMatch);
-        btn.setAttribute('aria-pressed', String(isMatch));
-      });
-      if (thanksEl && rating) {
-        thanksEl.hidden = false;
-      }
-    }
-
-    if (currentVote === 'good' || currentVote === 'bad') {
-      syncVoteButtons(currentVote);
-    }
-
-    if (tipDetails) {
-      tipDetails.addEventListener('toggle', () => {
-        if (toggleLabel) {
-          toggleLabel.textContent = tipDetails.open ? 'Hide tip' : 'Tap to read';
-        }
-
-        if (tipDetails.open) {
-          let alreadyOpened = false;
-          try {
-            alreadyOpened = sessionStorage.getItem(OPEN_STORAGE_KEY) === '1';
-            if (!alreadyOpened) {
-              sessionStorage.setItem(OPEN_STORAGE_KEY, '1');
-            }
-          } catch (e) {}
-
-          if (!alreadyOpened) {
-            sendSiteMetric({
-              category: 'instructor_tip',
-              event: 'open',
-              page: tipPage,
-              skip_page: true
-            });
-          }
-        }
-      });
-    }
-
-    voteButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const chosenRating = btn.getAttribute('data-tip-vote');
-        if (!chosenRating || chosenRating === currentVote) return;
-
-        const prevRating = currentVote || 'neutral';
-        currentVote = chosenRating;
-        try {
-          sessionStorage.setItem(VOTE_STORAGE_KEY, currentVote);
-        } catch (e) {}
-
-        syncVoteButtons(currentVote);
-
-        sendSiteMetric({
-          category: 'instructor_tip',
-          event: 'vote',
-          rating: currentVote,
-          prev: prevRating,
-          page: tipPage,
-          skip_page: true
-        });
-      });
-    });
   }
 
 // everything must be written above this line to avoid errors in the console when the DOM is not fully loaded yet
