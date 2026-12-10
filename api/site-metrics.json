@@ -1,16 +1,16 @@
 {
     "instructor_tips": {
         "totals": {
-            "opens": 14,
+            "opens": 18,
             "good": 4,
-            "neutral": 10,
+            "neutral": 14,
             "bad": 0
         },
         "by_page": {
             "index.html": {
-                "opens": 3,
+                "opens": 4,
                 "good": 4,
-                "neutral": 0,
+                "neutral": 1,
                 "bad": 0
             },
             "instructor-training.html": {
@@ -38,18 +38,18 @@
                 "bad": 0
             },
             "show-me-tell-me.html": {
-                "opens": 7,
+                "opens": 10,
                 "good": 0,
-                "neutral": 7,
+                "neutral": 10,
                 "bad": 0
             }
         },
         "by_tip": {
             "page-index": {
                 "page": "index.html",
-                "opens": 3,
+                "opens": 4,
                 "good": 2,
-                "neutral": 1,
+                "neutral": 2,
                 "bad": 0
             },
             "page-instructor-training": {
@@ -134,6 +134,27 @@
                 "opens": 0,
                 "good": 2,
                 "neutral": 0,
+                "bad": 0
+            },
+            "tm-14": {
+                "page": "show-me-tell-me.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "tm-10": {
+                "page": "show-me-tell-me.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "tm-09": {
+                "page": "show-me-tell-me.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
                 "bad": 0
             }
         }
