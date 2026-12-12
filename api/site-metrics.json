@@ -1,9 +1,9 @@
 {
     "instructor_tips": {
         "totals": {
-            "opens": 18,
+            "opens": 19,
             "good": 4,
-            "neutral": 14,
+            "neutral": 15,
             "bad": 0
         },
         "by_page": {
@@ -38,9 +38,9 @@
                 "bad": 0
             },
             "show-me-tell-me.html": {
-                "opens": 10,
+                "opens": 11,
                 "good": 0,
-                "neutral": 10,
+                "neutral": 11,
                 "bad": 0
             }
         },
@@ -151,6 +151,13 @@
                 "bad": 0
             },
             "tm-09": {
+                "page": "show-me-tell-me.html",
+                "opens": 1,
+                "good": 0,
+                "neutral": 1,
+                "bad": 0
+            },
+            "tm-04": {
                 "page": "show-me-tell-me.html",
                 "opens": 1,
                 "good": 0,
