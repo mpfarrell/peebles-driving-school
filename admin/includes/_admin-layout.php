@@ -64,6 +64,7 @@ function pds_verify_admin_password(string $input): bool {
     }
     return false;
 }
+
 // Handle Logout
 if (isset($_GET['logout'])) {
     $_SESSION = [];
@@ -101,6 +102,7 @@ function pds_render_admin_header(string $pageTitle, string $activeSection = 'hub
         ],
         'Site Content' => [
             ['id' => 'offers', 'label' => 'Special Offers', 'href' => 'index.php?tab=offers'],
+            ['id' => 'reviews', 'label' => 'Reviews', 'href' => 'index.php?tab=reviews'],
             ['id' => 'instructors', 'label' => 'Instructors', 'href' => 'index.php?tab=instructors'],
             ['id' => 'tips', 'label' => 'Instructor Tips', 'href' => 'index.php?tab=tips'],
             ['id' => 'pricing', 'label' => 'Pricing & Coverage Areas', 'href' => 'pricing-areas.php'],
@@ -183,7 +185,6 @@ if (!$isAuthenticated) {
 </head>
 <body class="admin-body">
   <main class="container" style="max-width: 440px; padding-top: 5rem;">
-    <main class="container" style="max-width: 440px; padding-top: 5rem;">
     <div class="card card-accent-top admin-login-card">
       <div class="admin-login-header">
         <div>
@@ -196,11 +197,11 @@ if (!$isAuthenticated) {
              width="64"
              height="64">
       </div>
-      <p class="text-muted" style="font-size: 0.92rem;">Sign in to manage offers, instructors, tips, pricing, coverage areas, and brand theme overrides.</p>
+      <p class="text-muted" style="font-size: 0.92rem;">Sign in to manage offers, reviews, instructors, tips, pricing, coverage areas, and brand theme overrides.</p>
       <?php if ($loginError !== ''): ?>
         <div class="admin-alert admin-alert-error"><?= htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8') ?></div>
       <?php endif; ?>
-<form method="post" autocomplete="off" id="adminLoginForm">
+      <form method="post" autocomplete="off" id="adminLoginForm">
         <input type="hidden" name="action" value="admin_login">
         <div class="form-group">
           <label for="admin_password">Admin Password</label>

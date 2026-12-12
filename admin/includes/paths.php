@@ -18,12 +18,15 @@ if (!defined('PDS_CONFIG_FILE')) define('PDS_CONFIG_FILE', PDS_API_DIR . '/confi
 if (!defined('PDS_PRIVATE_THEME_FILE')) define('PDS_PRIVATE_THEME_FILE', PDS_PRIVATE_DATA_DIR . '/theme.json');
 if (!defined('PDS_PRIVATE_OFFERS_FILE')) define('PDS_PRIVATE_OFFERS_FILE', PDS_PRIVATE_DATA_DIR . '/offers.json');
 if (!defined('PDS_PRIVATE_TIPS_FILE')) define('PDS_PRIVATE_TIPS_FILE', PDS_PRIVATE_DATA_DIR . '/managed-tips.json');
+if (!defined('PDS_PRIVATE_REVIEWS_FILE')) define('PDS_PRIVATE_REVIEWS_FILE', PDS_PRIVATE_DATA_DIR . '/reviews.json');
 if (!defined('PDS_PRIVATE_INSTRUCTORS_FILE')) define('PDS_PRIVATE_INSTRUCTORS_FILE', PDS_PRIVATE_DATA_DIR . '/instructors.json');
 if (!defined('PDS_PRIVATE_VOTES_FILE')) define('PDS_PRIVATE_VOTES_FILE', PDS_PRIVATE_DATA_DIR . '/votes.json');
 if (!defined('PDS_PRIVATE_SITE_METRICS_FILE')) define('PDS_PRIVATE_SITE_METRICS_FILE', PDS_PRIVATE_DATA_DIR . '/site-metrics.json');
 if (!defined('PDS_PRIVATE_OFFER_METRICS_FILE')) define('PDS_PRIVATE_OFFER_METRICS_FILE', PDS_PRIVATE_DATA_DIR . '/offer-metrics.json');
 if (!defined('PDS_BACKUP_SITE_CONFIG_FILE')) define('PDS_BACKUP_SITE_CONFIG_FILE', PDS_PRIVATE_DATA_DIR . '/site-config.backup.js');
 if (!defined('PDS_BACKUP_THEME_CSS_FILE')) define('PDS_BACKUP_THEME_CSS_FILE', PDS_PRIVATE_DATA_DIR . '/theme-overrides.backup.css');
+if (!defined('PDS_BACKUP_INSTRUCTORS_FILE')) define('PDS_BACKUP_INSTRUCTORS_FILE', PDS_PRIVATE_DATA_DIR . '/instructors.backup.js');
+if (!defined('PDS_BACKUP_REVIEWS_JS_FILE')) define('PDS_BACKUP_REVIEWS_JS_FILE', PDS_PRIVATE_DATA_DIR . '/reviews.backup.js');
 
 // Compatibility aliases for earlier admin scripts
 if (!defined('PDS_SITE_METRICS_FILE')) define('PDS_SITE_METRICS_FILE', PDS_PRIVATE_SITE_METRICS_FILE);
@@ -36,6 +39,7 @@ if (!defined('PDS_PUBLIC_VOTES_FILE')) define('PDS_PUBLIC_VOTES_FILE', PDS_PUBLI
 if (!defined('PDS_PUBLIC_THEME_CSS_FILE')) define('PDS_PUBLIC_THEME_CSS_FILE', PDS_CSS_DIR . '/theme-overrides.css');
 if (!defined('PDS_PUBLIC_SITE_CONFIG_FILE')) define('PDS_PUBLIC_SITE_CONFIG_FILE', PDS_JS_DIR . '/site-config.js');
 if (!defined('PDS_PUBLIC_INSTRUCTORS_FILE')) define('PDS_PUBLIC_INSTRUCTORS_FILE', PDS_JS_DIR . '/instructors.js');
+if (!defined('PDS_PUBLIC_REVIEWS_JS_FILE')) define('PDS_PUBLIC_REVIEWS_JS_FILE', PDS_JS_DIR . '/reviews.js');
 
 /**
  * Ensure private and public data directories exist before reading/writing.
@@ -125,7 +129,6 @@ if (!function_exists('pds_publish_public_votes')) {
 
 /**
  * Publish active, non-sensitive tips to data/public-tips.json.
- * Supports both keyed map format and indexed array format from admin/index.php.
  */
 if (!function_exists('pds_publish_public_tips')) {
     function pds_publish_public_tips(array $privateTips): bool {
@@ -151,7 +154,6 @@ if (!function_exists('pds_publish_public_tips')) {
 
 /**
  * Publish active, non-sensitive offers to data/public-offers.json.
- * Preserves full offer schema used by js/offers.js while stripping paused items.
  */
 if (!function_exists('pds_publish_public_offers')) {
     function pds_publish_public_offers(array $privateOffers): bool {
@@ -180,36 +182,63 @@ if (!function_exists('pds_publish_public_offers')) {
 }
 
 /**
- * Publish active instructors to js/instructors.js as window.PDS_INSTRUCTORS.
+ * Publish Pupil Reviews config and items atomically to js/reviews.js.
+ * Preserves window.PDS_REVIEWS schema and helper methods for index.html and reviews.html.
  */
-if (!function_exists('pds_publish_public_instructors')) {
-    function pds_publish_public_instructors(array $privateInstructors): bool {
-        $activeOnly = [];
-        foreach ($privateInstructors as $inst) {
-            if (!is_array($inst)) continue;
-            if (($inst['active'] ?? true) === false) continue;
-            $activeOnly[] = [
-                'id' => (string)($inst['id'] ?? ''),
-                'name' => (string)($inst['name'] ?? ''),
-                'role' => (string)($inst['role'] ?? ''),
-                'gearbox' => (string)($inst['gearbox'] ?? ''),
-                'car' => (string)($inst['car'] ?? ''),
-                'phone' => (string)($inst['phone'] ?? ''),
-                'whatsapp' => (string)($inst['whatsapp'] ?? ''),
-                'active' => true,
-                'bio' => (string)($inst['bio'] ?? ''),
+if (!function_exists('pds_publish_public_reviews')) {
+    function pds_publish_public_reviews(array $reviewsData): bool {
+        pds_ensure_directories();
+        if (is_file(PDS_PUBLIC_REVIEWS_JS_FILE) && defined('PDS_BACKUP_REVIEWS_JS_FILE')) {
+            @copy(PDS_PUBLIC_REVIEWS_JS_FILE, PDS_BACKUP_REVIEWS_JS_FILE);
+        }
+
+        $cleanItems = [];
+        foreach (($reviewsData['items'] ?? []) as $item) {
+            if (!is_array($item) || trim((string)($item['author'] ?? '')) === '') {
+                continue;
+            }
+            $cleanItems[] = [
+                'author'   => (string)$item['author'],
+                'date'     => (string)($item['date'] ?? ''),
+                'category' => (string)($item['category'] ?? 'Learner Review'),
+                'stars'    => max(1, min(5, (int)($item['stars'] ?? 5))),
+                'text'     => (string)$item['text'],
             ];
         }
-        $json = json_encode($activeOnly, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        if ($json === false) {
-            return false;
-        }
-        $js = "// Auto-generated by Peebles Driving School Admin Portal\nwindow.PDS_INSTRUCTORS = " . $json . ";\n";
-        $tmpFile = PDS_PUBLIC_INSTRUCTORS_FILE . '.tmp.' . getmypid() . '.' . mt_rand(1000, 9999);
+
+        $override = $reviewsData['reviewCountOverride'] ?? null;
+        $overrideJs = ($override === null || $override === '') ? 'null' : (string)max(0, (int)$override);
+        $generatedAt = gmdate('Y-m-d H:i:s \U\T\C');
+
+        $js = "// ==========================================================================\n"
+            . "// js/reviews.js — Single Source of Truth for Reviews (index.html & reviews.html)\n"
+            . "// Auto-published by Admin Portal ({$generatedAt})\n"
+            . "// Master source: admin/data/reviews.json\n"
+            . "// ==========================================================================\n\n"
+            . "window.PDS_REVIEWS = {\n"
+            . "  active: " . (!empty($reviewsData['active']) ? 'true' : 'false') . ", // true = show floating hero badge on index.html; false = hide it\n"
+            . "  rating: " . json_encode((string)($reviewsData['rating'] ?? '5.0'), JSON_UNESCAPED_UNICODE) . ", // Overall score shown on hero badge & reviews.html banner\n"
+            . "  stars: " . max(1, min(5, (int)($reviewsData['stars'] ?? 5))) . ", // Number of filled stars (1–5) shown on hero badge & reviews.html banner\n"
+            . "  reviewCountOverride: {$overrideJs}, // Leave null to count 'items' automatically, or set a number (e.g. 11)\n"
+            . "  perPage: " . max(1, (int)($reviewsData['perPage'] ?? 6)) . ", // Reviews shown per page on reviews.html\n"
+            . "  googleProfileUrl: " . json_encode((string)($reviewsData['googleProfileUrl'] ?? 'https://www.google.com/search?q=Peebles+Driving+School'), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . ",\n"
+            . "  reviewsPageUrl: " . json_encode((string)($reviewsData['reviewsPageUrl'] ?? 'reviews.html'), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . ",\n\n"
+            . "  items: " . json_encode($cleanItems, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . ",\n\n"
+            . "  // Automatic helpers (Do not edit below this line)\n"
+            . "  get totalCount() {\n"
+            . "    return this.reviewCountOverride !== null ? this.reviewCountOverride : this.items.length;\n"
+            . "  },\n"
+            . "  renderStars(count) {\n"
+            . "    const n = Math.max(0, Math.min(5, Math.round(Number(count) || 0)));\n"
+            . "    return '★'.repeat(n) + '☆'.repeat(5 - n);\n"
+            . "  }\n"
+            . "};\n";
+
+        $tmpFile = PDS_PUBLIC_REVIEWS_JS_FILE . '.tmp.' . getmypid() . '.' . mt_rand(1000, 9999);
         if (@file_put_contents($tmpFile, $js, LOCK_EX) === false) {
             return false;
         }
-        if (!@rename($tmpFile, PDS_PUBLIC_INSTRUCTORS_FILE)) {
+        if (!@rename($tmpFile, PDS_PUBLIC_REVIEWS_JS_FILE)) {
             @unlink($tmpFile);
             return false;
         }

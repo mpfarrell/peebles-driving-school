@@ -3971,3 +3971,81 @@ textarea:focus-visible {
 .form-group > .admin-label-row .admin-tip-badge:focus-visible::after {
   transform: translateX(0) translateY(0);
 }
+
+/* Admin Field Help Tooltips (? hover & keyboard focus badges) */
+.admin-label-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
+}
+
+.admin-label-row label {
+  margin-bottom: 0;
+}
+
+.admin-tip-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--brand-sage-light);
+  color: var(--brand-sage-dark);
+  border: 1px solid var(--brand-sage);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: help;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.admin-tip-badge::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px);
+  width: max-content;
+  max-width: 280px;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--brand-brown-dark);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  z-index: 60;
+}
+
+.admin-tip-badge::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--brand-brown-dark);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+  z-index: 60;
+}
+
+.admin-tip-badge:hover::after,
+.admin-tip-badge:focus::after,
+.admin-tip-badge:focus-visible::after,
+.admin-tip-badge:hover::before,
+.admin-tip-badge:focus::before,
+.admin-tip-badge:focus-visible::before {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
