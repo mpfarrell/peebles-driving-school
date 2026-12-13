@@ -1042,7 +1042,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             unset($inst);
 
             if (pds_save_instructors_all($privateInstructorsFile, PDS_PUBLIC_INSTRUCTORS_FILE, $instructorsList)) {
-                $flashSuccess = 'Updated instructor status in <code>admin/data/instructors.json</code> and published to <code>js/instructors.js</code>.';
+                $msg = 'Updated instructor status in <code>admin/data/instructors.json</code> and published to <code>js/instructors.js</code>.';
+                if (!empty($bauChecklist)) {
+                    $msg .= '<ul style="margin:0.5rem 0 0 1.2rem; padding:0;"><li>' . implode('</li><li>', $bauChecklist) . '</li></ul>';
+                }
+                pds_redirect_with_flash('index.php?tab=instructors', $msg);
             } else {
                 $flashError = 'Could not write instructor files — check permissions on <code>admin/data/</code> and <code>js/</code>.';
             }
@@ -1101,9 +1105,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
 
                 if (pds_save_instructors_all($privateInstructorsFile, PDS_PUBLIC_INSTRUCTORS_FILE, $instructorsList)) {
                     $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
-                    $flashSuccess = $isNew
+                    $msg = $isNew
                         ? "Added new instructor <strong>{$safeName}</strong> and published to <code>js/instructors.js</code>."
                         : "Updated instructor <strong>{$safeName}</strong> and published to <code>js/instructors.js</code>.";
+                    if (!empty($bauChecklist)) {
+                        $msg .= '<ul style="margin:0.5rem 0 0 1.2rem; padding:0;"><li>' . implode('</li><li>', $bauChecklist) . '</li></ul>';
+                    }
+                    pds_redirect_with_flash('index.php?tab=instructors', $msg);
                 } else {
                     $flashError = 'Could not write instructor files — check permissions on <code>admin/data/</code> and <code>js/</code>.';
                 }
@@ -3081,7 +3089,110 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             </div>
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:1rem; margin-bottom:1.5rem;">
+        <!-- 1. Compact Collapsible Add / Edit Instructor Drawer Card -->
+        <div class="card card-accent-top" id="instructorFormCard" style="display:block; width:100%; box-sizing:border-box; margin-bottom:1.5rem; padding:1.1rem 1.35rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; width:100%;">
+                <div>
+                    <h3 id="instFormHeading" style="margin:0; font-size:1.05rem;">Add New Instructor (Joiner)</h3>
+                    <p id="instFormSubtext" class="text-muted" style="margin:0.2rem 0 0 0; font-size:0.84rem;">
+                        Expand to onboard a new instructor or click <strong>Edit</strong> on any profile below.
+                    </p>
+                </div>
+                <div style="display:flex; gap:0.45rem; align-items:center; margin-left:auto;">
+                    <button type="button"
+                        class="btn btn-sm btn-primary"
+                        id="toggleInstDrawerBtn"
+                        aria-expanded="false"
+                        aria-controls="instructorDrawerBody"
+                        style="<?= $btnUniform ?>">
+                        + Add New Instructor
+                    </button>
+                    <button type="button"
+                        class="btn btn-sm btn-secondary"
+                        id="cancelInstDrawerBtn"
+                        style="<?= $btnUniform ?> display:none;">
+                        Close
+                    </button>
+                </div>
+            </div>
+
+            <div id="instructorDrawerBody" style="display:none; width:100%; padding-top:1.15rem; margin-top:1rem; border-top:1px solid var(--border-subtle);">
+                <form method="post" id="instructorForm" style="width:100%; max-width:none;">
+                    <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+                    <input type="hidden" name="tab" value="instructors">
+                    <input type="hidden" name="action" value="save_instructor">
+                    <input type="hidden" name="orig_instructor_id" id="orig_instructor_id" value="">
+
+                    <div class="grid-3" style="width:100%;">
+                        <div class="form-group">
+                            <div class="admin-label-row">
+                                <label for="inst_id">Unique Slug ID *</label>
+                                <span class="admin-tip-badge" tabindex="0" data-tip="Lowercase identifier used in URLs, offers, and contact routing (e.g. ian, martin, sarah). Locked when editing.">?</span>
+                            </div>
+                            <input type="text" id="inst_id" name="id" class="form-control" style="width:100%; box-sizing:border-box;" required placeholder="e.g. sarah">
+                        </div>
+
+                        <div class="form-group">
+                            <div class="admin-label-row">
+                                <label for="inst_name">Display Name *</label>
+                                <span class="admin-tip-badge" tabindex="0" data-tip="Name displayed on cards, dropdowns, and offer buttons (e.g. Ian Cross or Martin).">?</span>
+                            </div>
+                            <input type="text" id="inst_name" name="name" class="form-control" style="width:100%; box-sizing:border-box;" required placeholder="e.g. Sarah Jenkins">
+                        </div>
+
+                        <div class="form-group">
+                            <div class="admin-label-row">
+                                <label for="inst_phone">UK Mobile Number *</label>
+                                <span class="admin-tip-badge" tabindex="0" data-tip="UK mobile number (e.g. 07450 461191). International WhatsApp digits (+44...) are derived automatically.">?</span>
+                            </div>
+                            <input type="text" id="inst_phone" name="phone" class="form-control" style="width:100%; box-sizing:border-box;" required placeholder="e.g. 07450 461191">
+                        </div>
+                    </div>
+
+                    <div class="grid-3" style="width:100%;">
+                        <div class="form-group">
+                            <div class="admin-label-row">
+                                <label for="inst_role">Tuition Role / Specialism *</label>
+                                <span class="admin-tip-badge" tabindex="0" data-tip="Shown under the instructor's name on cards and contact selectors.">?</span>
+                            </div>
+                            <input type="text" id="inst_role" name="role" class="form-control" style="width:100%; box-sizing:border-box;" required placeholder="e.g. Manual Tuition & ADI Training">
+                        </div>
+
+                        <div class="form-group">
+                            <div class="admin-label-row">
+                                <label for="inst_gearbox">Transmission / Gearbox *</label>
+                                <span class="admin-tip-badge" tabindex="0" data-tip="Choose or type the transmission category used for filtering.">?</span>
+                            </div>
+                            <input type="text" id="inst_gearbox" name="gearbox" class="form-control" style="width:100%; box-sizing:border-box;" list="gearboxPresets" required placeholder="e.g. Manual or Automatic (EV)">
+                            <datalist id="gearboxPresets">
+                                <option value="Manual">
+                                <option value="Automatic (EV)">
+                                <option value="Automatic">
+                                <option value="Manual & Automatic">
+                            </datalist>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="inst_car">Training Vehicle</label>
+                            <input type="text" id="inst_car" name="car" class="form-control" style="width:100%; box-sizing:border-box;" placeholder="e.g. Renault Zoe (Celadon Blue)">
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; width:100%; padding-top:0.65rem; margin-top:0.25rem; border-top:1px solid var(--border-subtle);">
+                        <label style="display:inline-flex; align-items:center; gap:0.5rem; margin:0; cursor:pointer; font-weight:600;">
+                            <input type="checkbox" id="inst_active" name="active" value="1" checked> Active on live website
+                        </label>
+                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-left:auto;">
+                            <button type="button" class="btn btn-sm btn-secondary" id="closeInstBottomBtn">Cancel</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Instructor</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 2. Current Instructors Roster -->
+        <div style="display:flex; flex-direction:column; gap:1rem;">
             <?php if (empty($instructorsList)): ?>
                 <div class="card text-muted">No instructors loaded from <code>admin/data/instructors.json</code> or <code>js/instructors.js</code>.</div>
             <?php else: ?>
@@ -3151,95 +3262,70 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                 <?php endforeach; ?>
             <?php endif; ?>
         </div>
-
-        <div class="card card-accent-top" id="instructorFormCard">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; padding-bottom:0.85rem; margin-bottom:1.15rem; border-bottom:1px solid var(--border-subtle);">
-                <h3 id="instFormHeading" style="margin:0;">Add New Instructor (Joiner)</h3>
-                <button type="button" class="btn btn-sm btn-secondary" id="resetInstFormBtn" style="<?= $btnUniform ?>">Clear / New Joiner</button>
-            </div>
-
-            <form method="post" id="instructorForm">
-                <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
-                <input type="hidden" name="tab" value="instructors">
-                <input type="hidden" name="action" value="save_instructor">
-                <input type="hidden" name="orig_instructor_id" id="orig_instructor_id" value="">
-
-                <div class="grid-2">
-                    <div class="form-group">
-                        <div class="admin-label-row">
-                            <label for="inst_id">Unique Slug ID *</label>
-                            <span class="admin-tip-badge" tabindex="0" data-tip="Lowercase identifier used in URLs, offers, and contact routing (e.g. ian, martin, sarah). Locked when editing.">?</span>
-                        </div>
-                        <input type="text" id="inst_id" name="id" class="form-control" style="width:100%;" required placeholder="e.g. sarah">
-                    </div>
-
-                    <div class="form-group">
-                        <div class="admin-label-row">
-                            <label for="inst_name">Display Name *</label>
-                            <span class="admin-tip-badge" tabindex="0" data-tip="Name displayed on cards, dropdowns, and offer buttons (e.g. Ian Cross or Martin).">?</span>
-                        </div>
-                        <input type="text" id="inst_name" name="name" class="form-control" style="width:100%;" required placeholder="e.g. Sarah Jenkins">
-                    </div>
-                </div>
-
-                <div class="grid-2">
-                    <div class="form-group">
-                        <div class="admin-label-row">
-                            <label for="inst_role">Tuition Role / Specialism *</label>
-                            <span class="admin-tip-badge" tabindex="0" data-tip="Shown under the instructor's name on cards and contact selectors.">?</span>
-                        </div>
-                        <input type="text" id="inst_role" name="role" class="form-control" style="width:100%;" required placeholder="e.g. Manual Tuition & ADI Instructor Training">
-                    </div>
-
-                    <div class="form-group">
-                        <div class="admin-label-row">
-                            <label for="inst_gearbox">Transmission / Gearbox *</label>
-                            <span class="admin-tip-badge" tabindex="0" data-tip="Choose or type the transmission category used for filtering.">?</span>
-                        </div>
-                        <input type="text" id="inst_gearbox" name="gearbox" class="form-control" style="width:100%;" list="gearboxPresets" required placeholder="e.g. Manual or Automatic (EV)">
-                        <datalist id="gearboxPresets">
-                            <option value="Manual">
-                            <option value="Automatic (EV)">
-                            <option value="Automatic">
-                            <option value="Manual & Automatic">
-                        </datalist>
-                    </div>
-                </div>
-
-                <div class="grid-2">
-                    <div class="form-group">
-                        <label for="inst_car">Training Vehicle</label>
-                        <input type="text" id="inst_car" name="car" class="form-control" style="width:100%;" placeholder="e.g. Renault Zoe (Celadon Blue)">
-                    </div>
-
-                    <div class="form-group">
-                        <div class="admin-label-row">
-                            <label for="inst_phone">UK Mobile Number *</label>
-                            <span class="admin-tip-badge" tabindex="0" data-tip="UK mobile number (e.g. 07450 461191). International WhatsApp digits (+44...) are derived automatically.">?</span>
-                        </div>
-                        <input type="text" id="inst_phone" name="phone" class="form-control" style="width:100%;" required placeholder="e.g. 07450 461191">
-                    </div>
-                </div>
-
-                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding-top:0.5rem;">
-                    <label style="display:inline-flex; align-items:center; gap:0.5rem; margin:0; cursor:pointer; font-weight:600;">
-                        <input type="checkbox" id="inst_active" name="active" value="1" checked> Active on live website
-                    </label>
-                    <button type="submit" class="btn btn-primary">Save &amp; Publish Instructor</button>
-                </div>
-            </form>
-        </div>
     </section>
 
     <script>
         (function() {
+            const card = document.getElementById('instructorFormCard');
+            const drawer = document.getElementById('instructorDrawerBody');
             const form = document.getElementById('instructorForm');
             const heading = document.getElementById('instFormHeading');
-            const resetBtn = document.getElementById('resetInstFormBtn');
+            const subtext = document.getElementById('instFormSubtext');
+            const openBtn = document.getElementById('toggleInstDrawerBtn');
+            const cancelBtn = document.getElementById('cancelInstDrawerBtn');
+            const bottomCancelBtn = document.getElementById('closeInstBottomBtn');
             const origInput = document.getElementById('orig_instructor_id');
             const idInput = document.getElementById('inst_id');
 
+            function resetFieldsToNew() {
+                form.reset();
+                origInput.value = '';
+                idInput.readOnly = false;
+                idInput.style.background = '';
+                idInput.style.cursor = '';
+                heading.textContent = 'Add New Instructor (Joiner)';
+                if (subtext) {
+                    subtext.innerHTML = 'Expand to onboard a new instructor or click <strong>Edit</strong> on any profile below.';
+                }
+                if (window.PDSAdminDirty) window.PDSAdminDirty.resetSnapshots();
+            }
+
+            function openDrawer(isEditMode) {
+                drawer.style.display = 'block';
+                card.style.border = '2px solid var(--brand-sage)';
+                openBtn.style.display = isEditMode ? 'inline-flex' : 'none';
+                openBtn.textContent = '+ New Joiner Instead';
+                openBtn.setAttribute('aria-expanded', 'true');
+                cancelBtn.style.display = 'inline-flex';
+                if (subtext) {
+                    subtext.style.display = 'none';
+                }
+            }
+
+            function closeDrawer() {
+                if (window.PDSAdminDirty && window.PDSAdminDirty.hasUnsavedChanges()) {
+                    if (!confirm('You have unsaved changes to this instructor. Close and discard changes?')) {
+                        return;
+                    }
+                }
+                resetFieldsToNew();
+                drawer.style.display = 'none';
+                card.style.border = '';
+                openBtn.style.display = 'inline-flex';
+                openBtn.textContent = '+ Add New Instructor';
+                openBtn.setAttribute('aria-expanded', 'false');
+                cancelBtn.style.display = 'none';
+                if (subtext) {
+                    subtext.style.display = 'block';
+                }
+            }
+
             function fillInstructorForm(inst) {
+                if (window.PDSAdminDirty && window.PDSAdminDirty.hasUnsavedChanges()) {
+                    if (!confirm('You have unsaved changes. Switch to editing ' + (inst.name || inst.id) + ' and discard changes?')) {
+                        return;
+                    }
+                }
                 origInput.value = inst.id || '';
                 idInput.value = inst.id || '';
                 idInput.readOnly = true;
@@ -3254,11 +3340,26 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                 document.getElementById('inst_active').checked = Boolean(inst.active);
 
                 heading.textContent = 'Editing Instructor: ' + (inst.name || inst.id);
+                openDrawer(true);
                 if (window.PDSAdminDirty) window.PDSAdminDirty.resetSnapshots();
-                document.getElementById('instructorFormCard').scrollIntoView({
-                    behavior: 'smooth'
+                card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+
+            if (openBtn) {
+                openBtn.addEventListener('click', function() {
+                    if (window.PDSAdminDirty && window.PDSAdminDirty.hasUnsavedChanges()) {
+                        if (!confirm('You have unsaved changes to this instructor. Switch to a blank form and discard changes?')) {
+                            return;
+                        }
+                    }
+                    resetFieldsToNew();
+                    openDrawer(false);
+                    idInput.focus();
                 });
             }
+
+            if (cancelBtn) cancelBtn.addEventListener('click', closeDrawer);
+            if (bottomCancelBtn) bottomCancelBtn.addEventListener('click', closeDrawer);
 
             document.querySelectorAll('.js-edit-instructor').forEach(function(btn) {
                 btn.addEventListener('click', function() {
@@ -3266,23 +3367,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                     if (raw) fillInstructorForm(JSON.parse(raw));
                 });
             });
-
-            if (resetBtn) {
-                resetBtn.addEventListener('click', function() {
-                    if (window.PDSAdminDirty && window.PDSAdminDirty.hasUnsavedChanges()) {
-                        if (!confirm('You have unsaved changes to this instructor. Leave and discard changes?')) {
-                            return;
-                        }
-                    }
-                    form.reset();
-                    origInput.value = '';
-                    idInput.readOnly = false;
-                    idInput.style.background = '';
-                    idInput.style.cursor = '';
-                    heading.textContent = 'Add New Instructor (Joiner)';
-                    if (window.PDSAdminDirty) window.PDSAdminDirty.resetSnapshots();
-                });
-            }
         })();
     </script>
 
