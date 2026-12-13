@@ -64,7 +64,7 @@ if (!function_exists('pds_ensure_data_dir')) {
  * Atomic JSON write using temp file + rename to prevent partial reads.
  */
 if (!function_exists('pds_write_json_atomic')) {
-    function pds_write_json_atomic(string $filePath, $data): bool {
+    function pds_write_json_atomic(string $filePath, mixed $data): bool {
         pds_ensure_directories();
         $dir = dirname($filePath);
         if (!is_dir($dir)) {
@@ -87,7 +87,7 @@ if (!function_exists('pds_write_json_atomic')) {
 }
 
 if (!function_exists('pds_write_json')) {
-    function pds_write_json(string $filePath, $data): bool {
+    function pds_write_json(string $filePath, mixed $data): bool {
         return pds_write_json_atomic($filePath, $data);
     }
 }
@@ -96,7 +96,7 @@ if (!function_exists('pds_write_json')) {
  * Read JSON safely with fallback default.
  */
 if (!function_exists('pds_read_json')) {
-    function pds_read_json(string $filePath, $default = []) {
+    function pds_read_json(string $filePath, mixed $default = []) {
         if (!is_file($filePath)) {
             return $default;
         }
@@ -128,7 +128,7 @@ if (!function_exists('pds_publish_public_votes')) {
 }
 
 /**
- * Publish active, non-sensitive tips to data/public-tips.json.
+ * Publish active, non-sensitive tips to data/public-tips.json as a flat array.
  */
 if (!function_exists('pds_publish_public_tips')) {
     function pds_publish_public_tips(array $privateTips): bool {
@@ -136,17 +136,31 @@ if (!function_exists('pds_publish_public_tips')) {
         foreach ($privateTips as $tipId => $tip) {
             if (!is_array($tip)) continue;
             if (($tip['active'] ?? true) === false) continue;
-            $resolvedId = (string)($tip['id'] ?? $tipId);
-            $sanitized[$resolvedId] = [
-                'id' => $resolvedId,
-                'scope' => (string)($tip['scope'] ?? 'page'),
+
+            $resolvedId = trim((string)($tip['id'] ?? (is_string($tipId) ? $tipId : '')));
+            if ($resolvedId === '') continue;
+
+            $entry = [
+                'id'     => $resolvedId,
+                'scope'  => (string)($tip['scope'] ?? 'page'),
                 'target' => (string)($tip['target'] ?? ''),
                 'active' => true,
-                'title' => (string)($tip['title'] ?? ''),
-                'body' => (string)($tip['body'] ?? ''),
-                'stage' => isset($tip['stage']) ? (int)$tip['stage'] : null,
-                'minor' => isset($tip['minor']) ? (int)$tip['minor'] : null,
+                'title'  => (string)($tip['title'] ?? ''),
+                'body'   => (string)($tip['body'] ?? ''),
             ];
+
+            // Optional numeric stage/minor metadata for test-day tips
+            if (isset($tip['stage']) && is_numeric($tip['stage'])) {
+                $entry['stage'] = (int)$tip['stage'];
+            } elseif (preg_match('/^(\d+)\.(\d+)$/', $resolvedId, $m)) {
+                $entry['stage'] = (int)$m[1];
+                $entry['minor'] = (int)$m[2];
+            }
+            if (isset($tip['minor']) && is_numeric($tip['minor'])) {
+                $entry['minor'] = (int)$tip['minor'];
+            }
+
+            $sanitized[] = $entry;
         }
         return pds_write_json_atomic(PDS_PUBLIC_TIPS_FILE, $sanitized);
     }
