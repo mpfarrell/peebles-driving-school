@@ -8,8 +8,7 @@ window.PDS_INSTRUCTORS = [
         "car": "Seat Ibiza (Midnight Black)",
         "phone": "07957 158379",
         "whatsapp": "447957158379",
-        "active": true,
-        "bio": "DVSA Approved Driving Instructor with 20 years of experience teaching learners across Peebles and the Scottish Borders, plus Part 1–3 ADI instructor training."
+        "active": true
     },
     {
         "id": "martin",
@@ -19,7 +18,6 @@ window.PDS_INSTRUCTORS = [
         "car": "Renault Zoe (Celadon Blue)",
         "phone": "07450 461191",
         "whatsapp": "447450461191",
-        "active": true,
-        "bio": "DVSA Approved Driving Instructor specialising in calm, structured automatic tuition in our Renault Zoe electric vehicle across Peebles and Galashiels test routes."
+        "active": true
     }
 ];
