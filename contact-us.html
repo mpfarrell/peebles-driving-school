@@ -185,13 +185,13 @@
             <p style="margin-bottom: 1.25rem;">Fill in your details below and your enquiry will be sent directly to your chosen instructor.</p>
 
             <form id="contactForm" action="send-message.php" method="POST">
-              <!-- Honeypot Spam Trap (must match $_POST['website'] in send-message.php) -->
+              <!-- Honeypot Spam Trap -->
               <div style="position: absolute; left: -9999px;" aria-hidden="true">
                 <label for="website">Leave this field blank</label>
                 <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
               </div>
 
-              <!-- Speed-Trap Timestamp (populated on page load by js/main.js) -->
+              <!-- Speed-Trap Timestamp -->
               <input type="hidden" id="form_loaded" name="form_loaded" value="">
 
               <div class="form-group">
@@ -238,7 +238,54 @@
   <script src="js/offers.js"></script>
   <script src="js/instructors.js"></script>
   <script src="js/site-config.js"></script>
-<script src="js/layout.js"></script>
+  <script src="js/layout.js"></script>
   <script src="js/main.js"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const serviceId = params.get('service') || params.get('type') || '';
+      const instructorParam = params.get('instructor') || '';
+      const customMsgParam = params.get('message') || '';
+
+      const matchedService = Array.isArray(window.PDS_SERVICES)
+        ? window.PDS_SERVICES.find(function (s) { return s.id === serviceId; })
+        : null;
+
+      const resolvedInstructor = instructorParam || (matchedService && matchedService.instructorId) || '';
+      const resolvedMessage = customMsgParam || (matchedService && matchedService.whatsappText) || '';
+
+      const instructorSelect = document.getElementById('instructor');
+      if (instructorSelect) {
+        if (resolvedInstructor) {
+          instructorSelect.value = resolvedInstructor;
+        } else if (matchedService) {
+          const placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = '— Please choose an instructor —';
+          placeholder.selected = true;
+          instructorSelect.insertBefore(placeholder, instructorSelect.firstChild);
+        }
+      }
+
+      const messageBox = document.getElementById('message');
+      if (messageBox && resolvedMessage && !messageBox.value.trim()) {
+        messageBox.value = resolvedMessage;
+      }
+
+      if (resolvedMessage) {
+        document.querySelectorAll('a[href^="https://wa.me/"]').forEach(function (waLink) {
+          try {
+            const url = new URL(waLink.href);
+            const isIan = url.pathname.includes('447957158379');
+            const isMartin = url.pathname.includes('447450461191');
+            if (!resolvedInstructor || (resolvedInstructor === 'ian' && isIan) || (resolvedInstructor === 'martin' && isMartin)) {
+              url.searchParams.set('text', resolvedMessage);
+              waLink.href = url.toString();
+            }
+          } catch (e) {}
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

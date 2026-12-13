@@ -1,12 +1,12 @@
 <?php
 // ==========================================================================
-// admin/index.php — Main Admin Hub, Reviews, Offers, Tips, Instructors & Theme
+// admin/index.php — Main Admin Hub, Reviews, Offers, Tips, Instructors, Pricing & Theme
 // ==========================================================================
 
 require_once __DIR__ . '/includes/_admin-layout.php';
 pds_ensure_directories();
 
-$validTabs = ['hub', 'offers', 'reviews', 'instructors', 'tips', 'theme'];
+$validTabs = ['hub', 'offers', 'reviews', 'instructors', 'pricing', 'tips', 'theme'];
 $rawInitialTab = $_GET['tab'] ?? 'hub';
 $activeTab = in_array($rawInitialTab, $validTabs, true) ? (string)$rawInitialTab : 'hub';
 
@@ -47,7 +47,6 @@ function pds_truncate_text(string $text, int $maxChars = 180): string
             ? mb_substr($text, 0, $maxChars, 'UTF-8') . '…'
             : $text;
     }
-    // Fallback when PHP mbstring extension is not enabled locally (preserves emojis & £ signs)
     if (preg_match_all('/./us', $text, $matches) && count($matches[0]) > $maxChars) {
         return implode('', array_slice($matches[0], 0, $maxChars)) . '…';
     }
@@ -61,10 +60,6 @@ function pds_slugify_offer_id(string $raw): string
     return trim((string)$slug, '-_');
 }
 
-/**
- * Normalises both legacy flat offers and rich public offers into one consistent structure
- * and ensures every record has an immutable internal `uid`.
- */
 function pds_normalise_offer(array $raw): array
 {
     $uid = trim((string)($raw['uid'] ?? ''));
@@ -72,7 +67,6 @@ function pds_normalise_offer(array $raw): array
         $uid = 'off_' . substr(hash('sha256', (string)($raw['id'] ?? uniqid('', true))), 0, 12);
     }
 
-    // Migrate legacy single-button fields to buttons[] if buttons[] is missing
     $buttons = $raw['buttons'] ?? null;
     if (!is_array($buttons)) {
         $buttons = [];
@@ -146,10 +140,6 @@ function pds_build_theme_css(array $t): string
 CSS;
 }
 
-/**
- * Default seed matching js/reviews.js so first-time admin load imports all 9 reviews
- * and existing rating settings (5.0★, 5 stars, 11 total count, 6 per page).
- */
 function pds_default_reviews_seed(): array
 {
     return [
@@ -273,7 +263,6 @@ function pds_normalise_instructor(array $raw): array
 
 function pds_load_instructors(string $privateJsonPath, string $publicJsPath): array
 {
-    // 1. Prefer private master JSON (admin/data/instructors.json)
     $privateData = pds_read_json($privateJsonPath, null);
     if (is_array($privateData) && !empty($privateData)) {
         return array_values(array_filter(
@@ -282,7 +271,6 @@ function pds_load_instructors(string $privateJsonPath, string $publicJsPath): ar
         ));
     }
 
-    // 2. Seed from existing public js/instructors.js on first run
     if (!is_file($publicJsPath)) {
         return [];
     }
@@ -346,162 +334,211 @@ function pds_load_or_seed_reviews(): array
     return $data;
 }
 
-function pds_parse_instructors_js(string $jsPath): array
+function pds_default_site_config_seed(): array
 {
-    if (!is_file($jsPath)) {
-        return [];
-    }
-    $js = (string)file_get_contents($jsPath);
-    $noBlockComments = preg_replace('/\/\*[\s\S]*?\*\//', '', $js);
-
-    if (!preg_match('/window\.PDS_INSTRUCTORS\s*=\s*\[([\s\S]*?)\];/', $noBlockComments, $arrayMatch)) {
-        return [];
-    }
-
-    preg_match_all('/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/', $arrayMatch[1], $blocks);
-    $list = [];
-
-    foreach ($blocks[0] as $block) {
-        $getStr = function (string $key) use ($block): string {
-            if (preg_match('/\b' . preg_quote($key, '/') . '\s*:\s*([\'"])((?:\\\\.|(?!\1).)*)\1/', $block, $m)) {
-                return stripcslashes($m[2]);
-            }
-            return '';
-        };
-
-        $id = $getStr('id');
-        if ($id === '') continue;
-
-        $active = preg_match('/\bactive\s*:\s*(true|false)/i', $block, $m)
-            ? (strtolower($m[1]) === 'true') : true;
-
-        $showMobile = preg_match('/\bshowInMobileBar\s*:\s*(true|false)/i', $block, $m)
-            ? (strtolower($m[1]) === 'true') : false;
-
-        $skills = [];
-        if (preg_match('/\bskills\s*:\s*\[([^\]]*)\]/', $block, $m)) {
-            preg_match_all('/[\'"]([a-zA-Z0-9_-]+)[\'"]/', $m[1], $sm);
-            $skills = $sm[1] ?? [];
-        }
-
-        $list[] = [
-            'id'                  => $id,
-            'name'                => $getStr('name') ?: ucfirst($id),
-            'fullName'            => $getStr('fullName') ?: ucfirst($id),
-            'active'              => $active,
-            'skills'              => $skills,
-            'roleLabel'           => $getStr('roleLabel'),
-            'shortTag'            => $getStr('shortTag'),
-            'car'                 => $getStr('car'),
-            'phoneDisplay'        => $getStr('phoneDisplay'),
-            'phoneIntl'           => $getStr('phoneIntl'),
-            'profileUrl'          => $getStr('profileUrl') ?: ($id . '.html'),
-            'defaultWhatsAppText' => $getStr('defaultWhatsAppText'),
-            'showInMobileBar'     => $showMobile,
-            'mobileBarStyle'      => $getStr('mobileBarStyle') ?: 'mqb-ian',
-        ];
-    }
-
-    return $list;
+    return [
+        'hourlyRate'    => 45,
+        'servicesIntro' => 'From your very first lesson to mock tests, refresher coaching, and high-speed dual carriageway confidence across Peebles and the Scottish Borders.',
+        'services'      => [
+            [
+                'id'           => 'manual',
+                'active'       => true,
+                'pill'         => 'Manual Gearbox',
+                'heading'      => 'Manual Driving Lessons',
+                'description'  => 'Structured, patient manual driving lessons tailored to your pace with DVSA-approved instructors. Build confident clutch control, gear work, and hazard awareness across Peebles and surrounding areas, preparing you thoroughly for both the Peebles and Galashiels test centres.',
+                'price'        => 45,
+                'perHour'      => true,
+                'priceSuffix'  => '',
+                'ctaText'      => 'Book Manual Lessons →',
+                'instructorId' => 'ian',
+                'whatsappText' => "Hi Ian, I'd like to enquire about manual driving lessons with Peebles Driving School.",
+            ],
+            [
+                'id'           => 'automatic',
+                'active'       => true,
+                'pill'         => 'Electric Automatic',
+                'heading'      => 'Automatic Driving Lessons',
+                'description'  => 'Learn to drive stress-free in our modern fully-electric automatic car. Ideal for nervous learners or anyone wanting a smoother, faster route to passing without clutch control. Covering Peeblesshire, Galashiels, Selkirk and surrounding villages, with full preparation for Peebles & Galashiels test centres.',
+                'price'        => 45,
+                'perHour'      => true,
+                'priceSuffix'  => '',
+                'ctaText'      => 'Book Automatic Lessons →',
+                'instructorId' => 'martin',
+                'whatsappText' => "Hi Martin, I'd like to enquire about automatic driving lessons with Peebles Driving School.",
+            ],
+            [
+                'id'           => 'mockTest',
+                'active'       => true,
+                'pill'         => 'Exam Preparation',
+                'heading'      => 'Mock Tests',
+                'description'  => 'Experience realistic exam conditions before your practical test. Our mock tests follow genuine DVSA test routes, complete with independent driving, manoeuvres, and detailed feedback to pinpoint weak spots and settle test-day nerves before the real thing. Available in both automatic and manual cars.',
+                'price'        => 45,
+                'perHour'      => true,
+                'priceSuffix'  => '',
+                'ctaText'      => 'Book a Mock Test →',
+                'instructorId' => '',
+                'whatsappText' => "Hi Peebles Driving School, I'd like to enquire about booking a DVSA mock driving test.",
+            ],
+            [
+                'id'           => 'refresher',
+                'active'       => true,
+                'pill'         => 'Full Licence Holders',
+                'heading'      => 'Refresher Sessions',
+                'description'  => 'Rebuild your confidence behind the wheel if you already hold a licence but feel rusty. Whether you need help with parallel parking, roundabouts, rural Scottish Borders roads, night driving, or dual carriageways, we tailor sessions to your goals in either a manual or automatic vehicle.',
+                'price'        => 45,
+                'perHour'      => true,
+                'priceSuffix'  => '',
+                'ctaText'      => 'Enquire About Refresher Lessons →',
+                'instructorId' => '',
+                'whatsappText' => "Hi Peebles Driving School, I'd like to enquire about refresher driving sessions.",
+            ],
+            [
+                'id'           => 'motorway',
+                'active'       => true,
+                'pill'         => 'Faster Roads & Post-Test Skills',
+                'heading'      => 'Motorway & Dual Carriageway Lessons',
+                'description'  => 'Gain real-world confidence on faster roads after passing your test—or build advanced skills as a learner. Covering the A72, A703, Edinburgh City Bypass, and nearby motorways, we focus on safe overtaking, lane discipline, following distance, slip roads, and high-speed hazard perception.',
+                'price'        => 45,
+                'perHour'      => true,
+                'priceSuffix'  => '',
+                'ctaText'      => 'Enquire About Motorway Lessons →',
+                'instructorId' => '',
+                'whatsappText' => "Hi Peebles Driving School, I'd like to enquire about motorway and dual carriageway lessons.",
+            ],
+            [
+                'id'           => 'passPlus',
+                'active'       => true,
+                'pill'         => 'DVSA Registered Scheme',
+                'heading'      => 'Pass Plus',
+                'description'  => 'Peebles Driving School is a DVSA Pass Plus registered driving school. Designed for newly qualified drivers in Peebles, Galashiels, and the Scottish Borders, this 6-module practical course builds real-world confidence in town traffic, all-weather conditions, rural A-roads, night driving, dual carriageways, and motorways — and may also help reduce first-year car insurance premiums.',
+                'price'        => 300,
+                'perHour'      => false,
+                'priceSuffix'  => 'full course',
+                'ctaText'      => 'Enquire About Pass Plus →',
+                'instructorId' => '',
+                'whatsappText' => "Hi Peebles Driving School, I'd like to enquire about the 6-module Pass Plus course.",
+            ],
+        ],
+        'areas'         => ['Peebles', 'Innerleithen', 'Walkerburn', 'West Linton', 'Eddleston', 'Cardrona', 'Galashiels', 'Biggar', 'Selkirk'],
+        'savedAreas'    => ['Peebles', 'Cardrona', 'Innerleithen', 'Walkerburn', 'Eddleston', 'West Linton', 'Skirling', 'Broughton', 'Biggar', 'Galashiels', 'Galashiels Test Area', 'Melrose', 'Selkirk', 'Penicuik'],
+    ];
 }
 
-// function pds_normalise_uk_phone(string $displayInput): array
-// {
-//     $digits = preg_replace('/\D+/', '', $displayInput);
-//     if (str_starts_with($digits, '0')) {
-//         $intl = '44' . substr($digits, 1);
-//     } elseif (str_starts_with($digits, '44')) {
-//         $intl = $digits;
-//     } else {
-//         $intl = $digits;
-//     }
-//     return ['display' => trim($displayInput), 'intl' => $intl];
-//}
+function pds_load_site_config(string $privatePath, string $publicJsPath): array
+{
+    $seed = pds_default_site_config_seed();
+    $data = pds_read_json($privatePath, null);
 
-function pds_save_instructors_js(string $jsPath, array $instructors): bool
+    if (!is_array($data)) {
+        $data = $seed;
+        if (is_file($publicJsPath)) {
+            $rawJs = (string)@file_get_contents($publicJsPath);
+            if (preg_match('/window\.PDS_AREAS\s*=\s*(\[[\s\S]*?\])\s*;/', $rawJs, $am)) {
+                $decodedAreas = json_decode($am[1], true);
+                if (is_array($decodedAreas) && !empty($decodedAreas)) {
+                    $data['areas'] = array_values(array_unique(array_map('trim', $decodedAreas)));
+                    $data['savedAreas'] = array_values(array_unique(array_merge($data['areas'], $seed['savedAreas'])));
+                }
+            }
+        }
+        pds_write_json_atomic($privatePath, $data);
+    }
+
+    $data['hourlyRate']    = max(10, (int)($data['hourlyRate'] ?? 45));
+    $data['servicesIntro'] = trim((string)($data['servicesIntro'] ?? $seed['servicesIntro']));
+    if ($data['servicesIntro'] === '') {
+        $data['servicesIntro'] = $seed['servicesIntro'];
+    }
+    $data['services']      = is_array($data['services'] ?? null) ? array_values($data['services']) : $seed['services'];
+    $data['areas']         = is_array($data['areas'] ?? null) ? array_values($data['areas']) : $seed['areas'];
+    $data['savedAreas']    = is_array($data['savedAreas'] ?? null)
+        ? array_values(array_unique(array_merge($data['areas'], $data['savedAreas'])))
+        : array_values(array_unique(array_merge($data['areas'], $seed['savedAreas'])));
+
+    return $data;
+}
+
+function pds_save_site_config_all(string $privatePath, string $publicJsPath, array $cfg): bool
 {
     pds_ensure_directories();
-    if (is_file($jsPath) && defined('PDS_BACKUP_INSTRUCTORS_FILE')) {
-        @copy($jsPath, PDS_BACKUP_INSTRUCTORS_FILE);
+    if (is_file($publicJsPath) && defined('PDS_BACKUP_SITE_CONFIG_FILE')) {
+        @copy($publicJsPath, PDS_BACKUP_SITE_CONFIG_FILE);
     }
 
-    $itemsJs = [];
-    foreach ($instructors as $inst) {
-        $skillsJs = implode(', ', array_map(
-            fn($s) => "'" . addslashes((string)$s) . "'",
-            $inst['skills'] ?? []
-        ));
-        $waText = str_replace('"', '\"', (string)($inst['defaultWhatsAppText'] ?? ''));
+    $okPrivate = pds_write_json_atomic($privatePath, $cfg);
 
-        $itemsJs[] = "  {\n"
-            . "    id: '" . addslashes((string)$inst['id']) . "',\n"
-            . "    name: '" . addslashes((string)$inst['name']) . "',\n"
-            . "    fullName: '" . addslashes((string)$inst['fullName']) . "',\n"
-            . "    active: " . (!empty($inst['active']) ? 'true' : 'false') . ",\n"
-            . "    skills: [" . $skillsJs . "], // Options: 'manual', 'automatic', 'adi'\n"
-            . "    roleLabel: '" . addslashes((string)$inst['roleLabel']) . "',\n"
-            . "    shortTag: '" . addslashes((string)$inst['shortTag']) . "',\n"
-            . "    car: '" . addslashes((string)$inst['car']) . "',\n"
-            . "    phoneDisplay: '" . addslashes((string)$inst['phoneDisplay']) . "',\n"
-            . "    phoneIntl: '" . addslashes((string)$inst['phoneIntl']) . "',\n"
-            . "    profileUrl: '" . addslashes((string)$inst['profileUrl']) . "',\n"
-            . "    defaultWhatsAppText: \"" . $waText . "\",\n"
-            . "    showInMobileBar: " . (!empty($inst['showInMobileBar']) ? 'true' : 'false') . ",\n"
-            . "    mobileBarStyle: '" . addslashes((string)$inst['mobileBarStyle']) . "'\n"
-            . "  }";
+    $hourly        = max(10, (int)($cfg['hourlyRate'] ?? 45));
+    $servicesIntro = (string)($cfg['servicesIntro'] ?? '');
+    $activeServices = array_values(array_filter($cfg['services'] ?? [], static fn($s) => !empty($s['active'])));
+    $areas = array_values($cfg['areas'] ?? []);
+
+    $pricesMap = ['hourly' => $hourly];
+    foreach ($activeServices as $srv) {
+        $sid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($srv['id'] ?? ''));
+        if ($sid !== '') {
+            $pricesMap[$sid] = (float)($srv['price'] ?? $hourly);
+        }
     }
 
-    $output = <<<JS
-// ==========================================================================
-// js/instructors.js — Central Instructor Registry & Skill Matrix
-// Managed via admin/index.php?tab=instructors (or edited directly)
-// ==========================================================================
+    $servicesJson = json_encode($activeServices, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $areasJson    = json_encode($areas, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $pricesBody   = [];
+    foreach ($pricesMap as $k => $v) {
+        $pricesBody[] = "  " . json_encode((string)$k) . ": " . json_encode($v);
+    }
+    $pricesBody[] = "  get testHire() { return this.hourly * 2; }";
 
-window.PDS_INSTRUCTORS = [
-%s
-];
+    $jsOut = "// ==========================================================================\n"
+           . "// js/site-config.js — Auto-generated by admin/index.php?tab=pricing\n"
+           . "// Master data: admin/data/site-config.json\n"
+           . "// ==========================================================================\n\n"
+           . "window.PDS_PRICES = {\n" . implode(",\n", $pricesBody) . "\n};\n\n"
+           . "window.PDS_SERVICES = " . $servicesJson . ";\n\n"
+           . "window.PDS_AREAS = " . $areasJson . ";\n\n"
+           . "window.PDS_SITE_CONFIG = {\n"
+           . "  hourlyRate: " . $hourly . ",\n"
+           . "  servicesIntro: " . json_encode($servicesIntro, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ",\n"
+           . "  services: window.PDS_SERVICES,\n"
+           . "  coverageAreas: window.PDS_AREAS,\n"
+           . "  updatedAt: " . json_encode(gmdate('c')) . "\n"
+           . "};\n";
 
-window.PDS_INSTRUCTOR_HELPERS = {
-  getActive() {
-    return (window.PDS_INSTRUCTORS || []).filter(i => i.active);
-  },
-  findById(id) {
-    return (window.PDS_INSTRUCTORS || []).find(i => i.id === id) || null;
-  },
-  findByPhone(href) {
-    return (window.PDS_INSTRUCTORS || []).find(i =>
-      href.includes(i.phoneIntl) || href.includes(i.phoneDisplay.replace(/\s+/g, ''))
-    ) || null;
-  },
-  getBySkill(skill) {
-    return this.getActive().filter(i => Array.isArray(i.skills) && i.skills.includes(skill));
-  },
-  getWhatsAppUrl(inst, customText) {
-    const text = encodeURIComponent(customText || inst.defaultWhatsAppText);
-    return `https://wa.me/\${inst.phoneIntl}?text=\${text}`;
-  },
-  getTelUrl(inst) {
-    return `tel:+\${inst.phoneIntl}`;
-  }
-};
-JS;
-
-    $finalContent = sprintf($output, implode(",\n", $itemsJs)) . "\n";
-    $tmpFile = $jsPath . '.tmp.' . getmypid() . '.' . mt_rand(1000, 9999);
-    if (@file_put_contents($tmpFile, $finalContent, LOCK_EX) === false) {
+    $tmpFile = $publicJsPath . '.tmp.' . getmypid() . '.' . mt_rand(1000, 9999);
+    if (@file_put_contents($tmpFile, $jsOut, LOCK_EX) === false) {
         return false;
     }
-    return @rename($tmpFile, $jsPath);
+    $okPublic = @rename($tmpFile, $publicJsPath);
+
+    return $okPrivate && $okPublic;
 }
 
-$flashSuccess    = '';
-$flashError      = '';
+function pds_redirect_with_flash(string $url, string $successMsg = '', string $errorMsg = ''): void
+{
+    if ($successMsg !== '') {
+        $_SESSION['pds_flash_success'] = $successMsg;
+    }
+    if ($errorMsg !== '') {
+        $_SESSION['pds_flash_error'] = $errorMsg;
+    }
+    header('Location: ' . $url, true, 303);
+    exit;
+}
+
+$flashSuccess = (string)($_SESSION['pds_flash_success'] ?? '');
+$flashError   = (string)($_SESSION['pds_flash_error'] ?? '');
+unset($_SESSION['pds_flash_success'], $_SESSION['pds_flash_error']);
+
 $bauChecklist    = [];
 $privateInstructorsFile = defined('PDS_PRIVATE_INSTRUCTORS_FILE')
     ? PDS_PRIVATE_INSTRUCTORS_FILE
     : (__DIR__ . '/data/instructors.json');
+$privateSiteConfigFile = defined('PDS_PRIVATE_SITE_CONFIG_FILE')
+    ? PDS_PRIVATE_SITE_CONFIG_FILE
+    : (__DIR__ . '/data/site-config.json');
+
 $instructorsList = pds_load_instructors($privateInstructorsFile, PDS_PUBLIC_INSTRUCTORS_FILE);
 $reviewsData     = pds_load_or_seed_reviews();
+$siteConfig      = pds_load_site_config($privateSiteConfigFile, PDS_PUBLIC_SITE_CONFIG_FILE);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin_login') {
     $rawPostedTab = $_POST['tab'] ?? $_GET['tab'] ?? 'hub';
@@ -549,7 +586,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             $okCss  = (@file_put_contents(PDS_PUBLIC_THEME_CSS_FILE, $cssOut, LOCK_EX) !== false);
 
             if ($okJson && $okCss) {
-                $flashSuccess = 'Brand & Theme overrides saved and published to css/theme-overrides.css.';
+                pds_redirect_with_flash('index.php?tab=theme', 'Brand & Theme overrides saved and published to <code>css/theme-overrides.css</code>.');
             } else {
                 $flashError = 'Failed to write theme files. Check permissions on admin/data/ and css/.';
             }
@@ -563,7 +600,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
                 @unlink(PDS_PUBLIC_THEME_CSS_FILE);
             }
             pds_write_json_atomic(PDS_PRIVATE_THEME_FILE, $defaultTheme);
-            $flashSuccess = 'Theme override removed (css/theme-overrides.css deleted). The live site is now running 100% on base css/styles.css.';
+            pds_redirect_with_flash('index.php?tab=theme', 'Theme override removed (<code>css/theme-overrides.css</code> deleted). The live site is now running 100% on base <code>css/styles.css</code>.');
         }
 
         // 3. Save Instructor Tips & Publish Public Snapshot
@@ -583,11 +620,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
                 ];
                 pds_write_json_atomic(PDS_PRIVATE_TIPS_FILE, $tips);
                 pds_publish_public_tips($tips);
-                $flashSuccess = 'Instructor tip "' . htmlspecialchars($tipId, ENT_QUOTES, 'UTF-8') . '" saved and published to data/public-tips.json.';
+                pds_redirect_with_flash('index.php?tab=tips', 'Instructor tip "' . htmlspecialchars($tipId, ENT_QUOTES, 'UTF-8') . '" saved and published to <code>data/public-tips.json</code>.');
             }
         }
 
-        // 4. Save Special Offers & Publish Public Snapshot (Primary-Key & Slug Protected)
+        // 4. Save Special Offers & Publish Public Snapshot
         if ($postAction === 'save_offer') {
             $activeTab   = 'offers';
             $rawOffers   = pds_read_json(PDS_PRIVATE_OFFERS_FILE, []);
@@ -606,7 +643,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             if ($name === '' || $headline === '') {
                 $flashError = 'Offer Internal Name and Main Headline are required.';
             } else {
-                // Enforce unique public URL slug across all OTHER offers
                 $slugCollision = false;
                 foreach ($offers as $existing) {
                     if ($existing['id'] === $slug && $existing['uid'] !== $origUid) {
@@ -618,7 +654,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
                 if ($slugCollision) {
                     $flashError = 'Duplicate Offer URL Slug <code>' . htmlspecialchars($slug, ENT_QUOTES, 'UTF-8') . '</code> — another offer already uses this ID. Choose a unique slug to prevent overwriting.';
                 } else {
-                    // Build multi-CTA buttons array
                     $btnLabels = (array)($_POST['btn_label'] ?? []);
                     $btnInsts  = (array)($_POST['btn_instructor'] ?? []);
                     $btnStyles = (array)($_POST['btn_style'] ?? []);
@@ -678,9 +713,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
                     if (pds_write_json_atomic(PDS_PRIVATE_OFFERS_FILE, $offers)) {
                         pds_publish_public_offers($offers);
                         $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
-                        $flashSuccess = $updated
+                        $msg = $updated
                             ? "Updated offer <strong>{$safeName}</strong> (<code>{$slug}</code>) and published to <code>data/public-offers.json</code>."
                             : "Created new offer <strong>{$safeName}</strong> (<code>{$slug}</code>) and published to <code>data/public-offers.json</code>.";
+                        pds_redirect_with_flash('index.php?tab=offers', $msg);
                     } else {
                         $flashError = 'Failed to write <code>admin/data/offers.json</code>. Check file permissions.';
                     }
@@ -706,7 +742,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
 
             if (pds_write_json_atomic(PDS_PRIVATE_OFFERS_FILE, $offers)) {
                 pds_publish_public_offers($offers);
-                $flashSuccess = 'Offer live status updated and published to <code>data/public-offers.json</code>.';
+                pds_redirect_with_flash('index.php?tab=offers', 'Offer live status updated and published to <code>data/public-offers.json</code>.');
             } else {
                 $flashError = 'Failed to update offer status.';
             }
@@ -724,7 +760,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
 
             if (count($offers) < $before && pds_write_json_atomic(PDS_PRIVATE_OFFERS_FILE, $offers)) {
                 pds_publish_public_offers($offers);
-                $flashSuccess = 'Offer deleted and <code>data/public-offers.json</code> updated.';
+                pds_redirect_with_flash('index.php?tab=offers', 'Offer deleted and <code>data/public-offers.json</code> updated.');
             } else {
                 $flashError = 'Could not delete the selected offer.';
             }
@@ -825,7 +861,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             }
         }
 
-        // 7. Save Global Pupil Reviews Settings (Rating, Stars, Count Override, Per Page, Badge Toggle)
+        // 7. Save Global Pupil Reviews Settings
         if ($postAction === 'save_reviews_settings') {
             $activeTab = 'reviews';
             $ratingRaw = trim((string)($_POST['rating'] ?? '5.0'));
@@ -842,7 +878,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             $reviewsData['googleProfileUrl']    = trim((string)($_POST['googleProfileUrl'] ?? 'https://www.google.com/search?q=Peebles+Driving+School'));
 
             if (pds_write_json_atomic(PDS_PRIVATE_REVIEWS_FILE, $reviewsData) && pds_publish_public_reviews($reviewsData)) {
-                $flashSuccess = 'Review rating &amp; hero badge settings saved and published to <code>js/reviews.js</code>.';
+                pds_redirect_with_flash('index.php?tab=reviews', 'Review rating &amp; hero badge settings saved and published to <code>js/reviews.js</code>.');
             } else {
                 $flashError = 'Failed to write <code>admin/data/reviews.json</code> or <code>js/reviews.js</code>. Check file permissions.';
             }
@@ -882,9 +918,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
                     }
                 }
                 if (!$updated) {
-                    // Prepend newest reviews to the top of items[]
                     array_unshift($reviewsData['items'], $record);
-                    // Keep total Google review count in sync when an override number is active
                     if (isset($reviewsData['reviewCountOverride']) && is_int($reviewsData['reviewCountOverride'])) {
                         $reviewsData['reviewCountOverride']++;
                     }
@@ -892,9 +926,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
 
                 if (pds_write_json_atomic(PDS_PRIVATE_REVIEWS_FILE, $reviewsData) && pds_publish_public_reviews($reviewsData)) {
                     $safeAuthor = htmlspecialchars($author, ENT_QUOTES, 'UTF-8');
-                    $flashSuccess = $updated
+                    $msg = $updated
                         ? "Updated review from <strong>{$safeAuthor}</strong> and published to <code>js/reviews.js</code>."
                         : "Added new review from <strong>{$safeAuthor}</strong> to the top of the list and published to <code>js/reviews.js</code>.";
+                    pds_redirect_with_flash('index.php?tab=reviews', $msg);
                 } else {
                     $flashError = 'Could not save review to <code>js/reviews.js</code> — check file permissions.';
                 }
@@ -917,7 +952,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
                         $items[$idx] = $tmp;
                         $reviewsData['items'] = array_values($items);
                         if (pds_write_json_atomic(PDS_PRIVATE_REVIEWS_FILE, $reviewsData) && pds_publish_public_reviews($reviewsData)) {
-                            $flashSuccess = 'Review order updated and published to <code>js/reviews.js</code>.';
+                            pds_redirect_with_flash('index.php?tab=reviews', 'Review order updated and published to <code>js/reviews.js</code>.');
                         } else {
                             $flashError = 'Failed to update review order.';
                         }
@@ -938,9 +973,182 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             ));
 
             if (count($reviewsData['items']) < $before && pds_write_json_atomic(PDS_PRIVATE_REVIEWS_FILE, $reviewsData) && pds_publish_public_reviews($reviewsData)) {
-                $flashSuccess = 'Pupil review deleted and <code>js/reviews.js</code> updated.';
+                pds_redirect_with_flash('index.php?tab=reviews', 'Pupil review deleted and <code>js/reviews.js</code> updated.');
             } else {
                 $flashError = 'Could not delete the selected review.';
+            }
+        }
+
+        // 11. Save Standard Hourly Rate & Services Page Intro
+        if ($postAction === 'save_rate_intro') {
+            $activeTab     = 'pricing';
+            $hourlyRate    = max(10, min(500, (int)($_POST['hourly_rate'] ?? 45)));
+            $servicesIntro = trim((string)($_POST['services_intro'] ?? ''));
+
+            if ($servicesIntro === '') {
+                $flashError = 'Please enter a Services Page Intro description before publishing.';
+            } else {
+                $siteConfig['hourlyRate']    = $hourlyRate;
+                $siteConfig['servicesIntro'] = $servicesIntro;
+
+                if (pds_save_site_config_all($privateSiteConfigFile, PDS_PUBLIC_SITE_CONFIG_FILE, $siteConfig)) {
+                    pds_redirect_with_flash('index.php?tab=pricing', 'Published default hourly rate (&pound;' . $hourlyRate . '/hr) and Services page description to <code>js/site-config.js</code>.');
+                } else {
+                    $flashError = 'Could not write <code>admin/data/site-config.json</code> or <code>js/site-config.js</code>.';
+                }
+            }
+        }
+
+        // 11b. Save Staged Coverage Areas / Postcodes
+        if ($postAction === 'save_pricing_areas') {
+            $activeTab = 'pricing';
+            $areasRaw  = (string)($_POST['coverage_areas'] ?? '');
+            $savedRaw  = (string)($_POST['saved_areas_pool'] ?? '');
+
+            $parseUniqueList = static function (string $raw): array {
+                $seen = [];
+                $out  = [];
+                foreach (preg_split('/[\r\n,]+/', $raw) as $item) {
+                    $clean = trim(preg_replace('/\s+/', ' ', (string)$item));
+                    if ($clean === '') continue;
+                    $key = function_exists('mb_strtolower') ? mb_strtolower($clean, 'UTF-8') : strtolower($clean);
+                    if (!isset($seen[$key])) {
+                        $seen[$key] = true;
+                        $out[] = $clean;
+                    }
+                }
+                return $out;
+            };
+
+            $liveAreas = $parseUniqueList($areasRaw);
+            $poolAreas = $parseUniqueList($savedRaw);
+
+            $poolKeys = [];
+            foreach ($poolAreas as $p) {
+                $poolKeys[function_exists('mb_strtolower') ? mb_strtolower($p, 'UTF-8') : strtolower($p)] = true;
+            }
+            foreach ($liveAreas as $la) {
+                $lk = function_exists('mb_strtolower') ? mb_strtolower($la, 'UTF-8') : strtolower($la);
+                if (!isset($poolKeys[$lk])) {
+                    $poolKeys[$lk] = true;
+                    $poolAreas[] = $la;
+                }
+            }
+
+            if (empty($liveAreas)) {
+                $flashError = 'Please keep at least one active coverage area/postcode before publishing.';
+            } else {
+                $siteConfig['areas']      = $liveAreas;
+                $siteConfig['savedAreas'] = $poolAreas;
+
+                if (pds_save_site_config_all($privateSiteConfigFile, PDS_PUBLIC_SITE_CONFIG_FILE, $siteConfig)) {
+                    pds_redirect_with_flash('index.php?tab=pricing', 'Published coverage areas/postcodes to <code>js/site-config.js</code>.');
+                } else {
+                    $flashError = 'Could not write <code>admin/data/site-config.json</code> or <code>js/site-config.js</code>.';
+                }
+            }
+        }
+
+        // 12. Add or Edit Service Offering (PRG redirects back to saved/closed state)
+        if ($postAction === 'save_service') {
+            $activeTab    = 'pricing';
+            $origId       = preg_replace('/[^a-zA-Z0-9_-]/', '', trim((string)($_POST['orig_service_id'] ?? '')));
+            $heading      = trim((string)($_POST['srv_heading'] ?? ''));
+            $pill         = trim((string)($_POST['srv_pill'] ?? ''));
+            $description  = trim((string)($_POST['srv_description'] ?? ''));
+            $price        = max(0, (float)($_POST['srv_price'] ?? 45));
+            $perHour      = !empty($_POST['srv_per_hour']);
+            $priceSuffix  = trim((string)($_POST['srv_price_suffix'] ?? ''));
+            $ctaText      = trim((string)($_POST['srv_cta_text'] ?? 'Enquire Now →'));
+            $instructorId = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim((string)($_POST['srv_instructor_id'] ?? ''))));
+            $whatsappText = trim((string)($_POST['srv_whatsapp_text'] ?? ''));
+            $active       = !empty($_POST['srv_active']);
+
+            $rawId = preg_replace('/[^a-zA-Z0-9_-]/', '', trim((string)($_POST['srv_id'] ?? '')));
+            if ($rawId === '' && $heading !== '') {
+                $rawId = lcfirst(str_replace(' ', '', ucwords(preg_replace('/[^a-zA-Z0-9]+/', ' ', $heading))));
+            }
+            $id = $origId !== '' ? $origId : ($rawId !== '' ? $rawId : ('srv_' . bin2hex(random_bytes(3))));
+
+            if ($heading === '' || $description === '') {
+                $flashError = 'Service Heading and Description are required.';
+            } else {
+                $record = [
+                    'id'           => $id,
+                    'active'       => $active,
+                    'pill'         => $pill,
+                    'heading'      => $heading,
+                    'description'  => $description,
+                    'price'        => (fmod($price, 1.0) === 0.0) ? (int)$price : $price,
+                    'perHour'      => $perHour,
+                    'priceSuffix'  => $perHour ? '' : $priceSuffix,
+                    'ctaText'      => $ctaText !== '' ? $ctaText : 'Enquire Now →',
+                    'instructorId' => $instructorId,
+                    'whatsappText' => $whatsappText,
+                ];
+
+                $updated = false;
+                foreach ($siteConfig['services'] as $idx => $existing) {
+                    if (($existing['id'] ?? '') === $id) {
+                        $siteConfig['services'][$idx] = $record;
+                        $updated = true;
+                        break;
+                    }
+                }
+                if (!$updated) {
+                    $siteConfig['services'][] = $record;
+                }
+
+                if (pds_save_site_config_all($privateSiteConfigFile, PDS_PUBLIC_SITE_CONFIG_FILE, $siteConfig)) {
+                    $safeH = htmlspecialchars($heading, ENT_QUOTES, 'UTF-8');
+                    $msg = $updated
+                        ? "Updated service <strong>{$safeH}</strong> and published to <code>js/site-config.js</code>."
+                        : "Added service <strong>{$safeH}</strong> and published to <code>js/site-config.js</code>.";
+                    pds_redirect_with_flash('index.php?tab=pricing', $msg);
+                } else {
+                    $flashError = 'Could not save service to <code>js/site-config.js</code>.';
+                }
+            }
+        }
+
+        // 13. Reorder Service Offering
+        if ($postAction === 'move_service') {
+            $activeTab = 'pricing';
+            $sid = trim((string)($_POST['service_id'] ?? ''));
+            $dir = (string)($_POST['direction'] ?? 'up');
+            $services = $siteConfig['services'];
+
+            foreach ($services as $idx => $srv) {
+                if (($srv['id'] ?? '') === $sid) {
+                    $swapIdx = ($dir === 'up') ? $idx - 1 : $idx + 1;
+                    if (isset($services[$swapIdx])) {
+                        $tmp = $services[$swapIdx];
+                        $services[$swapIdx] = $services[$idx];
+                        $services[$idx] = $tmp;
+                        $siteConfig['services'] = array_values($services);
+                        if (pds_save_site_config_all($privateSiteConfigFile, PDS_PUBLIC_SITE_CONFIG_FILE, $siteConfig)) {
+                            pds_redirect_with_flash('index.php?tab=pricing', 'Service display order updated and published to <code>js/site-config.js</code>.');
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        // 14. Delete Service Offering
+        if ($postAction === 'delete_service') {
+            $activeTab = 'pricing';
+            $sid = trim((string)($_POST['service_id'] ?? ''));
+            $before = count($siteConfig['services']);
+            $siteConfig['services'] = array_values(array_filter(
+                $siteConfig['services'],
+                static fn($s) => ($s['id'] ?? '') !== $sid
+            ));
+
+            if (count($siteConfig['services']) < $before && pds_save_site_config_all($privateSiteConfigFile, PDS_PUBLIC_SITE_CONFIG_FILE, $siteConfig)) {
+                pds_redirect_with_flash('index.php?tab=pricing', 'Service deleted and <code>js/site-config.js</code> updated.');
+            } else {
+                $flashError = 'Could not delete the selected service.';
             }
         }
     }
@@ -1007,11 +1215,15 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             </div>
             <div class="card card-accent-top">
                 <span class="eyebrow">Operations &amp; Analytics</span>
-                <h3>Instructors, Pricing &amp; Stats</h3>
-                <p><strong><?= count(array_filter($instructorsList, fn($i) => !empty($i['active']))) ?></strong> active instructors &bull; update rates, areas, or conversion funnels.</p>
+                <h3>Instructors, Services &amp; Stats</h3>
+                <p>
+                    <strong><?= count(array_filter($instructorsList, fn($i) => !empty($i['active']))) ?></strong> active instructors &bull;
+                    <strong><?= count($siteConfig['services']) ?></strong> services &bull;
+                    <strong><?= count($siteConfig['areas']) ?></strong> live areas
+                </p>
                 <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                     <a href="index.php?tab=instructors" class="btn btn-sm btn-sage">Instructors</a>
-                    <a href="pricing-areas.php" class="btn btn-sm btn-secondary">Pricing &amp; Areas</a>
+                    <a href="index.php?tab=pricing" class="btn btn-sm btn-secondary">Prices / Services &amp; Areas</a>
                     <a href="stats.php" class="btn btn-sm btn-secondary">Funnel Stats</a>
                 </div>
             </div>
@@ -1047,7 +1259,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             </div>
         </div>
 
-        <!-- 1. Global Rating & Hero Badge Settings -->
         <form method="post" class="card card-accent-top" style="margin-bottom:1.5rem;">
             <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
             <input type="hidden" name="tab" value="reviews">
@@ -1126,7 +1337,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Rating Settings</button>
         </form>
 
-        <!-- 2. Add / Edit Individual Pupil Review -->
         <?php if ($editReview !== null || $showNewReviewForm):
             $formRev = $editReview ?? [
                 'id'       => '',
@@ -1142,7 +1352,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                     <h3 style="margin:0;">
                         <?= $editReview ? 'Editing Review: ' . htmlspecialchars((string)$formRev['author'], ENT_QUOTES, 'UTF-8') : 'Add New Pupil Review' ?>
                     </h3>
-                    <a href="index.php?tab=reviews" class="btn btn-sm btn-secondary">Cancel</a>
+                    <a href="index.php?tab=reviews" class="btn btn-sm btn-secondary" data-unsaved-cancel="1">Cancel</a>
                 </div>
 
                 <form method="post">
@@ -1219,13 +1429,12 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 
                     <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                         <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Review</button>
-                        <a href="index.php?tab=reviews" class="btn btn-sm btn-secondary">Cancel</a>
+                        <a href="index.php?tab=reviews" class="btn btn-sm btn-secondary" data-unsaved-cancel="1">Cancel</a>
                     </div>
                 </form>
             </div>
         <?php endif; ?>
 
-        <!-- 3. Published Reviews Roster -->
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
                 <h3 style="margin:0;">Published Pupil Reviews (<?= count($reviewsData['items']) ?>)</h3>
@@ -1328,7 +1537,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
         </div>
 
         <div class="admin-theme-grid">
-            <!-- Left: Controlled Token Inputs -->
             <form id="themeForm" method="post" class="card card-accent-top">
                 <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
                 <input type="hidden" name="tab" value="theme">
@@ -1393,7 +1601,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                 </div>
             </form>
 
-            <!-- Right: Live Interactive Swatch Preview -->
             <aside class="admin-swatch-preview-wrap">
                 <div id="liveSwatchStage" class="admin-swatch-stage">
                     <div class="admin-swatch-header">
@@ -1435,70 +1642,31 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 
             const presets = {
                 borders: {
-                    bg_page: '#FAF8F5',
-                    bg_surface: '#FFFFFF',
-                    bg_tint: '#F2EDE4',
-                    card_bg_start: '#FFFFFF',
-                    card_bg_end: '#FAF7F2',
-                    card_gradient_angle: 165,
-                    text_main: '#2C2622',
-                    text_muted: '#5C534B',
-                    brand_brown: '#4A3728',
-                    brand_brown_dark: '#33251B',
-                    brand_sage: '#4D6B53',
-                    brand_sage_dark: '#39523E',
-                    brand_sage_light: '#EBF0EC',
-                    brand_terracotta: '#B85D3B',
-                    brand_terracotta_dk: '#96482B',
-                    border_subtle: '#E2DAD0',
-                    radius_md: 10,
-                    radius_lg: 14,
-                    accent_border_width: 4,
-                    font_size_base: 16
+                    bg_page: '#FAF8F5', bg_surface: '#FFFFFF', bg_tint: '#F2EDE4',
+                    card_bg_start: '#FFFFFF', card_bg_end: '#FAF7F2', card_gradient_angle: 165,
+                    text_main: '#2C2622', text_muted: '#5C534B',
+                    brand_brown: '#4A3728', brand_brown_dark: '#33251B',
+                    brand_sage: '#4D6B53', brand_sage_dark: '#39523E', brand_sage_light: '#EBF0EC',
+                    brand_terracotta: '#B85D3B', brand_terracotta_dk: '#96482B',
+                    border_subtle: '#E2DAD0', radius_md: 10, radius_lg: 14, accent_border_width: 4, font_size_base: 16
                 },
                 tweed: {
-                    bg_page: '#F5F7F6',
-                    bg_surface: '#FFFFFF',
-                    bg_tint: '#E8EEEB',
-                    card_bg_start: '#FFFFFF',
-                    card_bg_end: '#F2F6F4',
-                    card_gradient_angle: 165,
-                    text_main: '#1F2A26',
-                    text_muted: '#4B5B55',
-                    brand_brown: '#2B3E38',
-                    brand_brown_dark: '#1D2B27',
-                    brand_sage: '#3E6B5C',
-                    brand_sage_dark: '#2D5044',
-                    brand_sage_light: '#E3EFEA',
-                    brand_terracotta: '#C05A36',
-                    brand_terracotta_dk: '#9B4527',
-                    border_subtle: '#D3DFDA',
-                    radius_md: 10,
-                    radius_lg: 14,
-                    accent_border_width: 4,
-                    font_size_base: 16
+                    bg_page: '#F5F7F6', bg_surface: '#FFFFFF', bg_tint: '#E8EEEB',
+                    card_bg_start: '#FFFFFF', card_bg_end: '#F2F6F4', card_gradient_angle: 165,
+                    text_main: '#1F2A26', text_muted: '#4B5B55',
+                    brand_brown: '#2B3E38', brand_brown_dark: '#1D2B27',
+                    brand_sage: '#3E6B5C', brand_sage_dark: '#2D5044', brand_sage_light: '#E3EFEA',
+                    brand_terracotta: '#C05A36', brand_terracotta_dk: '#9B4527',
+                    border_subtle: '#D3DFDA', radius_md: 10, radius_lg: 14, accent_border_width: 4, font_size_base: 16
                 },
                 warm: {
-                    bg_page: '#FBF7F2',
-                    bg_surface: '#FFFDFB',
-                    bg_tint: '#F3EAE0',
-                    card_bg_start: '#FFFDFB',
-                    card_bg_end: '#F7EFE6',
-                    card_gradient_angle: 160,
-                    text_main: '#2E241E',
-                    text_muted: '#635347',
-                    brand_brown: '#563B28',
-                    brand_brown_dark: '#3C281A',
-                    brand_sage: '#556B4E',
-                    brand_sage_dark: '#3F5139',
-                    brand_sage_light: '#ECF0E8',
-                    brand_terracotta: '#B85332',
-                    brand_terracotta_dk: '#943F23',
-                    border_subtle: '#E5D8CA',
-                    radius_md: 12,
-                    radius_lg: 16,
-                    accent_border_width: 4,
-                    font_size_base: 16
+                    bg_page: '#FBF7F2', bg_surface: '#FFFDFB', bg_tint: '#F3EAE0',
+                    card_bg_start: '#FFFDFB', card_bg_end: '#F7EFE6', card_gradient_angle: 160,
+                    text_main: '#2E241E', text_muted: '#635347',
+                    brand_brown: '#563B28', brand_brown_dark: '#3C281A',
+                    brand_sage: '#556B4E', brand_sage_dark: '#3F5139', brand_sage_light: '#ECF0E8',
+                    brand_terracotta: '#B85332', brand_terracotta_dk: '#943F23',
+                    border_subtle: '#E5D8CA', radius_md: 12, radius_lg: 16, accent_border_width: 4, font_size_base: 16
                 }
             };
 
@@ -1534,6 +1702,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                         if (input) input.value = v;
                     });
                     syncPreview();
+                    form.dispatchEvent(new Event('change', { bubbles: true }));
                 });
             });
 
@@ -1647,7 +1816,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             </div>
         </div>
 
-        <!-- 1. Current Offers Roster (2-Column Locked Rail Cards) -->
         <div style="display:flex; flex-direction:column; gap:1rem; margin-bottom:1.5rem;">
             <?php if (empty($normalisedOffers)): ?>
                 <div class="card text-muted">No offers found in <code>admin/data/offers.json</code>.</div>
@@ -1658,36 +1826,22 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                     $isExpired   = ($off['expiryDate'] !== '' && $off['expiryDate'] < $todayIso);
                     $isScheduled = ($off['startDate'] !== '' && $off['startDate'] > $todayIso);
                     if (!$off['active']) {
-                        $statusLabel = 'Paused';
-                        $statusBg    = '#f3f4f6';
-                        $statusColor = '#4b5563';
-                        $dotColor    = '#9ca3af';
+                        $statusLabel = 'Paused'; $statusBg = '#f3f4f6'; $statusColor = '#4b5563'; $dotColor = '#9ca3af';
                     } elseif ($isExpired) {
-                        $statusLabel = 'Expired';
-                        $statusBg    = '#fef2f2';
-                        $statusColor = '#991b1b';
-                        $dotColor    = '#dc2626';
+                        $statusLabel = 'Expired'; $statusBg = '#fef2f2'; $statusColor = '#991b1b'; $dotColor = '#dc2626';
                     } elseif ($isScheduled) {
-                        $statusLabel = 'Scheduled';
-                        $statusBg    = '#fffbeb';
-                        $statusColor = '#92400e';
-                        $dotColor    = '#d97706';
+                        $statusLabel = 'Scheduled'; $statusBg = '#fffbeb'; $statusColor = '#92400e'; $dotColor = '#d97706';
                     } else {
-                        $statusLabel = 'Live on Site';
-                        $statusBg    = '#ebf0ec';
-                        $statusColor = '#2f5939';
-                        $dotColor    = '#3f7a4d';
+                        $statusLabel = 'Live on Site'; $statusBg = '#ebf0ec'; $statusColor = '#2f5939'; $dotColor = '#3f7a4d';
                     }
 
                     $startFmt = $off['startDate'] !== '' ? date('d M Y', strtotime($off['startDate'])) : 'Now';
                     $endFmt   = $off['expiryDate'] !== '' ? date('d M Y', strtotime($off['expiryDate'])) : 'No expiry';
 
-                    // Strip emojis/punctuation when checking if badge duplicates the offer name
                     $cleanBadge = preg_replace('/[^a-z0-9]/i', '', $off['badge']);
                     $cleanName  = preg_replace('/[^a-z0-9]/i', '', $off['name']);
                 ?>
                     <article class="card" style="display:grid; grid-template-columns: minmax(0, 1fr) auto; align-items:start; gap:1.5rem; padding:1.2rem 1.35rem; margin:0; opacity:<?= $off['active'] ? '1' : '0.78' ?>;">
-                        <!-- Left Rail: Meta Badges + Offer Copy -->
                         <div>
                             <div style="display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
                                 <span style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.2rem 0.65rem; border-radius:999px; font-size:0.78rem; font-weight:700; background:<?= $statusBg ?>; color:<?= $statusColor ?>;">
@@ -1719,9 +1873,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                             <?php endif; ?>
                         </div>
 
-                        <!-- Right Rail: Action Buttons -> Date Range -> Vertically Stacked CTAs -->
                         <div style="display:flex; flex-direction:column; align-items:flex-end; justify-content:flex-start; text-align:right; gap:0.55rem;">
-                            <!-- 1. Top-Right Action Buttons -->
                             <div style="display:flex; align-items:center; justify-content:flex-end; gap:0.45rem;">
                                 <a href="index.php?tab=offers&amp;edit_offer=<?= urlencode($off['uid']) ?>#offerEditorCard"
                                    class="btn btn-sm btn-secondary"
@@ -1745,12 +1897,10 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                 </form>
                             </div>
 
-                            <!-- 2. Active Window Directly Below Buttons -->
                             <div class="text-muted" style="font-size:0.82rem; white-space:nowrap;">
                                 <strong>Active Window:</strong> <?= htmlspecialchars($startFmt, ENT_QUOTES, 'UTF-8') ?> &rarr; <?= htmlspecialchars($endFmt, ENT_QUOTES, 'UTF-8') ?>
                             </div>
 
-                            <!-- 3. Vertically Stacked Right-Aligned Claim CTAs -->
                             <?php if (!empty($off['buttons'])): ?>
                                 <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.35rem; margin-top:0.1rem;">
                                     <?php foreach ($off['buttons'] as $b): ?>
@@ -1767,7 +1917,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             <?php endif; ?>
         </div>
 
-        <!-- 2. Create / Edit Offer Form -->
         <?php if ($editOffer !== null || $showNewOfferForm):
             $formOffer = $editOffer ?? [
                 'uid'        => '',
@@ -1797,7 +1946,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                     <h3 style="margin:0;">
                         <?= $editOffer ? 'Editing Offer: ' . htmlspecialchars($formOffer['name'], ENT_QUOTES, 'UTF-8') : 'Create New Special Offer' ?>
                     </h3>
-                    <a href="index.php?tab=offers" class="btn btn-sm btn-secondary">Cancel</a>
+                    <a href="index.php?tab=offers" class="btn btn-sm btn-secondary" data-unsaved-cancel="1">Cancel</a>
                 </div>
 
                 <form method="post">
@@ -1888,7 +2037,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                   placeholder="Detailed breakdown shown when the pupil expands the offer card..."><?= htmlspecialchars($formOffer['moreText'], ENT_QUOTES, 'UTF-8') ?></textarea>
                     </div>
 
-                    <!-- Dynamic CTA Buttons -->
                     <div class="form-group">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
                             <label style="margin:0;">Claim CTA Buttons (routes to Contact Form with instructor &amp; offer pre-selected)</label>
@@ -1905,7 +2053,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                         <?php foreach ($instructorsList as $inst): ?>
                                             <option value="<?= htmlspecialchars($inst['id'], ENT_QUOTES, 'UTF-8') ?>"
                                                 <?= ($btn['instructor'] ?? '') === $inst['id'] ? 'selected' : '' ?>>
-                                                <?= htmlspecialchars($inst['fullName'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($inst['id'], ENT_QUOTES, 'UTF-8') ?>)
+                                                <?= htmlspecialchars($inst['name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($inst['id'], ENT_QUOTES, 'UTF-8') ?>)
                                             </option>
                                         <?php endforeach; ?>
                                     </select>
@@ -1935,7 +2083,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 
                     <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                         <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Offer</button>
-                        <a href="index.php?tab=offers" class="btn btn-sm btn-secondary">Cancel</a>
+                        <a href="index.php?tab=offers" class="btn btn-sm btn-secondary" data-unsaved-cancel="1">Cancel</a>
                     </div>
                 </form>
             </div>
@@ -1952,6 +2100,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                     const clone = firstRow.cloneNode(true);
                     clone.querySelector('input[name="btn_label[]"]').value = '';
                     container.appendChild(clone);
+                    container.dispatchEvent(new Event('change', { bubbles: true }));
                 });
 
                 container.addEventListener('click', function (e) {
@@ -1962,6 +2111,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                         } else {
                             rows[0].querySelector('input[name="btn_label[]"]').value = '';
                         }
+                        container.dispatchEvent(new Event('change', { bubbles: true }));
                     }
                 });
             })();
@@ -1980,7 +2130,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             </div>
         </div>
 
-        <!-- 1. Current Instructor Roster -->
         <div style="display:flex; flex-direction:column; gap:1rem; margin-bottom:1.5rem;">
             <?php if (empty($instructorsList)): ?>
                 <div class="card text-muted">No instructors loaded from <code>admin/data/instructors.json</code> or <code>js/instructors.js</code>.</div>
@@ -2036,8 +2185,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                     </button>
                                 </form>
                             </div>
-                            <div class="text-muted" style="font-size:0.82rem; white-space:nowrap;">
-                                <div class="text-muted" style="font-size:0.82rem; white-space:nowrap; display:inline-flex; align-items:center; gap:0.35rem;">
+                            <div class="text-muted" style="font-size:0.82rem; white-space:nowrap; display:inline-flex; align-items:center; gap:0.35rem;">
                                 <strong>Tel:</strong> <?= htmlspecialchars($inst['phone'], ENT_QUOTES, 'UTF-8') ?>
                                 &nbsp;&bull;&nbsp;
                                 <span style="display:inline-flex; align-items:center; gap:0.25rem;" title="WhatsApp Number">
@@ -2047,14 +2195,12 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                     <code>+<?= htmlspecialchars($inst['whatsapp'], ENT_QUOTES, 'UTF-8') ?></code>
                                 </span>
                             </div>
-                            </div>
                         </div>
                     </article>
                 <?php endforeach; ?>
             <?php endif; ?>
         </div>
 
-        <!-- 2. Add / Edit Instructor Form -->
         <div class="card card-accent-top" id="instructorFormCard">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; padding-bottom:0.85rem; margin-bottom:1.15rem; border-bottom:1px solid var(--border-subtle);">
                 <h3 id="instFormHeading" style="margin:0;">Add New Instructor (Joiner)</h3>
@@ -2157,6 +2303,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             document.getElementById('inst_active').checked = Boolean(inst.active);
 
             heading.textContent = 'Editing Instructor: ' + (inst.name || inst.id);
+            if (window.PDSAdminDirty) window.PDSAdminDirty.resetSnapshots();
             document.getElementById('instructorFormCard').scrollIntoView({ behavior: 'smooth' });
         }
 
@@ -2169,16 +2316,611 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 
         if (resetBtn) {
             resetBtn.addEventListener('click', function () {
+                if (window.PDSAdminDirty && window.PDSAdminDirty.hasUnsavedChanges()) {
+                    if (!confirm('You have unsaved changes to this instructor. Leave and discard changes?')) {
+                        return;
+                    }
+                }
                 form.reset();
                 origInput.value = '';
                 idInput.readOnly = false;
                 idInput.style.background = '';
                 idInput.style.cursor = '';
                 heading.textContent = 'Add New Instructor (Joiner)';
+                if (window.PDSAdminDirty) window.PDSAdminDirty.resetSnapshots();
             });
         }
     })();
     </script>
+
+<?php elseif ($activeTab === 'pricing'): ?>
+    <?php
+    $btnUniform = 'display:inline-flex; align-items:center; justify-content:center; height:32px; padding:0 0.85rem; line-height:1; box-sizing:border-box; margin:0;';
+    $editService = null;
+    if (isset($_GET['edit_service'])) {
+        $targetSid = (string)$_GET['edit_service'];
+        foreach ($siteConfig['services'] as $s) {
+            if (($s['id'] ?? '') === $targetSid) {
+                $editService = $s;
+                break;
+            }
+        }
+    }
+    $showNewServiceForm = isset($_GET['new_service']);
+    ?>
+    <section class="admin-section">
+        <div class="admin-section-head">
+            <div>
+                <span class="eyebrow">Services, Pricing &amp; Coverage</span>
+                <h1>Services, Pricing &amp; Coverage Areas</h1>
+                <p class="text-muted">Master configuration stored in <code>admin/data/site-config.json</code> and published atomically to <code>js/site-config.js</code> (powers <code>services.html</code>, <code>index.html</code>, and <code>contact-us.html</code>).</p>
+            </div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <?php if (!$showNewServiceForm && !$editService): ?>
+                    <a href="index.php?tab=pricing&amp;new_service=1#serviceEditorCard" class="btn btn-sm btn-primary">+ Add Service</a>
+                <?php endif; ?>
+                <a href="../services.html" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">Preview Services Page &#8599;</a>
+            </div>
+        </div>
+
+        <!-- PART 1 (TOP): DEFAULT HOURLY LESSON RATE & SERVICES PAGE DESCRIPTION -->
+        <form method="post" class="card card-accent-top" id="rateIntroForm" style="margin-bottom:1.5rem;">
+            <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+            <input type="hidden" name="tab" value="pricing">
+            <input type="hidden" name="action" value="save_rate_intro">
+
+            <h2 style="margin-bottom:0.85rem;">1. Default Lesson Price &amp; Services Page Description</h2>
+
+            <div class="grid-2" style="align-items:start;">
+                <div class="form-group">
+                    <div class="admin-label-row">
+                        <label for="hourly_rate">Default Lesson Price (&pound; / hr) *</label>
+                        <span class="admin-tip-badge" tabindex="0" data-tip="Used across the Manual vs. Electric Automatic helper banner on services.html and Terms of Business test-day car hire calculation (2x hourly rate).">?</span>
+                    </div>
+                    <input type="number" class="form-control" id="hourly_rate" name="hourly_rate" min="10" max="500" step="1"
+                           value="<?= (int)$siteConfig['hourlyRate'] ?>" required>
+                    <small class="text-muted" style="display:block; margin-top:0.35rem;">Updates the <code>£<?= (int)$siteConfig['hourlyRate'] ?>/hr</code> helper banner and 2&times; test-day hire figure automatically.</small>
+                </div>
+
+                <div class="form-group">
+                    <div class="admin-label-row">
+                        <label for="services_intro">Services Page Intro Description (<code>services.html</code>) *</label>
+                        <span class="admin-tip-badge" tabindex="0" data-tip="Injected directly into the top hero banner beneath 'Our Driving Services' on services.html.">?</span>
+                    </div>
+                    <textarea class="form-control" id="services_intro" name="services_intro" rows="3" required
+                              placeholder="From your very first lesson to mock tests, refresher coaching..."><?= htmlspecialchars((string)$siteConfig['servicesIntro'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                </div>
+            </div>
+
+            <div style="margin-top:0.5rem;">
+                <button type="submit" class="btn btn-primary btn-sm">Publish Default Price &amp; Services Description</button>
+            </div>
+        </form>
+
+        <!-- PART 2: DRIVING SERVICES & PRICING ROSTER -->
+        <div class="card card-accent-top" style="margin-bottom:1.5rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+                <div>
+                    <h2 style="margin:0;">2. Driving Services &amp; Pricing Cards (<?= count($siteConfig['services']) ?>)</h2>
+                    <p class="text-muted" style="margin:0.2rem 0 0 0; font-size:0.88rem;">Configure individual service cards shown on <code>services.html</code>, pricing units (hourly vs. fixed), and pre-filled <code>contact-us.html</code> / WhatsApp CTAs.</p>
+                </div>
+                <?php if (!$showNewServiceForm && !$editService): ?>
+                    <a href="index.php?tab=pricing&amp;new_service=1#serviceEditorCard" class="btn btn-sm btn-sage">+ Add Service</a>
+                <?php endif; ?>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:0.85rem;">
+                <?php $totalServices = count($siteConfig['services']); ?>
+                <?php foreach ($siteConfig['services'] as $idx => $srv):
+                    $sid       = (string)($srv['id'] ?? '');
+                    $isActive  = !empty($srv['active']);
+                    $isHourly  = !empty($srv['perHour']);
+                    $priceText = '&pound;' . htmlspecialchars((string)$srv['price'], ENT_QUOTES, 'UTF-8')
+                               . ($isHourly ? ' / hr' : (!empty($srv['priceSuffix']) ? ' ' . htmlspecialchars((string)$srv['priceSuffix'], ENT_QUOTES, 'UTF-8') : ''));
+                    $instLabel = 'Customer chooses';
+                    if (!empty($srv['instructorId'])) {
+                        foreach ($instructorsList as $inst) {
+                            if ($inst['id'] === $srv['instructorId']) {
+                                $instLabel = $inst['name'];
+                                break;
+                            }
+                        }
+                    }
+                ?>
+                    <article style="display:grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items:start; gap:1rem; padding:1rem 1.15rem; background:var(--bg-page); border:1px solid var(--border-subtle); border-radius:var(--radius-md); opacity:<?= $isActive ? '1' : '0.68' ?>;">
+                        <div style="display:flex; flex-direction:column; gap:0.25rem; align-items:center;">
+                            <strong style="font-size:0.82rem; color:var(--text-muted);">#<?= $idx + 1 ?></strong>
+                            <?php if ($idx > 0): ?>
+                                <form method="post" style="margin:0;">
+                                    <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+                                    <input type="hidden" name="tab" value="pricing">
+                                    <input type="hidden" name="action" value="move_service">
+                                    <input type="hidden" name="service_id" value="<?= htmlspecialchars($sid, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="direction" value="up">
+                                    <button type="submit" class="btn btn-sm btn-secondary" style="padding:0.15rem 0.45rem;" title="Move up">&uarr;</button>
+                                </form>
+                            <?php endif; ?>
+                            <?php if ($idx < $totalServices - 1): ?>
+                                <form method="post" style="margin:0;">
+                                    <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+                                    <input type="hidden" name="tab" value="pricing">
+                                    <input type="hidden" name="action" value="move_service">
+                                    <input type="hidden" name="service_id" value="<?= htmlspecialchars($sid, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="direction" value="down">
+                                    <button type="submit" class="btn btn-sm btn-secondary" style="padding:0.15rem 0.45rem;" title="Move down">&darr;</button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+
+                        <div>
+                            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.4rem;">
+                                <?php if (!empty($srv['pill'])): ?>
+                                    <span class="area-tag" style="font-size:0.75rem; margin:0;"><?= htmlspecialchars((string)$srv['pill'], ENT_QUOTES, 'UTF-8') ?></span>
+                                <?php endif; ?>
+                                <span style="font-size:0.8rem; font-weight:700; padding:0.18rem 0.6rem; border-radius:999px; background:#ebf0ec; color:#2f5939;">
+                                    <?= $priceText ?>
+                                </span>
+                                <?php if (!$isActive): ?>
+                                    <span style="font-size:0.75rem; font-weight:700; padding:0.18rem 0.55rem; border-radius:999px; background:#f3f4f6; color:#4b5563;">Hidden</span>
+                                <?php endif; ?>
+                                <code style="font-size:0.75rem; color:var(--text-muted);">id: <?= htmlspecialchars($sid, ENT_QUOTES, 'UTF-8') ?></code>
+                            </div>
+
+                            <h3 style="font-size:1.05rem; margin:0 0 0.25rem 0;"><?= htmlspecialchars((string)$srv['heading'], ENT_QUOTES, 'UTF-8') ?></h3>
+                            <p class="text-muted" style="margin:0 0 0.45rem 0; font-size:0.86rem; line-height:1.45;">
+                                <?= htmlspecialchars(pds_truncate_text((string)$srv['description'], 175), ENT_QUOTES, 'UTF-8') ?>
+                            </p>
+                            <div style="font-size:0.8rem; color:var(--brand-sage-dark);">
+                                <strong>CTA:</strong> &ldquo;<?= htmlspecialchars((string)$srv['ctaText'], ENT_QUOTES, 'UTF-8') ?>&rdquo;
+                                &nbsp;&bull;&nbsp;
+                                <strong>Default Instructor:</strong> <?= htmlspecialchars($instLabel, ENT_QUOTES, 'UTF-8') ?>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                            <a href="index.php?tab=pricing&amp;edit_service=<?= urlencode($sid) ?>#serviceEditorCard" class="btn btn-sm btn-secondary" style="<?= $btnUniform ?>">Edit</a>
+                            <form method="post" style="margin:0;" onsubmit="return confirm('Delete service &quot;<?= htmlspecialchars(addslashes((string)$srv['heading']), ENT_QUOTES, 'UTF-8') ?>&quot;?');">
+                                <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+                                <input type="hidden" name="tab" value="pricing">
+                                <input type="hidden" name="action" value="delete_service">
+                                <input type="hidden" name="service_id" value="<?= htmlspecialchars($sid, ENT_QUOTES, 'UTF-8') ?>">
+                                <button type="submit" class="btn btn-sm btn-secondary" style="<?= $btnUniform ?> color:#a63232;">Delete</button>
+                            </form>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        </div>
+
+        <!-- Add / Edit Service Editor (Closes automatically upon publish via PRG redirect) -->
+        <?php if ($editService !== null || $showNewServiceForm):
+            $formSrv = $editService ?? [
+                'id'           => '',
+                'active'       => true,
+                'pill'         => '',
+                'heading'      => '',
+                'description'  => '',
+                'price'        => (int)$siteConfig['hourlyRate'],
+                'perHour'      => true,
+                'priceSuffix'  => '',
+                'ctaText'      => 'Book Lessons →',
+                'instructorId' => '',
+                'whatsappText' => '',
+            ];
+        ?>
+            <div class="card card-accent-top" id="serviceEditorCard" style="margin-bottom:1.5rem; border:2px solid var(--brand-sage);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+                    <h3 style="margin:0;">
+                        <?= $editService ? 'Editing Service: ' . htmlspecialchars((string)$formSrv['heading'], ENT_QUOTES, 'UTF-8') : 'Add New Service Offering' ?>
+                    </h3>
+                    <a href="index.php?tab=pricing" class="btn btn-sm btn-secondary" data-unsaved-cancel="1">Cancel</a>
+                </div>
+
+                <form method="post" id="serviceEditorForm">
+                    <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+                    <input type="hidden" name="tab" value="pricing">
+                    <input type="hidden" name="action" value="save_service">
+                    <input type="hidden" name="orig_service_id" value="<?= htmlspecialchars((string)($formSrv['id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+
+                    <div class="grid-3">
+                        <div class="form-group">
+                            <label for="srv_heading">Service Heading *</label>
+                            <input type="text" id="srv_heading" name="srv_heading" class="form-control" required
+                                   value="<?= htmlspecialchars((string)$formSrv['heading'], ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="e.g. Pass Plus">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="srv_pill">Visual Pill / Eyebrow Text</label>
+                            <input type="text" id="srv_pill" name="srv_pill" class="form-control"
+                                   value="<?= htmlspecialchars((string)$formSrv['pill'], ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="e.g. DVSA Registered Scheme">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="srv_id">Service Key / Anchor ID</label>
+                            <input type="text" id="srv_id" name="srv_id" class="form-control"
+                                   <?= $editService ? 'readonly style="background:#f3f4f6; cursor:not-allowed;"' : '' ?>
+                                   value="<?= htmlspecialchars((string)$formSrv['id'], ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="Auto-generated if blank">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="srv_description">Service Description *</label>
+                        <textarea id="srv_description" name="srv_description" class="form-control" rows="4" required
+                                  placeholder="Describe what is included in this service..."><?= htmlspecialchars((string)$formSrv['description'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                    </div>
+
+                    <div class="grid-3">
+                        <div class="form-group">
+                            <label for="srv_price">Price (&pound;) *</label>
+                            <input type="number" id="srv_price" name="srv_price" class="form-control" min="0" step="0.5" required
+                                   value="<?= htmlspecialchars((string)$formSrv['price'], ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+
+                        <div class="form-group">
+                            <label style="display:inline-flex; align-items:center; gap:0.5rem; margin-top:2rem; cursor:pointer; font-weight:600;">
+                                <input type="checkbox" id="srv_per_hour" name="srv_per_hour" value="1" <?= !empty($formSrv['perHour']) ? 'checked' : '' ?>>
+                                Price is per hour (<code>/ hr</code>)
+                            </label>
+                            <small class="text-muted" style="display:block; margin-top:0.2rem;">Untick for fixed-price courses (e.g. Pass Plus).</small>
+                        </div>
+
+                        <div class="form-group" id="srvSuffixGroup" style="<?= !empty($formSrv['perHour']) ? 'opacity:0.5;' : '' ?>">
+                            <label for="srv_price_suffix">Fixed-Price Label (optional)</label>
+                            <input type="text" id="srv_price_suffix" name="srv_price_suffix" class="form-control"
+                                   value="<?= htmlspecialchars((string)($formSrv['priceSuffix'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="e.g. full course">
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label for="srv_cta_text">CTA Button Text *</label>
+                            <input type="text" id="srv_cta_text" name="srv_cta_text" class="form-control" required
+                                   value="<?= htmlspecialchars((string)$formSrv['ctaText'], ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="e.g. Enquire About Pass Plus →">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="srv_instructor_id">Default Instructor on Contact Form</label>
+                            <select id="srv_instructor_id" name="srv_instructor_id" class="form-control">
+                                <option value="" <?= ($formSrv['instructorId'] ?? '') === '' ? 'selected' : '' ?>>Leave blank (customer chooses from drop-down)</option>
+                                <?php foreach ($instructorsList as $inst): ?>
+                                    <option value="<?= htmlspecialchars($inst['id'], ENT_QUOTES, 'UTF-8') ?>"
+                                        <?= ($formSrv['instructorId'] ?? '') === $inst['id'] ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($inst['name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($inst['gearbox'], ENT_QUOTES, 'UTF-8') ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="srv_whatsapp_text">Pre-filled WhatsApp &amp; Enquiry Message</label>
+                        <input type="text" id="srv_whatsapp_text" name="srv_whatsapp_text" class="form-control"
+                               value="<?= htmlspecialchars((string)($formSrv['whatsappText'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                               placeholder="e.g. Hi, I'd like to enquire about Pass Plus with Peebles Driving School.">
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+                        <label style="display:inline-flex; align-items:center; gap:0.5rem; cursor:pointer; font-weight:600;">
+                            <input type="checkbox" name="srv_active" value="1" <?= !empty($formSrv['active']) ? 'checked' : '' ?>> Show on live <code>services.html</code>
+                        </label>
+                        <div style="display:flex; gap:0.5rem;">
+                            <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Service</button>
+                            <a href="index.php?tab=pricing" class="btn btn-sm btn-secondary" data-unsaved-cancel="1">Cancel</a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        <?php endif; ?>
+
+        <!-- PART 3: STAGED COVERAGE AREAS / POSTCODES -->
+        <form method="post" class="card card-accent-top" id="pricingAreasForm">
+            <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+            <input type="hidden" name="tab" value="pricing">
+            <input type="hidden" name="action" value="save_pricing_areas">
+            <input type="hidden" name="saved_areas_pool" id="saved_areas_pool" value="<?= htmlspecialchars(implode(', ', $siteConfig['savedAreas']), ENT_QUOTES, 'UTF-8') ?>">
+
+            <div class="admin-areas-header">
+                <div>
+                    <h2 class="admin-card-title" style="margin-bottom:0.25rem;">3. Local Areas / Postcodes</h2>
+                    <p class="admin-help-text">Drag pills or use arrows to set display order on <code>index.html</code>. Removing an active pill takes it off the live site while keeping it in the quick-toggle pool below; clicking <code>&times;</code> in the pool removes it permanently.</p>
+                </div>
+                <span class="eyebrow" id="areaCountBadge"><?= count($siteConfig['areas']) ?> active</span>
+            </div>
+
+            <div class="admin-area-editor" id="areaEditor">
+                <ul class="admin-area-pills" id="activeAreaList" aria-label="Live coverage areas and postcodes"></ul>
+
+                <div class="admin-area-add-row">
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="newAreaInput"
+                        placeholder="Add another coverage area"
+                        autocomplete="off"
+                    >
+                    <button type="button" class="btn btn-sage" id="addAreaBtn">Add Coverage Area</button>
+                </div>
+
+                <!-- Staged Quick-Toggle Pool -->
+                <div class="admin-area-presets">
+                    <span class="admin-nav-group-label">Quick Toggle Local Areas / Postcodes (click to toggle live status, or &times; to remove permanently):</span>
+                    <div class="admin-preset-chips" id="presetChips"></div>
+                </div>
+
+                <!-- Live Homepage Pill Preview -->
+                <div class="admin-area-preview">
+                    <span class="admin-nav-group-label">Live Homepage Pill Preview (<code>index.html</code>):</span>
+                    <div class="area-tags" id="liveAreaPreview"></div>
+                </div>
+            </div>
+
+            <div class="form-group admin-full-width" id="fallbackTextareaWrap">
+                <label for="coverage_areas">Live Local Areas / Postcodes (comma or newline separated)</label>
+                <textarea class="form-control" id="coverage_areas" name="coverage_areas" rows="3" required><?= htmlspecialchars(implode(', ', $siteConfig['areas']), ENT_QUOTES, 'UTF-8') ?></textarea>
+            </div>
+
+            <div class="admin-form-actions" style="margin-top:1rem;">
+                <button type="submit" class="btn btn-primary">Publish Coverage Areas</button>
+            </div>
+        </form>
+    </section>
+
+    <script>
+    (function () {
+        const perHourChk = document.getElementById('srv_per_hour');
+        const suffixWrap = document.getElementById('srvSuffixGroup');
+        if (perHourChk && suffixWrap) {
+            perHourChk.addEventListener('change', function () {
+                suffixWrap.style.opacity = perHourChk.checked ? '0.5' : '1';
+            });
+        }
+
+        const areasForm     = document.getElementById('pricingAreasForm');
+        const textarea      = document.getElementById('coverage_areas');
+        const poolInput     = document.getElementById('saved_areas_pool');
+        const fallbackWrap  = document.getElementById('fallbackTextareaWrap');
+        const activeList    = document.getElementById('activeAreaList');
+        const presetChipsEl = document.getElementById('presetChips');
+        const previewBox    = document.getElementById('liveAreaPreview');
+        const countBadge    = document.getElementById('areaCountBadge');
+        const newInput      = document.getElementById('newAreaInput');
+        const addBtn        = document.getElementById('addAreaBtn');
+
+        if (!textarea || !activeList || !poolInput) return;
+        fallbackWrap.hidden = true;
+
+        const parseList = (raw) => raw.split(/[\r\n,]+/).map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean);
+
+        let liveAreas = parseList(textarea.value);
+        let savedPool = parseList(poolInput.value);
+        let dragSrcIndex = null;
+
+        function ensureInPool(label) {
+            if (!savedPool.some(p => p.toLowerCase() === label.toLowerCase())) {
+                savedPool.push(label);
+            }
+        }
+        liveAreas.forEach(ensureInPool);
+
+        function syncState(notifyDirty = true) {
+            textarea.value  = liveAreas.join(', ');
+            poolInput.value = savedPool.join(', ');
+            countBadge.textContent = liveAreas.length + ' active';
+
+            const lowerLive = new Set(liveAreas.map(a => a.toLowerCase()));
+
+            // 1. Render Active Live Rotation Pills
+            activeList.innerHTML = '';
+            liveAreas.forEach((area, idx) => {
+                const li = document.createElement('li');
+                li.className = 'admin-area-pill';
+                li.draggable = true;
+                li.dataset.index = String(idx);
+
+                li.innerHTML = `
+                    <span class="admin-area-drag" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
+                    <span class="admin-area-name"></span>
+                    <span class="admin-area-controls">
+                        <button type="button" class="admin-pill-btn" data-move="-1" title="Move left" ${idx === 0 ? 'disabled' : ''}>←</button>
+                        <button type="button" class="admin-pill-btn" data-move="1" title="Move right" ${idx === liveAreas.length - 1 ? 'disabled' : ''}>→</button>
+                        <button type="button" class="admin-pill-btn admin-pill-remove" data-unpublish="1" title="Remove from live site (keeps in quick toggle pool)">×</button>
+                    </span>
+                `;
+                li.querySelector('.admin-area-name').textContent = area;
+
+                li.addEventListener('dragstart', () => { dragSrcIndex = idx; li.classList.add('is-dragging'); });
+                li.addEventListener('dragend', () => li.classList.remove('is-dragging'));
+                li.addEventListener('dragover', (e) => { e.preventDefault(); li.classList.add('is-drag-over'); });
+                li.addEventListener('dragleave', () => li.classList.remove('is-drag-over'));
+                li.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    li.classList.remove('is-drag-over');
+                    if (dragSrcIndex === null || dragSrcIndex === idx) return;
+                    const [moved] = liveAreas.splice(dragSrcIndex, 1);
+                    liveAreas.splice(idx, 0, moved);
+                    dragSrcIndex = null;
+                    syncState(true);
+                });
+
+                li.addEventListener('click', (e) => {
+                    const btn = e.target.closest('button');
+                    if (!btn) return;
+                    if (btn.dataset.unpublish) {
+                        liveAreas.splice(idx, 1);
+                        syncState(true);
+                    } else if (btn.dataset.move) {
+                        const targetIdx = idx + Number(btn.dataset.move);
+                        if (targetIdx >= 0 && targetIdx < liveAreas.length) {
+                            [liveAreas[idx], liveAreas[targetIdx]] = [liveAreas[targetIdx], liveAreas[idx]];
+                            syncState(true);
+                        }
+                    }
+                });
+
+                activeList.appendChild(li);
+            });
+
+            // 2. Render Staged Quick-Toggle Pool (with permanent delete button)
+            presetChipsEl.innerHTML = '';
+            savedPool.forEach((item, pIdx) => {
+                const isOn = lowerLive.has(item.toLowerCase());
+                const wrap = document.createElement('span');
+                wrap.style.cssText = 'display:inline-flex; align-items:center; gap:0.2rem;';
+
+                const toggleBtn = document.createElement('button');
+                toggleBtn.type = 'button';
+                toggleBtn.className = 'admin-preset-chip' + (isOn ? ' is-selected' : '');
+                toggleBtn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+                toggleBtn.innerHTML = `<span class="chip-icon" aria-hidden="true">${isOn ? '✓' : '+'}</span> `;
+                toggleBtn.appendChild(document.createTextNode(item));
+
+                toggleBtn.addEventListener('click', () => {
+                    const existingIdx = liveAreas.findIndex(a => a.toLowerCase() === item.toLowerCase());
+                    if (existingIdx !== -1) {
+                        liveAreas.splice(existingIdx, 1);
+                    } else {
+                        liveAreas.push(item);
+                    }
+                    syncState(true);
+                });
+
+                const permDelBtn = document.createElement('button');
+                permDelBtn.type = 'button';
+                permDelBtn.className = 'admin-pill-btn admin-pill-remove';
+                permDelBtn.title = `Permanently remove "${item}" from site`;
+                permDelBtn.textContent = '×';
+                permDelBtn.addEventListener('click', () => {
+                    savedPool.splice(pIdx, 1);
+                    liveAreas = liveAreas.filter(a => a.toLowerCase() !== item.toLowerCase());
+                    syncState(true);
+                });
+
+                wrap.appendChild(toggleBtn);
+                wrap.appendChild(permDelBtn);
+                presetChipsEl.appendChild(wrap);
+            });
+
+            // 3. Render Live Homepage Pill Preview
+            previewBox.innerHTML = '';
+            liveAreas.forEach(area => {
+                const span = document.createElement('span');
+                span.className = 'area-tag';
+                span.textContent = area;
+                previewBox.appendChild(span);
+            });
+
+            if (notifyDirty && areasForm) {
+                areasForm.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }
+
+        function addArea(rawName) {
+            const clean = rawName.trim().replace(/\s+/g, ' ');
+            if (!clean) return;
+            ensureInPool(clean);
+            if (!liveAreas.some(a => a.toLowerCase() === clean.toLowerCase())) {
+                liveAreas.push(clean);
+            }
+            syncState(true);
+            newInput.value = '';
+            newInput.focus();
+        }
+
+        addBtn.addEventListener('click', () => addArea(newInput.value));
+        newInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addArea(newInput.value);
+            }
+        });
+
+        syncState(false);
+    })();
+    </script>
 <?php endif; ?>
+
+<!-- Global Unsaved Changes Guard across Admin Forms -->
+<script>
+(function () {
+    let isSubmitting = false;
+    const snapshots = new Map();
+
+    function serializeForm(form) {
+        const entries = [];
+        const elements = Array.from(form.elements);
+        elements.forEach((el) => {
+            if (!el.name || el.disabled) return;
+            if (el.id === 'newAreaInput') return;
+            if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) return;
+            entries.push(el.name + '=' + el.value);
+        });
+        return entries.join('&');
+    }
+
+    function captureSnapshots() {
+        snapshots.clear();
+        document.querySelectorAll('main form').forEach((form) => {
+            // Skip tiny 1-click inline action forms (move up/down, toggle, delete)
+            if (form.querySelectorAll('input:not([type="hidden"]), textarea, select').length === 0) {
+                return;
+            }
+            snapshots.set(form, serializeForm(form));
+        });
+    }
+
+    function hasUnsavedChanges() {
+        if (isSubmitting) return false;
+        for (const [form, initial] of snapshots.entries()) {
+            if (document.body.contains(form) && serializeForm(form) !== initial) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    window.PDSAdminDirty = {
+        resetSnapshots: captureSnapshots,
+        hasUnsavedChanges: hasUnsavedChanges
+    };
+
+    window.addEventListener('DOMContentLoaded', function () {
+        setTimeout(captureSnapshots, 60);
+    });
+
+    document.addEventListener('submit', function () {
+        isSubmitting = true;
+    });
+
+    // Browser reload / tab close / external navigation warning
+    window.addEventListener('beforeunload', function (e) {
+        if (!hasUnsavedChanges()) return;
+        e.preventDefault();
+        e.returnValue = '';
+    });
+
+    // In-page links (Cancel buttons, sidebar tabs, preview links) warning
+    document.addEventListener('click', function (e) {
+        const link = e.target.closest('a[href]');
+        if (!link) return;
+        if (link.target === '_blank' || link.getAttribute('href').startsWith('#')) return;
+        if (!hasUnsavedChanges()) return;
+
+        const leave = window.confirm(
+            'You have unsaved changes on this page.\n\nPress OK to Leave (changes will be lost) or Cancel to stay on the page and continue editing.'
+        );
+        if (!leave) {
+            e.preventDefault();
+            e.stopPropagation();
+        } else {
+            isSubmitting = true;
+        }
+    }, true);
+})();
+</script>
 
 <?php pds_render_admin_footer(); ?>
