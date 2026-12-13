@@ -73,7 +73,7 @@
   }
 
   // ========================================================================
-  // 2. Centralised Lesson Pricing (Reads from js/site-config.js)
+  // 2. Centralised Lesson Pricing (Reads from js/services-config.js)
   // ========================================================================
   const PDS_PRICES = window.PDS_PRICES || {
     hourly: 45,
@@ -97,7 +97,7 @@
   });
 
   // ========================================================================
-  // 3. Coverage Areas List (Reads from js/site-config.js)
+  // 3. Coverage Areas List (Reads from js/services-config.js)
   // ========================================================================
   const PDS_AREAS = Array.isArray(window.PDS_AREAS) ? window.PDS_AREAS : [
     'Peebles',

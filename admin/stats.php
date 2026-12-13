@@ -2,8 +2,15 @@
 // ==========================================================================
 // admin/stats.php — Conversion & Funnel Analytics Dashboard
 // ==========================================================================
+// CONTENTS & SECTIONS:
+//   1. Auth Gate, Directory Bootstrap & Counter Reset Handler
+//   2. Private Ledger Aggregation (site-metrics.json, offer-metrics.json, votes.json, managed-tips.json)
+//   3. KPI Summary Cards (Form Submissions, WhatsApp Taps, Phone Call Taps)
+//   4. Breakdown Tables (Leads by Instructor/Funnel & Sortable Tip Helpfulness Votes)
+//   5. Client-Side Table Column Sorting Script
+// ==========================================================================
 
-require_once __DIR__ . '/includes/_admin-layout.php';
+require_once __DIR__ . '/includes/auth-layout.php';
 pds_ensure_directories();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reset_metrics') {

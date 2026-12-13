@@ -1,8 +1,16 @@
 <?php
-// api/config.example.php — Copy to api/config.php and populate local secrets by running 
-// php -r "echo password_hash('TheActualSecurePassword', PASSWORD_DEFAULT) . PHP_EOL;"   
-// and replacing the REPLACE_WITH_PASSWORD_HASH placeholders below with the output. Do not commit api/config.php to Git!!
+// ==========================================================================
+// api/config.example.php — Secret Configuration Template (Commit Safe)
+// ==========================================================================
+// SETUP:
+//   1. Copy this file to api/config.php (which is gitignored).
+//   2. Generate a bcrypt/Argon2 password hash from your terminal:
+//      php -r "echo password_hash('YourSecurePassword', PASSWORD_DEFAULT) . PHP_EOL;"
+//   3. Paste the resulting hash into 'admin_password_hash' below.
+//
+// WARNING: Never commit api/config.php or plaintext passwords to Git.
+// ==========================================================================
+
 return [
     'admin_password_hash' => 'REPLACE_WITH_PASSWORD_HASH',
-    'stats_password_hash' => 'REPLACE_WITH_PASSWORD_HASH',
 ];

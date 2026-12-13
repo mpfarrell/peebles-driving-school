@@ -68,7 +68,7 @@
             </button>
             <button type="button" class="selector-choice" data-choice="automatic">
               <strong>I want a calmer, faster route to passing</strong>
-              <span>No clutch or gears &mdash; ideal for hill starts, nerves, or EV/hybrid driving.</span>
+              <span>No clutch or gears &mdash; ideal for hill starts in Peebles, nerves, or EV/hybrid driving.</span>
             </button>
             <button type="button" class="selector-choice" data-choice="unsure">
               <strong>I&rsquo;m switching from manual to automatic</strong>
@@ -100,7 +100,7 @@
   <div id="global-footer"></div>
 
   <script src="js/instructors.js"></script>
-  <script src="js/site-config.js"></script>
+  <script src="js/services-config.js"></script>
   <script src="js/layout.js"></script>
   <script src="js/main.js"></script>
   <script>
@@ -113,13 +113,13 @@
 
       if (typeof cfg.hourlyRate === 'number' || typeof cfg.hourlyRate === 'string') {
         document.querySelectorAll('[data-price="hourly"]').forEach(function (el) {
-          el.textContent = '\u00A3' + cfg.hourlyRate;
+          el.textContent = '\u00A3' + cfg.hourlyRate + '/hr';
         });
       }
 
       const grid = document.getElementById('services-grid');
       if (!grid || !Array.isArray(window.PDS_SERVICES) || window.PDS_SERVICES.length === 0) {
-        return; // Keep #services-fallback-card visible if site-config.js fails or has 0 active services
+        return; // Keep #services-fallback-card visible if services-config.js fails or has 0 active services
       }
 
       grid.innerHTML = '';
