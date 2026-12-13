@@ -1,9 +1,9 @@
 [
     {
+        "id": "jan-2027-anniversary-offer",
         "active": true,
         "startDate": "2026-12-01",
         "expiryDate": "2027-01-31",
-        "id": "jan-2027-anniversary-offer",
         "name": "25 Year Anniversary Offer",
         "offerPrice": "🎉 25% off a 5-hour January lesson block 🎉",
         "badge": "🎉25 Year Anniversary Offer🎉",
@@ -30,10 +30,10 @@
         ]
     },
     {
+        "id": "automatic_block_offer",
         "active": true,
         "startDate": "2026-12-01",
         "expiryDate": "2027-02-28",
-        "id": "automatic_block_offer",
         "name": "Automatic Lesson Block Offer",
         "offerPrice": "£50 off a 10-hour lesson block for automatic tuition",
         "badge": "£50 OFF",

@@ -54,6 +54,59 @@ function pds_truncate_text(string $text, int $maxChars = 180): string
     return $text;
 }
 
+function pds_slugify_offer_id(string $raw): string
+{
+    $slug = strtolower(trim($raw));
+    $slug = preg_replace('/[^a-z0-9_-]+/', '-', $slug);
+    return trim((string)$slug, '-_');
+}
+
+/**
+ * Normalises both legacy flat offers and rich public offers into one consistent structure
+ * and ensures every record has an immutable internal `uid`.
+ */
+function pds_normalise_offer(array $raw): array
+{
+    $uid = trim((string)($raw['uid'] ?? ''));
+    if ($uid === '') {
+        $uid = 'off_' . substr(hash('sha256', (string)($raw['id'] ?? uniqid('', true))), 0, 12);
+    }
+
+    // Migrate legacy single-button fields to buttons[] if buttons[] is missing
+    $buttons = $raw['buttons'] ?? null;
+    if (!is_array($buttons)) {
+        $buttons = [];
+        $legacyLabel = trim((string)($raw['ctaLabel'] ?? ''));
+        $legacyInst  = trim((string)($raw['instructor'] ?? 'all'));
+        if ($legacyLabel !== '') {
+            $buttons[] = [
+                'label'      => $legacyLabel,
+                'instructor' => $legacyInst !== '' ? $legacyInst : 'all',
+                'style'      => 'sage',
+            ];
+        }
+    }
+
+    return [
+        'uid'        => $uid,
+        'id'         => (string)($raw['id'] ?? ''),
+        'active'     => !empty($raw['active']),
+        'startDate'  => (string)($raw['startDate'] ?? ''),
+        'expiryDate' => (string)($raw['expiryDate'] ?? ($raw['expires'] ?? '')),
+        'name'       => (string)($raw['name'] ?? ($raw['title'] ?? '')),
+        'badge'      => (string)($raw['badge'] ?? ''),
+        'offerPrice' => (string)($raw['offerPrice'] ?? ($raw['price'] ?? '')),
+        'original'   => (string)($raw['original'] ?? ''),
+        'headline'   => (string)($raw['headline'] ?? ($raw['subtitle'] ?? ($raw['title'] ?? ''))),
+        'text'       => (string)($raw['text'] ?? ($raw['description'] ?? '')),
+        'moreText'   => (string)($raw['moreText'] ?? ''),
+        'buttons'    => array_values($buttons),
+        'rulesLabel' => (string)($raw['rulesLabel'] ?? 'Offer Terms & Rules'),
+        'rules'      => array_values(is_array($raw['rules'] ?? null) ? $raw['rules'] : (is_array($raw['terms'] ?? null) ? $raw['terms'] : [])),
+        'updated_at' => (string)($raw['updated_at'] ?? ''),
+    ];
+}
+
 function pds_build_theme_css(array $t): string
 {
     $date = gmdate('Y-m-d H:i:s \U\T\C');
@@ -381,7 +434,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
                 'brand_terracotta_dk' => pds_sanitize_hex($_POST['brand_terracotta_dk'] ?? '', $defaultTheme['brand_terracotta_dk']),
                 'border_subtle'       => pds_sanitize_hex($_POST['border_subtle'] ?? '', $defaultTheme['border_subtle']),
                 'radius_md'           => max(0, min(32, (int)($_POST['radius_md'] ?? 10))),
-                'radius_lg'           => max(0, min(40, (int)$t['radius_lg'] ?? 14)),
+                'radius_lg'           => max(0, min(40, (int)($_POST['radius_lg'] ?? 14))),
                 'accent_border_width' => max(0, min(12, (int)($_POST['accent_border_width'] ?? 4))),
                 'font_size_base'      => max(14, min(20, (int)($_POST['font_size_base'] ?? 16))),
             ];
@@ -433,43 +486,147 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             }
         }
 
-        // 4. Save Special Offers & Publish Public Snapshot
+        // 4. Save Special Offers & Publish Public Snapshot (Primary-Key & Slug Protected)
         if ($postAction === 'save_offer') {
-            $activeTab = 'offers';
-            $offers = pds_read_json(PDS_PRIVATE_OFFERS_FILE, []);
-            $offerId = trim((string)($_POST['offer_id'] ?? ''));
-            if ($offerId === '') {
-                $offerId = 'offer-' . time();
-            }
-            $updated = [
-                'id'          => $offerId,
-                'active'      => isset($_POST['offer_active']),
-                'badge'       => trim((string)($_POST['offer_badge'] ?? '')),
-                'title'       => trim((string)($_POST['offer_title'] ?? '')),
-                'subtitle'    => trim((string)($_POST['offer_subtitle'] ?? '')),
-                'price'       => trim((string)($_POST['offer_price'] ?? '')),
-                'original'    => trim((string)($_POST['offer_original'] ?? '')),
-                'description' => trim((string)($_POST['offer_description'] ?? '')),
-                'expires'     => trim((string)($_POST['offer_expires'] ?? '')),
-                'instructor'  => trim((string)($_POST['offer_instructor'] ?? 'all')),
-                'ctaLabel'    => trim((string)($_POST['offer_cta'] ?? 'Claim Offer')),
-                'terms'       => array_values(array_filter(array_map('trim', explode("\n", (string)($_POST['offer_terms'] ?? ''))))),
-            ];
+            $activeTab   = 'offers';
+            $rawOffers   = pds_read_json(PDS_PRIVATE_OFFERS_FILE, []);
+            $offers      = array_map('pds_normalise_offer', is_array($rawOffers) ? $rawOffers : []);
 
-            $found = false;
-            foreach ($offers as $idx => $existing) {
-                if (($existing['id'] ?? '') === $offerId) {
-                    $offers[$idx] = $updated;
-                    $found = true;
+            $origUid     = trim((string)($_POST['orig_offer_uid'] ?? ''));
+            $name        = trim((string)($_POST['offer_name'] ?? ''));
+            $headline    = trim((string)($_POST['offer_headline'] ?? ''));
+            $rawSlug     = trim((string)($_POST['offer_id'] ?? ''));
+            $slug        = pds_slugify_offer_id($rawSlug !== '' ? $rawSlug : $name);
+
+            if ($slug === '') {
+                $slug = 'offer-' . bin2hex(random_bytes(3));
+            }
+
+            if ($name === '' || $headline === '') {
+                $flashError = 'Offer Internal Name and Main Headline are required.';
+            } else {
+                // Enforce unique public URL slug across all OTHER offers
+                $slugCollision = false;
+                foreach ($offers as $existing) {
+                    if ($existing['id'] === $slug && $existing['uid'] !== $origUid) {
+                        $slugCollision = true;
+                        break;
+                    }
+                }
+
+                if ($slugCollision) {
+                    $flashError = 'Duplicate Offer URL Slug <code>' . htmlspecialchars($slug, ENT_QUOTES, 'UTF-8') . '</code> — another offer already uses this ID. Choose a unique slug to prevent overwriting.';
+                } else {
+                    // Build multi-CTA buttons array
+                    $btnLabels = (array)($_POST['btn_label'] ?? []);
+                    $btnInsts  = (array)($_POST['btn_instructor'] ?? []);
+                    $btnStyles = (array)($_POST['btn_style'] ?? []);
+                    $buttons   = [];
+
+                    foreach ($btnLabels as $i => $lbl) {
+                        $lbl = trim((string)$lbl);
+                        if ($lbl === '') continue;
+                        $instVal  = trim((string)($btnInsts[$i] ?? 'all'));
+                        $styleVal = in_array(($btnStyles[$i] ?? 'sage'), ['sage', 'primary', 'secondary'], true)
+                            ? (string)$btnStyles[$i]
+                            : 'sage';
+                        $buttons[] = [
+                            'label'      => $lbl,
+                            'instructor' => $instVal !== '' ? $instVal : 'all',
+                            'style'      => $styleVal,
+                        ];
+                    }
+
+                    $rulesRaw = str_replace("\r\n", "\n", (string)($_POST['offer_rules'] ?? ''));
+                    $rules    = array_values(array_filter(array_map('trim', explode("\n", $rulesRaw)), static fn($r) => $r !== ''));
+
+                    $record = [
+                        'uid'        => $origUid !== '' ? $origUid : ('off_' . bin2hex(random_bytes(6))),
+                        'id'         => $slug,
+                        'active'     => isset($_POST['offer_active']),
+                        'startDate'  => trim((string)($_POST['offer_start_date'] ?? '')),
+                        'expiryDate' => trim((string)($_POST['offer_expiry_date'] ?? '')),
+                        'name'       => $name,
+                        'offerPrice' => trim((string)($_POST['offer_price'] ?? '')),
+                        'original'   => trim((string)($_POST['offer_original'] ?? '')),
+                        'badge'      => trim((string)($_POST['offer_badge'] ?? '')),
+                        'headline'   => $headline,
+                        'text'       => trim((string)($_POST['offer_text'] ?? '')),
+                        'moreText'   => str_replace("\r\n", "\n", trim((string)($_POST['offer_more_text'] ?? ''))),
+                        'buttons'    => $buttons,
+                        'rulesLabel' => trim((string)($_POST['offer_rules_label'] ?? '')) ?: 'Offer Terms & Rules',
+                        'rules'      => $rules,
+                        'updated_at' => gmdate('c'),
+                    ];
+
+                    $updated = false;
+                    if ($origUid !== '') {
+                        foreach ($offers as $idx => $existing) {
+                            if ($existing['uid'] === $origUid) {
+                                $offers[$idx] = $record;
+                                $updated = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!$updated) {
+                        array_unshift($offers, $record);
+                    }
+
+                    if (pds_write_json_atomic(PDS_PRIVATE_OFFERS_FILE, $offers)) {
+                        pds_publish_public_offers($offers);
+                        $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+                        $flashSuccess = $updated
+                            ? "Updated offer <strong>{$safeName}</strong> (<code>{$slug}</code>) and published to <code>data/public-offers.json</code>."
+                            : "Created new offer <strong>{$safeName}</strong> (<code>{$slug}</code>) and published to <code>data/public-offers.json</code>.";
+                    } else {
+                        $flashError = 'Failed to write <code>admin/data/offers.json</code>. Check file permissions.';
+                    }
+                }
+            }
+        }
+
+        // 4b. Quick Toggle Live / Paused Status on an Offer
+        if ($postAction === 'toggle_offer') {
+            $activeTab = 'offers';
+            $targetUid = trim((string)($_POST['offer_uid'] ?? ''));
+            $rawOffers = pds_read_json(PDS_PRIVATE_OFFERS_FILE, []);
+            $offers    = array_map('pds_normalise_offer', is_array($rawOffers) ? $rawOffers : []);
+
+            foreach ($offers as &$off) {
+                if ($off['uid'] === $targetUid) {
+                    $off['active']     = !$off['active'];
+                    $off['updated_at'] = gmdate('c');
                     break;
                 }
             }
-            if (!$found) {
-                $offers[] = $updated;
+            unset($off);
+
+            if (pds_write_json_atomic(PDS_PRIVATE_OFFERS_FILE, $offers)) {
+                pds_publish_public_offers($offers);
+                $flashSuccess = 'Offer live status updated and published to <code>data/public-offers.json</code>.';
+            } else {
+                $flashError = 'Failed to update offer status.';
             }
-            pds_write_json_atomic(PDS_PRIVATE_OFFERS_FILE, $offers);
-            pds_publish_public_offers($offers);
-            $flashSuccess = 'Special offer saved and published to data/public-offers.json.';
+        }
+
+        // 4c. Delete Special Offer
+        if ($postAction === 'delete_offer') {
+            $activeTab = 'offers';
+            $targetUid = trim((string)($_POST['offer_uid'] ?? ''));
+            $rawOffers = pds_read_json(PDS_PRIVATE_OFFERS_FILE, []);
+            $offers    = array_map('pds_normalise_offer', is_array($rawOffers) ? $rawOffers : []);
+            $before    = count($offers);
+
+            $offers = array_values(array_filter($offers, static fn($o) => $o['uid'] !== $targetUid));
+
+            if (count($offers) < $before && pds_write_json_atomic(PDS_PRIVATE_OFFERS_FILE, $offers)) {
+                pds_publish_public_offers($offers);
+                $flashSuccess = 'Offer deleted and <code>data/public-offers.json</code> updated.';
+            } else {
+                $flashError = 'Could not delete the selected offer.';
+            }
         }
 
         // 5. Toggle Instructor Active / Leaver Status
@@ -1385,64 +1542,356 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
     </section>
 
 <?php elseif ($activeTab === 'offers'): ?>
+    <?php
+    $normalisedOffers = array_map('pds_normalise_offer', is_array($offersList) ? $offersList : []);
+    $editOffer = null;
+    if (isset($_GET['edit_offer'])) {
+        $targetUid = (string)$_GET['edit_offer'];
+        foreach ($normalisedOffers as $o) {
+            if ($o['uid'] === $targetUid || $o['id'] === $targetUid) {
+                $editOffer = $o;
+                break;
+            }
+        }
+    }
+    $showNewOfferForm = isset($_GET['new_offer']);
+    $todayIso = gmdate('Y-m-d');
+    ?>
     <section class="admin-section">
-        <h1>Special Offers Manager</h1>
-        <p class="text-muted">Active offers are published atomically to <code>data/public-offers.json</code>.</p>
-        <form method="post" class="card card-accent-top" style="margin-bottom:1.5rem;">
-            <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
-            <input type="hidden" name="tab" value="offers">
-            <input type="hidden" name="action" value="save_offer">
-            <div class="grid-3">
-                <div class="form-group">
-                    <div class="admin-label-row">
-                        <label for="offer_id">Offer Slug ID</label>
-                        <span class="admin-tip-badge" tabindex="0" data-tip="Unique analytics & URL key (e.g. ?offer=starter-5-pack) tracked in stats.php.">?</span>
-                    </div>
-                    <input type="text" id="offer_id" name="offer_id" placeholder="e.g. starter-5-pack">
-                </div>
-                <div class="form-group">
-                    <div class="admin-label-row">
-                        <label for="offer_title">Title *</label>
-                        <span class="admin-tip-badge" tabindex="0" data-tip="Main bold promo card headline shown on index.html and contact-us.html.">?</span>
-                    </div>
-                    <input type="text" id="offer_title" name="offer_title" required>
-                </div>
-                <div class="form-group">
-                    <div class="admin-label-row">
-                        <label for="offer_price">Offer Price</label>
-                        <span class="admin-tip-badge" tabindex="0" data-tip="Discounted offer price or summary pre-filled on contact-us.html.">?</span>
-                    </div>
-                    <input type="text" id="offer_price" name="offer_price" placeholder="e.g. £215">
-                </div>
+        <div class="admin-section-head">
+            <div>
+                <span class="eyebrow">Promotions</span>
+                <h1>Special Offers Manager (<?= count($normalisedOffers) ?>)</h1>
+                <p class="text-muted">Master records stored in <code>admin/data/offers.json</code> with immutable primary keys and published atomically to <code>data/public-offers.json</code>.</p>
             </div>
-            <div class="grid-3">
-                <div class="form-group">
-                    <label for="offer_original">Standard Price</label>
-                    <input type="text" id="offer_original" name="offer_original" placeholder="e.g. £225">
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <?php if (!$showNewOfferForm && !$editOffer): ?>
+                    <a href="index.php?tab=offers&amp;new_offer=1#offerEditorCard" class="btn btn-sm btn-primary">+ Create New Offer</a>
+                <?php endif; ?>
+                <a href="../index.html#offers" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">Preview Live Offers &#8599;</a>
+            </div>
+        </div>
+
+        <!-- 1. Current Offers Roster (2-Column Locked Rail Cards) -->
+        <div style="display:flex; flex-direction:column; gap:1rem; margin-bottom:1.5rem;">
+            <?php if (empty($normalisedOffers)): ?>
+                <div class="card text-muted">No offers found in <code>admin/data/offers.json</code>.</div>
+            <?php else: ?>
+                <?php
+                $actionBtnStyle = 'display:inline-flex; align-items:center; justify-content:center; height:32px; padding:0 0.85rem; line-height:1; box-sizing:border-box; margin:0;';
+                foreach ($normalisedOffers as $off):
+                    $isExpired   = ($off['expiryDate'] !== '' && $off['expiryDate'] < $todayIso);
+                    $isScheduled = ($off['startDate'] !== '' && $off['startDate'] > $todayIso);
+                    if (!$off['active']) {
+                        $statusLabel = 'Paused';
+                        $statusBg    = '#f3f4f6';
+                        $statusColor = '#4b5563';
+                        $dotColor    = '#9ca3af';
+                    } elseif ($isExpired) {
+                        $statusLabel = 'Expired';
+                        $statusBg    = '#fef2f2';
+                        $statusColor = '#991b1b';
+                        $dotColor    = '#dc2626';
+                    } elseif ($isScheduled) {
+                        $statusLabel = 'Scheduled';
+                        $statusBg    = '#fffbeb';
+                        $statusColor = '#92400e';
+                        $dotColor    = '#d97706';
+                    } else {
+                        $statusLabel = 'Live on Site';
+                        $statusBg    = '#ebf0ec';
+                        $statusColor = '#2f5939';
+                        $dotColor    = '#3f7a4d';
+                    }
+
+                    $startFmt = $off['startDate'] !== '' ? date('d M Y', strtotime($off['startDate'])) : 'Now';
+                    $endFmt   = $off['expiryDate'] !== '' ? date('d M Y', strtotime($off['expiryDate'])) : 'No expiry';
+
+                    // Strip emojis/punctuation when checking if badge duplicates the offer name
+                    $cleanBadge = preg_replace('/[^a-z0-9]/i', '', $off['badge']);
+                    $cleanName  = preg_replace('/[^a-z0-9]/i', '', $off['name']);
+                ?>
+                    <article class="card" style="display:grid; grid-template-columns: minmax(0, 1fr) auto; align-items:start; gap:1.5rem; padding:1.2rem 1.35rem; margin:0; opacity:<?= $off['active'] ? '1' : '0.78' ?>;">
+                        <!-- Left Rail: Meta Badges + Offer Copy -->
+                        <div>
+                            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+                                <span style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.2rem 0.65rem; border-radius:999px; font-size:0.78rem; font-weight:700; background:<?= $statusBg ?>; color:<?= $statusColor ?>;">
+                                    <span style="width:7px; height:7px; border-radius:50%; background:<?= $dotColor ?>;"></span>
+                                    <?= $statusLabel ?>
+                                </span>
+
+                                <?php if ($off['badge'] !== '' && strcasecmp((string)$cleanBadge, (string)$cleanName) !== 0): ?>
+                                    <span class="area-tag" style="font-size:0.76rem; margin:0;">
+                                        <?= htmlspecialchars($off['badge'], ENT_QUOTES, 'UTF-8') ?>
+                                    </span>
+                                <?php endif; ?>
+
+                                <code style="font-size:0.78rem; color:var(--text-muted); background:var(--bg-tint); padding:0.2rem 0.55rem; border-radius:6px;">
+                                    ?offer=<?= htmlspecialchars($off['id'], ENT_QUOTES, 'UTF-8') ?>
+                                </code>
+                            </div>
+
+                            <h3 style="font-size:1.1rem; margin:0 0 0.25rem 0;">
+                                <?= htmlspecialchars($off['name'], ENT_QUOTES, 'UTF-8') ?>
+                            </h3>
+                            <p style="margin:0 0 0.3rem 0; font-size:0.94rem; color:var(--text-main);">
+                                <?= htmlspecialchars($off['headline'], ENT_QUOTES, 'UTF-8') ?>
+                            </p>
+                            <?php if ($off['text'] !== ''): ?>
+                                <p class="text-muted" style="margin:0; font-size:0.83rem;">
+                                    <?= htmlspecialchars($off['text'], ENT_QUOTES, 'UTF-8') ?>
+                                </p>
+                            <?php endif; ?>
+                        </div>
+
+                        <!-- Right Rail: Action Buttons -> Date Range -> Vertically Stacked CTAs -->
+                        <div style="display:flex; flex-direction:column; align-items:flex-end; justify-content:flex-start; text-align:right; gap:0.55rem;">
+                            <!-- 1. Top-Right Action Buttons -->
+                            <div style="display:flex; align-items:center; justify-content:flex-end; gap:0.45rem;">
+                                <a href="index.php?tab=offers&amp;edit_offer=<?= urlencode($off['uid']) ?>#offerEditorCard"
+                                   class="btn btn-sm btn-secondary"
+                                   style="<?= $actionBtnStyle ?>">Edit</a>
+                                <form method="post" style="margin:0; display:inline-flex;">
+                                    <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+                                    <input type="hidden" name="tab" value="offers">
+                                    <input type="hidden" name="action" value="toggle_offer">
+                                    <input type="hidden" name="offer_uid" value="<?= htmlspecialchars($off['uid'], ENT_QUOTES, 'UTF-8') ?>">
+                                    <button type="submit" class="btn btn-sm btn-secondary" style="<?= $actionBtnStyle ?>">
+                                        <?= $off['active'] ? 'Pause' : 'Activate' ?>
+                                    </button>
+                                </form>
+                                <form method="post" style="margin:0; display:inline-flex;"
+                                      onsubmit="return confirm('Permanently delete offer &quot;<?= htmlspecialchars(addslashes($off['name']), ENT_QUOTES, 'UTF-8') ?>&quot;?');">
+                                    <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+                                    <input type="hidden" name="tab" value="offers">
+                                    <input type="hidden" name="action" value="delete_offer">
+                                    <input type="hidden" name="offer_uid" value="<?= htmlspecialchars($off['uid'], ENT_QUOTES, 'UTF-8') ?>">
+                                    <button type="submit" class="btn btn-sm btn-secondary" style="<?= $actionBtnStyle ?> color:#a63232;">Delete</button>
+                                </form>
+                            </div>
+
+                            <!-- 2. Active Window Directly Below Buttons -->
+                            <div class="text-muted" style="font-size:0.82rem; white-space:nowrap;">
+                                <strong>Active Window:</strong> <?= htmlspecialchars($startFmt, ENT_QUOTES, 'UTF-8') ?> &rarr; <?= htmlspecialchars($endFmt, ENT_QUOTES, 'UTF-8') ?>
+                            </div>
+
+                            <!-- 3. Vertically Stacked Right-Aligned Claim CTAs -->
+                            <?php if (!empty($off['buttons'])): ?>
+                                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.35rem; margin-top:0.1rem;">
+                                    <?php foreach ($off['buttons'] as $b): ?>
+                                        <span style="background:var(--bg-tint); border:1px solid var(--border-subtle); border-radius:6px; padding:0.22rem 0.6rem; font-size:0.78rem; white-space:nowrap;">
+                                            <?= htmlspecialchars((string)($b['label'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                                            <strong style="color:var(--brand-sage-dark);">&middot; <?= htmlspecialchars(ucfirst((string)($b['instructor'] ?? 'all')), ENT_QUOTES, 'UTF-8') ?></strong>
+                                        </span>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+
+        <!-- 2. Create / Edit Offer Form -->
+        <?php if ($editOffer !== null || $showNewOfferForm):
+            $formOffer = $editOffer ?? [
+                'uid'        => '',
+                'id'         => '',
+                'active'     => true,
+                'startDate'  => date('Y-m-d'),
+                'expiryDate' => '',
+                'name'       => '',
+                'badge'      => '',
+                'offerPrice' => '',
+                'original'   => '',
+                'headline'   => '',
+                'text'       => '',
+                'moreText'   => '',
+                'buttons'    => [
+                    ['label' => 'Claim Offer', 'instructor' => 'all', 'style' => 'sage'],
+                ],
+                'rulesLabel' => 'Offer Terms & Rules',
+                'rules'      => [],
+            ];
+            $formButtons = !empty($formOffer['buttons'])
+                ? $formOffer['buttons']
+                : [['label' => '', 'instructor' => 'all', 'style' => 'sage']];
+        ?>
+            <div class="card card-accent-top" id="offerEditorCard" style="border:2px solid var(--brand-sage);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+                    <h3 style="margin:0;">
+                        <?= $editOffer ? 'Editing Offer: ' . htmlspecialchars($formOffer['name'], ENT_QUOTES, 'UTF-8') : 'Create New Special Offer' ?>
+                    </h3>
+                    <a href="index.php?tab=offers" class="btn btn-sm btn-secondary">Cancel</a>
                 </div>
-                <div class="form-group">
-                    <div class="admin-label-row">
-                        <label for="offer_expires">Expiry Date (YYYY-MM-DD)</label>
-                        <span class="admin-tip-badge" tabindex="0" data-tip="Offer hides automatically from the live site once this date passes.">?</span>
+
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+                    <input type="hidden" name="tab" value="offers">
+                    <input type="hidden" name="action" value="save_offer">
+                    <input type="hidden" name="orig_offer_uid" value="<?= htmlspecialchars($formOffer['uid'], ENT_QUOTES, 'UTF-8') ?>">
+
+                    <div class="grid-3">
+                        <div class="form-group">
+                            <div class="admin-label-row">
+                                <label for="offer_name">Offer Title / Name *</label>
+                                <span class="admin-tip-badge" tabindex="0" data-tip="Primary card title shown in admin and public offer cards.">?</span>
+                            </div>
+                            <input type="text" id="offer_name" name="offer_name" required
+                                   value="<?= htmlspecialchars($formOffer['name'], ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="e.g. 25 Year Anniversary Offer">
+                        </div>
+
+                        <div class="form-group">
+                            <div class="admin-label-row">
+                                <label for="offer_id">Unique URL &amp; Analytics Slug *</label>
+                                <span class="admin-tip-badge" tabindex="0" data-tip="Unique tracking key (?offer=slug). Locked on existing offers to protect live links and stats.php history.">?</span>
+                            </div>
+                            <input type="text" id="offer_id" name="offer_id" required
+                                   <?= $editOffer ? 'readonly style="background:#f3f4f6; cursor:not-allowed;"' : '' ?>
+                                   value="<?= htmlspecialchars($formOffer['id'], ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="e.g. spring-starter-pack">
+                            <?php if ($editOffer): ?>
+                                <small class="text-muted">Slug locked to preserve live links &amp; analytics.</small>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="form-group">
+                            <div class="admin-label-row">
+                                <label for="offer_badge">Pill Badge Text</label>
+                                <span class="admin-tip-badge" tabindex="0" data-tip="Short highlight pill at top of card (e.g. £50 OFF).">?</span>
+                            </div>
+                            <input type="text" id="offer_badge" name="offer_badge"
+                                   value="<?= htmlspecialchars($formOffer['badge'], ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="e.g. £50 OFF">
+                        </div>
                     </div>
-                    <input type="date" id="offer_expires" name="offer_expires">
-                </div>
-                <div class="form-group">
-                    <label style="display:flex; align-items:center; gap:0.5rem; margin-top:1.9rem;">
-                        <input type="checkbox" name="offer_active" checked> Live on Site
-                    </label>
-                </div>
+
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label for="offer_headline">Main Promo Headline *</label>
+                            <input type="text" id="offer_headline" name="offer_headline" required
+                                   value="<?= htmlspecialchars($formOffer['headline'], ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="e.g. Purchase a 10 hour lesson block and get £50 off">
+                        </div>
+                        <div class="form-group">
+                            <label for="offer_price">Offer Price / Saving Summary</label>
+                            <input type="text" id="offer_price" name="offer_price"
+                                   value="<?= htmlspecialchars($formOffer['offerPrice'], ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="e.g. £50 off a 10-hour lesson block">
+                        </div>
+                    </div>
+
+                    <div class="grid-3">
+                        <div class="form-group">
+                            <label for="offer_start_date">Start Date (YYYY-MM-DD)</label>
+                            <input type="date" id="offer_start_date" name="offer_start_date"
+                                   value="<?= htmlspecialchars($formOffer['startDate'], ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div class="form-group">
+                            <label for="offer_expiry_date">Expiry Date (YYYY-MM-DD)</label>
+                            <input type="date" id="offer_expiry_date" name="offer_expiry_date"
+                                   value="<?= htmlspecialchars($formOffer['expiryDate'], ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div class="form-group">
+                            <label style="display:flex; align-items:center; gap:0.5rem; margin-top:1.9rem; cursor:pointer;">
+                                <input type="checkbox" name="offer_active" <?= !empty($formOffer['active']) ? 'checked' : '' ?>> Live on Site
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="offer_text">Short Sub-copy / Validity Note</label>
+                        <input type="text" id="offer_text" name="offer_text"
+                               value="<?= htmlspecialchars($formOffer['text'], ENT_QUOTES, 'UTF-8') ?>"
+                               placeholder="e.g. Lessons must be used before 31st March 2027">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="offer_more_text">Expandable Details (<code>moreText</code>)</label>
+                        <textarea id="offer_more_text" name="offer_more_text" rows="4"
+                                  placeholder="Detailed breakdown shown when the pupil expands the offer card..."><?= htmlspecialchars($formOffer['moreText'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                    </div>
+
+                    <!-- Dynamic CTA Buttons -->
+                    <div class="form-group">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+                            <label style="margin:0;">Claim CTA Buttons (routes to Contact Form with instructor &amp; offer pre-selected)</label>
+                            <button type="button" class="btn btn-sm btn-secondary" id="addOfferBtnRow">+ Add Button</button>
+                        </div>
+                        <div id="offerButtonsContainer" style="display:flex; flex-direction:column; gap:0.5rem;">
+                            <?php foreach ($formButtons as $btn): ?>
+                                <div class="offer-btn-row" style="display:grid; grid-template-columns: 2fr 1.2fr 1fr auto; gap:0.5rem; align-items:center;">
+                                    <input type="text" name="btn_label[]"
+                                           value="<?= htmlspecialchars((string)($btn['label'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                           placeholder="Button text (e.g. Claim Offer (Automatic Lessons))">
+                                    <select name="btn_instructor[]">
+                                        <option value="all" <?= ($btn['instructor'] ?? '') === 'all' ? 'selected' : '' ?>>Any / First Available</option>
+                                        <?php foreach ($instructorsList as $inst): ?>
+                                            <option value="<?= htmlspecialchars($inst['id'], ENT_QUOTES, 'UTF-8') ?>"
+                                                <?= ($btn['instructor'] ?? '') === $inst['id'] ? 'selected' : '' ?>>
+                                                <?= htmlspecialchars($inst['fullName'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($inst['id'], ENT_QUOTES, 'UTF-8') ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <select name="btn_style[]">
+                                        <option value="sage" <?= ($btn['style'] ?? 'sage') === 'sage' ? 'selected' : '' ?>>Sage Button</option>
+                                        <option value="primary" <?= ($btn['style'] ?? '') === 'primary' ? 'selected' : '' ?>>Primary CTA</option>
+                                        <option value="secondary" <?= ($btn['style'] ?? '') === 'secondary' ? 'selected' : '' ?>>Secondary</option>
+                                    </select>
+                                    <button type="button" class="btn btn-sm btn-secondary js-remove-offer-btn" style="color:#a63232;" title="Remove button">&times;</button>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label for="offer_rules_label">Terms Accordion Label</label>
+                            <input type="text" id="offer_rules_label" name="offer_rules_label"
+                                   value="<?= htmlspecialchars($formOffer['rulesLabel'], ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="offer_rules">Offer Terms &amp; Rules (one bullet per line)</label>
+                        <textarea id="offer_rules" name="offer_rules" rows="4"><?= htmlspecialchars(implode("\n", $formOffer['rules']), ENT_QUOTES, 'UTF-8') ?></textarea>
+                    </div>
+
+                    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                        <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Offer</button>
+                        <a href="index.php?tab=offers" class="btn btn-sm btn-secondary">Cancel</a>
+                    </div>
+                </form>
             </div>
-            <div class="form-group">
-                <label for="offer_description">Description</label>
-                <textarea id="offer_description" name="offer_description" rows="2"></textarea>
-            </div>
-            <div class="form-group">
-                <label for="offer_terms">Terms (one per line)</label>
-                <textarea id="offer_terms" name="offer_terms" rows="2"></textarea>
-            </div>
-            <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Offer</button>
-        </form>
+
+            <script>
+            (function () {
+                const container = document.getElementById('offerButtonsContainer');
+                const addBtn = document.getElementById('addOfferBtnRow');
+                if (!container || !addBtn) return;
+
+                addBtn.addEventListener('click', function () {
+                    const firstRow = container.querySelector('.offer-btn-row');
+                    if (!firstRow) return;
+                    const clone = firstRow.cloneNode(true);
+                    clone.querySelector('input[name="btn_label[]"]').value = '';
+                    container.appendChild(clone);
+                });
+
+                container.addEventListener('click', function (e) {
+                    if (e.target.classList.contains('js-remove-offer-btn')) {
+                        const rows = container.querySelectorAll('.offer-btn-row');
+                        if (rows.length > 1) {
+                            e.target.closest('.offer-btn-row').remove();
+                        } else {
+                            rows[0].querySelector('input[name="btn_label[]"]').value = '';
+                        }
+                    }
+                });
+            })();
+            </script>
+        <?php endif; ?>
     </section>
 
 <?php elseif ($activeTab === 'instructors'): ?>
