@@ -1449,39 +1449,54 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             </div>
         </div>
 
-        <div class="grid-3">
-            <div class="card card-accent-top">
-                <span class="eyebrow">Appearance</span>
-                <h3>Brand &amp; Theme Swatch</h3>
-                <p>Status: <strong><?= $overrideActive ? 'Override Active (css/theme-overrides.css)' : 'Base CSS Only (styles.css)' ?></strong></p>
-                <a href="index.php?tab=theme" class="btn btn-sm btn-primary">Open Swatch Customiser &rarr;</a>
-            </div>
-            <div class="card card-accent-top">
-                <span class="eyebrow">Content &amp; Social Proof</span>
-                <h3>Reviews, Offers &amp; Tips</h3>
-                <p>
-                    <strong><?= htmlspecialchars((string)$reviewsData['rating'], ENT_QUOTES, 'UTF-8') ?>&#9733;</strong> (<?= $displayRevTotal ?> reviews) &bull;
-                    <strong><?= count($offersList) ?></strong> offers &bull;
-                    <strong><?= count($tipsList) ?></strong> tips
-                </p>
-                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                    <a href="index.php?tab=reviews" class="btn btn-sm btn-primary">Manage Reviews</a>
-                    <a href="index.php?tab=offers" class="btn btn-sm btn-sage">Offers</a>
-                    <a href="index.php?tab=tips" class="btn btn-sm btn-secondary">Tips</a>
+        <div class="grid-3" style="align-items:stretch;">
+            <!-- Card 1: Appearance -->
+            <div class="card card-accent-top" style="display:flex; flex-direction:column; justify-content:space-between; margin:0;">
+                <div>
+                    <span class="eyebrow">Appearance</span>
+                    <h3 style="margin-bottom:0.45rem;">Brand &amp; Theme Swatch</h3>
+                    <p class="text-muted" style="margin:0;">
+                        Status: <strong style="color:var(--text-main);"><?= $overrideActive ? 'Override Active (theme-overrides.css)' : 'Base CSS Only (styles.css)' ?></strong>
+                    </p>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:1.35rem; padding-top:0.9rem; border-top:1px solid var(--border-subtle);">
+                    <a href="index.php?tab=theme" class="btn btn-sm btn-primary" style="flex:1 1 auto; text-align:center;">Open Swatch Customiser &rarr;</a>
                 </div>
             </div>
-            <div class="card card-accent-top">
-                <span class="eyebrow">Operations &amp; Analytics</span>
-                <h3>Instructors, Services &amp; Stats</h3>
-                <p>
-                    <strong><?= count(array_filter($instructorsList, fn($i) => !empty($i['active']))) ?></strong> active instructors &bull;
-                    <strong><?= count($siteConfig['services']) ?></strong> services &bull;
-                    <strong><?= count($siteConfig['areas']) ?></strong> live areas
-                </p>
-                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                    <a href="index.php?tab=instructors" class="btn btn-sm btn-sage">Instructors</a>
-                    <a href="index.php?tab=pricing" class="btn btn-sm btn-secondary">Prices / Services &amp; Areas</a>
-                    <a href="stats.php" class="btn btn-sm btn-secondary">Funnel Stats</a>
+
+            <!-- Card 2: Content & Social Proof -->
+            <div class="card card-accent-top" style="display:flex; flex-direction:column; justify-content:space-between; margin:0;">
+                <div>
+                    <span class="eyebrow">Content &amp; Social Proof</span>
+                    <h3 style="margin-bottom:0.45rem;">Reviews, Offers &amp; Tips</h3>
+                    <p class="text-muted" style="margin:0;">
+                        <strong style="color:var(--text-main);"><?= htmlspecialchars((string)$reviewsData['rating'], ENT_QUOTES, 'UTF-8') ?>&#9733;</strong> (<?= $displayRevTotal ?> reviews) &bull;
+                        <strong style="color:var(--text-main);"><?= count($offersList) ?></strong> offers &bull;
+                        <strong style="color:var(--text-main);"><?= count($tipsList) ?></strong> tips
+                    </p>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:0.45rem; margin-top:1.35rem; padding-top:0.9rem; border-top:1px solid var(--border-subtle);">
+                    <a href="index.php?tab=reviews" class="btn btn-sm btn-secondary" style="text-align:center; padding-left:0.5rem; padding-right:0.5rem;">Reviews</a>
+                    <a href="index.php?tab=offers" class="btn btn-sm btn-secondary" style="text-align:center; padding-left:0.5rem; padding-right:0.5rem;">Offers</a>
+                    <a href="index.php?tab=tips" class="btn btn-sm btn-secondary" style="text-align:center; padding-left:0.5rem; padding-right:0.5rem;">Tips</a>
+                </div>
+            </div>
+
+            <!-- Card 3: Operations & Analytics -->
+            <div class="card card-accent-top" style="display:flex; flex-direction:column; justify-content:space-between; margin:0;">
+                <div>
+                    <span class="eyebrow">Operations &amp; Analytics</span>
+                    <h3 style="margin-bottom:0.45rem;">Instructors, Services &amp; Stats</h3>
+                    <p class="text-muted" style="margin:0;">
+                        <strong style="color:var(--text-main);"><?= count(array_filter($instructorsList, fn($i) => !empty($i['active']))) ?></strong> active instructors &bull;
+                        <strong style="color:var(--text-main);"><?= count($siteConfig['services']) ?></strong> services &bull;
+                        <strong style="color:var(--text-main);"><?= count($siteConfig['areas']) ?></strong> live areas
+                    </p>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:0.45rem; margin-top:1.35rem; padding-top:0.9rem; border-top:1px solid var(--border-subtle);">
+                    <a href="index.php?tab=instructors" class="btn btn-sm btn-secondary" style="text-align:center; padding-left:0.5rem; padding-right:0.5rem;">Instructors</a>
+                    <a href="index.php?tab=pricing" class="btn btn-sm btn-secondary" style="text-align:center; padding-left:0.5rem; padding-right:0.5rem;">Pricing</a>
+                    <a href="stats.php" class="btn btn-sm btn-secondary" style="text-align:center; padding-left:0.5rem; padding-right:0.5rem;">Stats</a>
                 </div>
             </div>
         </div>
