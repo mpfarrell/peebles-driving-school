@@ -1,0 +1,32 @@
+{
+    "activeTheme": "youth",
+    "activeHref": "css/themes/presets/youth.css",
+    "version": "20261214114544",
+    "themes": {
+        "base": {
+            "label": "Scottish Borders (Base)",
+            "type": "preset",
+            "href": "css/themes/presets/base.css"
+        },
+        "vibrant": {
+            "label": "Vibrant",
+            "type": "preset",
+            "href": "css/themes/presets/vibrant.css"
+        },
+        "city": {
+            "label": "City",
+            "type": "preset",
+            "href": "css/themes/presets/city.css"
+        },
+        "youth": {
+            "label": "Youth",
+            "type": "preset",
+            "href": "css/themes/presets/youth.css"
+        },
+        "rural": {
+            "label": "Rural",
+            "type": "preset",
+            "href": "css/themes/presets/rural.css"
+        }
+    }
+}

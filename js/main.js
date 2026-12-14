@@ -15,26 +15,6 @@
 //  11. Interactive 6-Point Test Readiness Checklist (test-readiness.html)
 // ==========================================================================
 
-// Used for Show-Me, Tell-Me and Instructor Tip Panels to safely render user input or dynamic content
-function formatTipParagraphHtml(rawText) {
-  // 1. Escape raw HTML first so user input can never inject scripts/tags
-  const escaped = String(rawText || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
-  // 2. Convert safe [label](url) links (relative paths, #anchors, or http/https)
-  return escaped.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_match, label, url) {
-    const isExternal = /^https?:\/\//i.test(url);
-    const isRelative = /^(?:\/|\.{1,2}\/)?[a-zA-Z0-9_./#-]+$/.test(url) && !/^javascript:/i.test(url);
-    if (!isExternal && !isRelative) {
-      return label;
-    }
-    const extraAttrs = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
-    return `<a href="${url}"${extraAttrs} style="color: var(--sage-dark); font-weight: 700; text-decoration: underline;">${label}</a>`;
-  });
-}
 document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search);
   const currentPageName = window.location.pathname.split('/').pop() || 'index.html';
@@ -314,7 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-// ========================================================================
+  // ========================================================================
   // 4. Conversion Tracking Helper & Contact Form Submission Logging
   // ========================================================================
   function sendSiteMetric(payloadObj) {
@@ -403,6 +383,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
   // ========================================================================
   // 5. Delegated Click Tracking (WhatsApp & Phone Taps via js/instructors.js)
   // ========================================================================
@@ -595,60 +576,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function buildSmtmTipPanel(item) {
       const tipHelpers = window.PDS_TIP_HELPERS;
-      const managed = tipHelpers && tipHelpers.getManagedTip
-        ? tipHelpers.getManagedTip(item.id)
-        : null;
+      if (!tipHelpers || !tipHelpers.renderTipCardHtml) return '';
 
+      const managed = tipHelpers.getManagedTip ? tipHelpers.getManagedTip(item.id) : null;
       if (managed && managed.active === false) return '';
 
       const labelPrefix = item.type === 'tell'
         ? `Tell Me #${item.number}`
         : `Show Me #${item.number}`;
-      const heading = (managed && managed.title)
-        ? managed.title
-        : `${labelPrefix} — Instructor Tip`;
       const bodyRaw = (managed && managed.body) ? managed.body : item.tip;
       if (!bodyRaw) return '';
 
-      const escape = tipHelpers ? tipHelpers.escapeHtml : (s) => String(s || '');
-      const bodyHtml = tipHelpers
-        ? tipHelpers.formatTipBodyHtml(bodyRaw)
-        : `<p>${formatTipParagraphHtml(bodyRaw)}</p>`;
-      const votes = tipHelpers ? tipHelpers.getVoteState() : {};
-      const currentVote = votes[item.id] || null;
-      const counts = tipHelpers ? tipHelpers.getTipVoteCounts(item.id) : { good: 0, bad: 0 };
-
-      return `
-        <aside class="instructor-tip-panel smtm-question-tip" data-tip-id="${escape(item.id)}" data-tip-page="show-me-tell-me.html" aria-label="Instructor Tip for ${escape(labelPrefix)}" style="margin-top: 0.85rem;">
-          <div class="instructor-tip-card">
-            <button type="button" class="instructor-tip-header-btn" aria-expanded="false" aria-controls="smtm-tip-body-${escape(item.id)}">
-              <span class="instructor-tip-title-group">
-                <img src="images/pds-emblem.webp" alt="" class="instructor-tip-emblem" width="240" height="240" aria-hidden="true">
-                <span class="instructor-tip-kicker">Instructor Tip</span>
-                <strong class="instructor-tip-heading">${escape(heading)}</strong>
-              </span>
-              <span class="instructor-tip-toggle-pill" aria-hidden="true">
-                <span class="instructor-tip-sign">+</span>
-                <span class="instructor-tip-toggle-text">Show Tip</span>
-              </span>
-            </button>
-            <div class="instructor-tip-body" id="smtm-tip-body-${escape(item.id)}" hidden>
-              <div class="instructor-tip-copy">${bodyHtml}</div>
-              <div class="instructor-tip-feedback" role="group" aria-label="Was this instructor tip helpful?">
-                <span class="instructor-tip-prompt">Was this tip helpful?</span>
-                <div class="instructor-tip-vote-btns">
-                  <button type="button" class="tip-vote-btn" data-tip-vote="good" aria-pressed="${currentVote === 'good' ? 'true' : 'false'}">
-                    <span aria-hidden="true">&#128077;</span> Helpful <span class="tip-vote-count" data-count-for="good">${counts.good > 0 ? `(${counts.good})` : ''}</span>
-                  </button>
-                  <button type="button" class="tip-vote-btn" data-tip-vote="bad" aria-pressed="${currentVote === 'bad' ? 'true' : 'false'}">
-                    <span aria-hidden="true">&#128078;</span> Not Helpful <span class="tip-vote-count" data-count-for="bad">${counts.bad > 0 ? `(${counts.bad})` : ''}</span>
-                  </button>
-                </div>
-                <span class="instructor-tip-thanks" aria-live="polite"${(currentVote === 'good' || currentVote === 'bad') ? '' : ' hidden'}>Thanks for your feedback!</span>
-              </div>
-            </div>
-          </div>
-        </aside>`;
+      return tipHelpers.renderTipCardHtml({
+        id: item.id,
+        heading: (managed && managed.title) ? managed.title : `${labelPrefix} — Instructor Tip`,
+        body: bodyRaw,
+        page: 'show-me-tell-me.html',
+        scope: 'show-me-tell-me',
+        extraClass: 'smtm-question-tip',
+        bodyIdPrefix: 'smtm-tip-body-',
+        ariaLabel: `Instructor Tip for ${labelPrefix}`
+      });
     }
 
     function renderSmtmCards() {
@@ -703,28 +651,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }).join('');
     }
 
-    function syncSmtmVoteBadges() {
-      const tipHelpers = window.PDS_TIP_HELPERS;
-      if (!tipHelpers) return;
-      const votes = tipHelpers.getVoteState();
-      smtmGrid.querySelectorAll('.smtm-question-tip').forEach((panel) => {
-        const tipId = panel.getAttribute('data-tip-id');
-        const currentVote = votes[tipId] || null;
-        const counts = tipHelpers.getTipVoteCounts(tipId);
-        const goodBtn = panel.querySelector('[data-tip-vote="good"]');
-        const badBtn = panel.querySelector('[data-tip-vote="bad"]');
-        const goodCount = panel.querySelector('[data-count-for="good"]');
-        const badCount = panel.querySelector('[data-count-for="bad"]');
-        const thanksEl = panel.querySelector('.instructor-tip-thanks');
-
-        if (goodBtn) goodBtn.setAttribute('aria-pressed', currentVote === 'good' ? 'true' : 'false');
-        if (badBtn) badBtn.setAttribute('aria-pressed', currentVote === 'bad' ? 'true' : 'false');
-        if (goodCount) goodCount.textContent = counts.good > 0 ? `(${counts.good})` : '';
-        if (badCount) badCount.textContent = counts.bad > 0 ? `(${counts.bad})` : '';
-        if (thanksEl) thanksEl.hidden = !(currentVote === 'good' || currentVote === 'bad');
-      });
-    }
-
     smtmGrid.addEventListener('click', (e) => {
       const revealBtn = e.target.closest('[data-smtm-reveal]');
       if (revealBtn) {
@@ -747,81 +673,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         saveConfident();
         renderSmtmCards();
-        return;
-      }
-
-      const tipHelpers = window.PDS_TIP_HELPERS;
-      if (!tipHelpers) return;
-
-      const tipToggleBtn = e.target.closest('.smtm-question-tip .instructor-tip-header-btn');
-      if (tipToggleBtn) {
-        const panel = tipToggleBtn.closest('.smtm-question-tip');
-        const tipId = panel.getAttribute('data-tip-id');
-        const bodyEl = panel.querySelector('.instructor-tip-body');
-        const signEl = panel.querySelector('.instructor-tip-sign');
-        const labelEl = panel.querySelector('.instructor-tip-toggle-text');
-        const willOpen = bodyEl.hidden;
-
-        bodyEl.hidden = !willOpen;
-        tipToggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-        signEl.textContent = willOpen ? '−' : '+';
-        labelEl.textContent = willOpen ? 'Hide Tip' : 'Show Tip';
-
-        if (willOpen) {
-          let openedSet = [];
-          try {
-            openedSet = JSON.parse(sessionStorage.getItem('pds_tip_opened_session_v1') || '[]');
-          } catch (err) {}
-          if (!openedSet.includes(tipId)) {
-            openedSet.push(tipId);
-            try {
-              sessionStorage.setItem('pds_tip_opened_session_v1', JSON.stringify(openedSet));
-            } catch (err) {}
-            tipHelpers.sendTipBeacon({
-              category: 'instructor_tip',
-              event: 'open',
-              scope: 'show-me-tell-me',
-              tip_id: tipId,
-              page: 'show-me-tell-me.html'
-            });
-          }
-        }
-        return;
-      }
-
-      const voteBtn = e.target.closest('.smtm-question-tip [data-tip-vote]');
-      if (voteBtn) {
-        const panel = voteBtn.closest('.smtm-question-tip');
-        const tipId = panel.getAttribute('data-tip-id');
-        const clickedVote = voteBtn.getAttribute('data-tip-vote');
-        const state = tipHelpers.getVoteState();
-        const prevVote = state[tipId] || 'neutral';
-        let nextVote = clickedVote;
-
-        if (prevVote === clickedVote) {
-          nextVote = 'neutral';
-          delete state[tipId];
-        } else {
-          state[tipId] = nextVote;
-        }
-
-        tipHelpers.setVoteState(state);
-        tipHelpers.sendTipBeacon({
-          category: 'instructor_tip',
-          event: nextVote === 'neutral' ? 'unvote' : 'vote',
-          scope: 'show-me-tell-me',
-          tip_id: tipId,
-          page: 'show-me-tell-me.html',
-          rating: nextVote,
-          prev: prevVote
-        });
-
-        syncSmtmVoteBadges();
       }
     });
 
+    if (window.PDS_TIP_HELPERS && window.PDS_TIP_HELPERS.bindTipContainer) {
+      window.PDS_TIP_HELPERS.bindTipContainer(smtmGrid);
+    }
     window.addEventListener('pds:managed-tips-updated', renderSmtmCards);
-    window.addEventListener('pds:votes-updated', syncSmtmVoteBadges);
 
     filterButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1016,4 +874,3 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // everything must be written above this line to avoid errors in the console when the DOM is not fully loaded yet
 });
-

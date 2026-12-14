@@ -12,6 +12,7 @@
 //      - pds_publish_public_reviews()     -> /js/reviews.js
 //      - pds_publish_public_instructors() -> /js/instructors.js
 //      - pds_publish_public_site_config() -> /js/services-config.js
+//   4. Modular Theme Engine (Presets, Custom Themes & themes-manifest.json)
 // ==========================================================================
 
 declare(strict_types=1);
@@ -29,6 +30,12 @@ if (!defined('PDS_PUBLIC_DATA_DIR'))  define('PDS_PUBLIC_DATA_DIR', PDS_ROOT_DIR
 if (!defined('PDS_API_DIR'))          define('PDS_API_DIR', PDS_ROOT_DIR . '/api');
 if (!defined('PDS_CSS_DIR'))          define('PDS_CSS_DIR', PDS_ROOT_DIR . '/css');
 if (!defined('PDS_JS_DIR'))           define('PDS_JS_DIR', PDS_ROOT_DIR . '/js');
+
+// Theme Engine Directories & Files
+if (!defined('PDS_THEME_PRESETS_DIR'))        define('PDS_THEME_PRESETS_DIR', PDS_CSS_DIR . '/themes/presets');
+if (!defined('PDS_THEME_CUSTOM_DIR'))         define('PDS_THEME_CUSTOM_DIR', PDS_CSS_DIR . '/themes/custom');
+if (!defined('PDS_PUBLIC_THEMES_MANIFEST'))   define('PDS_PUBLIC_THEMES_MANIFEST', PDS_PUBLIC_DATA_DIR . '/themes-manifest.json');
+if (!defined('PDS_PRIVATE_CUSTOM_THEMES_FILE')) define('PDS_PRIVATE_CUSTOM_THEMES_FILE', PDS_CONFIG_DATA_DIR . '/custom-themes.json');
 
 // Secret Config (protected in /api/)
 if (!defined('PDS_CONFIG_FILE')) define('PDS_CONFIG_FILE', PDS_API_DIR . '/config.php');
@@ -66,6 +73,8 @@ function pds_ensure_directories(): void
         PDS_METRICS_DATA_DIR,
         PDS_BACKUPS_DATA_DIR,
         PDS_PUBLIC_DATA_DIR,
+        PDS_THEME_PRESETS_DIR,
+        PDS_THEME_CUSTOM_DIR,
     ] as $dir) {
         if (!is_dir($dir)) {
             @mkdir($dir, 0755, true);
@@ -324,4 +333,515 @@ function pds_publish_public_site_config(array $cfg): bool
         . "};\n";
 
     return $okPrivate && pds_write_text_atomic(PDS_PUBLIC_SITE_CONFIG_FILE, $jsOut);
+}
+
+// --------------------------------------------------------------------------
+// 4. Modular Theme Engine (Presets, Custom Themes & themes-manifest.json)
+// --------------------------------------------------------------------------
+function pds_get_theme_presets(): array
+{
+    return [
+        'base' => [
+            'id'     => 'base',
+            'label'  => 'Scottish Borders (Base)',
+            'type'   => 'preset',
+            'href'   => 'css/themes/presets/base.css',
+            'tokens' => [
+                'bg_page'              => '#F9F8F3',
+                'bg_surface'           => '#FFFFFF',
+                'bg_tint'              => '#F1EFE6',
+                'card_bg_start'        => '#FFFFFF',
+                'card_bg_end'          => '#FAF7F2',
+                'card_gradient_angle'  => '165deg',
+                'brand_primary'        => '#4A3728',
+                'brand_primary_dark'   => '#33251B',
+                'brand_secondary'      => '#6B8453',
+                'brand_secondary_dark' => '#4E663B',
+                'brand_secondary_tint' => '#EBF0E6',
+                'brand_accent'         => '#C84B27',
+                'brand_accent_dark'    => '#A63B1C',
+                'text_main'            => '#2E261F',
+                'text_muted'           => '#5C534B',
+                'border_subtle'        => '#E2DDD0',
+                'radius_sm'            => '8px',
+                'radius_md'            => '12px',
+                'radius_lg'            => '18px',
+                'radius_style'         => 'classic',
+                'accent_border_width'  => '4px',
+            ],
+        ],
+        'vibrant' => [
+            'id'     => 'vibrant',
+            'label'  => 'Vibrant',
+            'type'   => 'preset',
+            'href'   => 'css/themes/presets/vibrant.css',
+            'tokens' => [
+                'bg_page'              => '#F7F9FC',
+                'bg_surface'           => '#FFFFFF',
+                'bg_tint'              => '#ECF2FA',
+                'card_bg_start'        => '#FFFFFF',
+                'card_bg_end'          => '#F3F7FD',
+                'card_gradient_angle'  => '165deg',
+                'brand_primary'        => '#172B4D',
+                'brand_primary_dark'   => '#0D1B33',
+                'brand_secondary'      => '#0E7C7B',
+                'brand_secondary_dark' => '#095C5B',
+                'brand_secondary_tint' => '#E2F4F3',
+                'brand_accent'         => '#E04F26',
+                'brand_accent_dark'    => '#B83A17',
+                'text_main'            => '#172B4D',
+                'text_muted'           => '#4A5A75',
+                'border_subtle'        => '#D5DFEC',
+                'radius_sm'            => '10px',
+                'radius_md'            => '14px',
+                'radius_lg'            => '20px',
+                'radius_style'         => 'rounded',
+                'accent_border_width'  => '4px',
+            ],
+        ],
+        'city' => [
+            'id'     => 'city',
+            'label'  => 'City',
+            'type'   => 'preset',
+            'href'   => 'css/themes/presets/city.css',
+            'tokens' => [
+                'bg_page'              => '#F5F6F8',
+                'bg_surface'           => '#FFFFFF',
+                'bg_tint'              => '#EBEEF2',
+                'card_bg_start'        => '#FFFFFF',
+                'card_bg_end'          => '#F8F9FA',
+                'card_gradient_angle'  => '180deg',
+                'brand_primary'        => '#1F2933',
+                'brand_primary_dark'   => '#111820',
+                'brand_secondary'      => '#3E5C76',
+                'brand_secondary_dark' => '#2B4257',
+                'brand_secondary_tint' => '#E6EDF3',
+                'brand_accent'         => '#D95D1E',
+                'brand_accent_dark'    => '#B04610',
+                'text_main'            => '#1F2933',
+                'text_muted'           => '#52606D',
+                'border_subtle'        => '#D9E0E7',
+                'radius_sm'            => '6px',
+                'radius_md'            => '10px',
+                'radius_lg'            => '14px',
+                'radius_style'         => 'sharp',
+                'accent_border_width'  => '4px',
+            ],
+        ],
+        'youth' => [
+            'id'     => 'youth',
+            'label'  => 'Youth',
+            'type'   => 'preset',
+            'href'   => 'css/themes/presets/youth.css',
+            'tokens' => [
+                'bg_page'              => '#F6FAF7',
+                'bg_surface'           => '#FFFFFF',
+                'bg_tint'              => '#EAF3EC',
+                'card_bg_start'        => '#FFFFFF',
+                'card_bg_end'          => '#F2F9F4',
+                'card_gradient_angle'  => '160deg',
+                'brand_primary'        => '#1B3B2B',
+                'brand_primary_dark'   => '#10261B',
+                'brand_secondary'      => '#2D8A68',
+                'brand_secondary_dark' => '#1F694E',
+                'brand_secondary_tint' => '#E0F4EC',
+                'brand_accent'         => '#E35A2B',
+                'brand_accent_dark'    => '#BA4219',
+                'text_main'            => '#183024',
+                'text_muted'           => '#496657',
+                'border_subtle'        => '#CFE3D6',
+                'radius_sm'            => '12px',
+                'radius_md'            => '16px',
+                'radius_lg'            => '24px',
+                'radius_style'         => 'rounded',
+                'accent_border_width'  => '5px',
+            ],
+        ],
+        'rural' => [
+            'id'     => 'rural',
+            'label'  => 'Rural',
+            'type'   => 'preset',
+            'href'   => 'css/themes/presets/rural.css',
+            'tokens' => [
+                'bg_page'              => '#F6F5F0',
+                'bg_surface'           => '#FCFBF8',
+                'bg_tint'              => '#ECE9DF',
+                'card_bg_start'        => '#FCFBF8',
+                'card_bg_end'          => '#F4F1E8',
+                'card_gradient_angle'  => '165deg',
+                'brand_primary'        => '#2F3E2E',
+                'brand_primary_dark'   => '#1E291D',
+                'brand_secondary'      => '#5B7553',
+                'brand_secondary_dark' => '#41573B',
+                'brand_secondary_tint' => '#E5ECE2',
+                'brand_accent'         => '#9E4760',
+                'brand_accent_dark'    => '#7D3449',
+                'text_main'            => '#252E24',
+                'text_muted'           => '#545E52',
+                'border_subtle'        => '#DCD7C8',
+                'radius_sm'            => '8px',
+                'radius_md'            => '12px',
+                'radius_lg'            => '18px',
+                'radius_style'         => 'classic',
+                'accent_border_width'  => '4px',
+            ],
+        ],
+    ];
+}
+
+function pds_sanitize_theme_slug(string $raw): string
+{
+    $slug = strtolower(trim($raw));
+    $slug = preg_replace('/[^a-z0-9-]+/', '-', $slug) ?? '';
+    $slug = trim($slug, '-');
+    if ($slug === '' || strlen($slug) > 48) {
+        $slug = 'custom-' . gmdate('Ymd-His');
+    }
+    $presets = pds_get_theme_presets();
+    if (isset($presets[$slug])) {
+        $slug .= '-custom';
+    }
+    return $slug;
+}
+
+function pds_sanitize_hex_color(string $value, string $fallback): string
+{
+    $v = strtoupper(trim($value));
+    if (preg_match('/^#([0-9A-F]{3}|[0-9A-F]{6})$/', $v)) {
+        if (strlen($v) === 4) {
+            return '#' . $v[1] . $v[1] . $v[2] . $v[2] . $v[3] . $v[3];
+        }
+        return $v;
+    }
+    return $fallback;
+}
+
+function pds_adjust_hex_brightness(string $hex, int $percent): string
+{
+    $hex = ltrim(pds_sanitize_hex_color($hex, '#4A3728'), '#');
+    $r   = hexdec(substr($hex, 0, 2));
+    $g   = hexdec(substr($hex, 2, 2));
+    $b   = hexdec(substr($hex, 4, 2));
+
+    if ($percent >= 0) {
+        $r = (int)round($r + (255 - $r) * ($percent / 100));
+        $g = (int)round($g + (255 - $g) * ($percent / 100));
+        $b = (int)round($b + (255 - $b) * ($percent / 100));
+    } else {
+        $factor = 1 + ($percent / 100);
+        $r      = (int)round($r * $factor);
+        $g      = (int)round($g * $factor);
+        $b      = (int)round($b * $factor);
+    }
+
+    return sprintf('#%02X%02X%02X', max(0, min(255, $r)), max(0, min(255, $g)), max(0, min(255, $b)));
+}
+
+function pds_hex_to_rgb_triplet(string $hex): string
+{
+    $hex = ltrim(pds_sanitize_hex_color($hex, '#33251B'), '#');
+    return sprintf('%d, %d, %d', hexdec(substr($hex, 0, 2)), hexdec(substr($hex, 2, 2)), hexdec(substr($hex, 4, 2)));
+}
+
+function pds_get_custom_themes(): array
+{
+    $decoded = pds_read_json(PDS_PRIVATE_CUSTOM_THEMES_FILE, []);
+    if (!is_array($decoded)) {
+        return [];
+    }
+
+    $valid = [];
+    foreach ($decoded as $slug => $entry) {
+        if (!is_array($entry) || empty($entry['href'])) {
+            continue;
+        }
+        $diskPath = PDS_ROOT_DIR . '/' . ltrim((string)$entry['href'], '/');
+        if (is_file($diskPath)) {
+            $valid[$slug] = $entry;
+        }
+    }
+    return $valid;
+}
+
+function pds_get_themes_manifest(): array
+{
+    $presets = pds_get_theme_presets();
+    $customs = pds_get_custom_themes();
+
+    $allThemes = [];
+    foreach ($presets as $id => $p) {
+        $allThemes[$id] = [
+            'label' => $p['label'],
+            'type'  => 'preset',
+            'href'  => $p['href'],
+        ];
+    }
+    foreach ($customs as $id => $c) {
+        $allThemes[$id] = [
+            'label' => $c['label'] ?? ucfirst((string)$id),
+            'type'  => 'custom',
+            'href'  => $c['href'],
+        ];
+    }
+
+    $activeTheme = 'base';
+    $version     = (string)time();
+    $decoded     = pds_read_json(PDS_PUBLIC_THEMES_MANIFEST, []);
+
+    if (is_array($decoded)) {
+        if (!empty($decoded['activeTheme']) && isset($allThemes[$decoded['activeTheme']])) {
+            $activeTheme = (string)$decoded['activeTheme'];
+        }
+        if (!empty($decoded['version'])) {
+            $version = (string)$decoded['version'];
+        }
+    }
+
+    return [
+        'activeTheme' => $activeTheme,
+        'activeHref'  => $allThemes[$activeTheme]['href'],
+        'version'     => $version,
+        'themes'      => $allThemes,
+    ];
+}
+
+function pds_publish_themes_manifest(string $activeThemeId): array
+{
+    pds_ensure_directories();
+    pds_create_module_backup('theme', PDS_PUBLIC_THEMES_MANIFEST);
+
+    $presets = pds_get_theme_presets();
+    $customs = pds_get_custom_themes();
+
+    $allThemes = [];
+    foreach ($presets as $id => $p) {
+        $allThemes[$id] = [
+            'label' => $p['label'],
+            'type'  => 'preset',
+            'href'  => $p['href'],
+        ];
+    }
+    foreach ($customs as $id => $c) {
+        $allThemes[$id] = [
+            'label' => $c['label'] ?? ucfirst((string)$id),
+            'type'  => 'custom',
+            'href'  => $c['href'],
+        ];
+    }
+
+    if (!isset($allThemes[$activeThemeId])) {
+        $activeThemeId = 'base';
+    }
+
+    $manifest = [
+        'activeTheme' => $activeThemeId,
+        'activeHref'  => $allThemes[$activeThemeId]['href'],
+        'version'     => gmdate('YmdHis'),
+        'themes'      => $allThemes,
+    ];
+
+    pds_write_json_atomic(PDS_PUBLIC_THEMES_MANIFEST, $manifest);
+    return $manifest;
+}
+
+function pds_activate_theme(string $themeId): array
+{
+    $presets = pds_get_theme_presets();
+    $customs = pds_get_custom_themes();
+
+    if (!isset($presets[$themeId]) && !isset($customs[$themeId])) {
+        return ['ok' => false, 'error' => 'Selected theme does not exist.'];
+    }
+
+    $manifest = pds_publish_themes_manifest($themeId);
+    return ['ok' => true, 'manifest' => $manifest];
+}
+
+function pds_save_custom_theme(string $label, string $slugInput, array $inputTokens, bool $activateNow = true): array
+{
+    pds_ensure_directories();
+    $defaults = pds_get_theme_presets()['base']['tokens'];
+
+    $cleanLabel = trim(strip_tags($label));
+    if ($cleanLabel === '') {
+        $cleanLabel = 'Custom Theme ' . gmdate('d M Y');
+    }
+    $cleanLabel = function_exists('mb_substr') ? mb_substr($cleanLabel, 0, 60, 'UTF-8') : substr($cleanLabel, 0, 60);
+
+    $slug = pds_sanitize_theme_slug($slugInput !== '' ? $slugInput : $cleanLabel);
+
+    $primary       = pds_sanitize_hex_color((string)($inputTokens['brand_primary'] ?? ''), $defaults['brand_primary']);
+    $primaryDark   = pds_adjust_hex_brightness($primary, -28);
+    $secondary     = pds_sanitize_hex_color((string)($inputTokens['brand_secondary'] ?? ''), $defaults['brand_secondary']);
+    $secondaryDark = pds_adjust_hex_brightness($secondary, -25);
+    $secondaryTint = pds_adjust_hex_brightness($secondary, 84);
+    $accent        = pds_sanitize_hex_color((string)($inputTokens['brand_accent'] ?? ''), $defaults['brand_accent']);
+    $accentDark    = pds_adjust_hex_brightness($accent, -20);
+
+    $bgPage        = pds_sanitize_hex_color((string)($inputTokens['bg_page'] ?? ''), $defaults['bg_page']);
+    $bgSurface     = pds_sanitize_hex_color((string)($inputTokens['bg_surface'] ?? ''), $defaults['bg_surface']);
+    $bgTint        = pds_sanitize_hex_color((string)($inputTokens['bg_tint'] ?? ''), $defaults['bg_tint']);
+    $cardStart     = pds_sanitize_hex_color((string)($inputTokens['card_bg_start'] ?? ''), $bgSurface);
+    $cardEnd       = pds_sanitize_hex_color((string)($inputTokens['card_bg_end'] ?? ''), $bgTint);
+
+    $angleNum  = max(0, min(360, (int)preg_replace('/[^0-9]/', '', (string)($inputTokens['card_gradient_angle'] ?? '165'))));
+    $cardAngle = $angleNum . 'deg';
+
+    $textMain     = pds_sanitize_hex_color((string)($inputTokens['text_main'] ?? ''), $defaults['text_main']);
+    $textMuted    = pds_sanitize_hex_color((string)($inputTokens['text_muted'] ?? ''), $defaults['text_muted']);
+    $borderSubtle = pds_sanitize_hex_color((string)($inputTokens['border_subtle'] ?? ''), $defaults['border_subtle']);
+
+    $radiusMap = [
+        'sharp'   => ['sm' => '4px',  'md' => '6px',  'lg' => '10px'],
+        'classic' => ['sm' => '8px',  'md' => '12px', 'lg' => '18px'],
+        'rounded' => ['sm' => '12px', 'md' => '16px', 'lg' => '24px'],
+    ];
+    $radiusStyle = (string)($inputTokens['radius_style'] ?? 'classic');
+    $radii       = $radiusMap[$radiusStyle] ?? $radiusMap['classic'];
+
+    $borderWidthNum    = max(0, min(8, (int)preg_replace('/[^0-9]/', '', (string)($inputTokens['accent_border_width'] ?? '4'))));
+    $accentBorderWidth = $borderWidthNum . 'px';
+
+    $darkRgb = pds_hex_to_rgb_triplet($primaryDark);
+
+    $tokens = [
+        'bg_page'              => $bgPage,
+        'bg_surface'           => $bgSurface,
+        'bg_tint'              => $bgTint,
+        'card_bg_start'        => $cardStart,
+        'card_bg_end'          => $cardEnd,
+        'card_gradient_angle'  => $cardAngle,
+        'brand_primary'        => $primary,
+        'brand_primary_dark'   => $primaryDark,
+        'brand_secondary'      => $secondary,
+        'brand_secondary_dark' => $secondaryDark,
+        'brand_secondary_tint' => $secondaryTint,
+        'brand_accent'         => $accent,
+        'brand_accent_dark'    => $accentDark,
+        'text_main'            => $textMain,
+        'text_muted'           => $textMuted,
+        'border_subtle'        => $borderSubtle,
+        'radius_sm'            => $radii['sm'],
+        'radius_md'            => $radii['md'],
+        'radius_lg'            => $radii['lg'],
+        'radius_style'         => $radiusStyle,
+        'accent_border_width'  => $accentBorderWidth,
+    ];
+
+    $cssContent = <<<CSS
+/* ==========================================================================
+   css/themes/custom/{$slug}.css — {$cleanLabel} (Custom Theme)
+   Generated by Peebles Driving School Theme Studio
+   ========================================================================== */
+:root {
+  --bg-page: {$bgPage};
+  --bg-surface: {$bgSurface};
+  --bg-tint: {$bgTint};
+  --card-bg-start: {$cardStart};
+  --card-bg-end: {$cardEnd};
+  --card-gradient-angle: {$cardAngle};
+  --card-bg: linear-gradient(var(--card-gradient-angle), var(--card-bg-start) 0%, var(--card-bg-end) 100%);
+
+  --brand-primary: {$primary};
+  --brand-primary-dark: {$primaryDark};
+  --brand-secondary: {$secondary};
+  --brand-secondary-dark: {$secondaryDark};
+  --brand-secondary-tint: {$secondaryTint};
+  --brand-accent: {$accent};
+  --brand-accent-dark: {$accentDark};
+
+  --hero-overlay: linear-gradient(90deg, rgba({$darkRgb}, 0.88) 0%, rgba({$darkRgb}, 0.68) 55%, rgba({$darkRgb}, 0.38) 100%);
+  --surface-glass: rgba({$darkRgb}, 0.74);
+  --surface-glass-hover: rgba({$darkRgb}, 0.90);
+  --star-color: #FBBF24;
+
+  --text-main: {$textMain};
+  --text-muted: {$textMuted};
+  --text-inverse: #FFFFFF;
+  --border-subtle: {$borderSubtle};
+  --font-size-base: 1.05rem;
+
+  --radius-sm: {$radii['sm']};
+  --radius-md: {$radii['md']};
+  --radius-lg: {$radii['lg']};
+  --accent-border-width: {$accentBorderWidth};
+  --shadow-sm: 0 2px 8px rgba({$darkRgb}, 0.06);
+  --shadow-md: 0 8px 24px rgba({$darkRgb}, 0.10);
+}
+
+CSS;
+
+    $relHref  = 'css/themes/custom/' . $slug . '.css';
+    $diskFile = PDS_THEME_CUSTOM_DIR . '/' . $slug . '.css';
+
+    if (is_file($diskFile)) {
+        pds_create_module_backup('theme-' . $slug, $diskFile);
+    }
+
+    if (!pds_write_text_atomic($diskFile, $cssContent)) {
+        return ['ok' => false, 'error' => 'Unable to write custom theme stylesheet to css/themes/custom/.'];
+    }
+
+    $customs        = pds_get_custom_themes();
+    $customs[$slug] = [
+        'id'        => $slug,
+        'label'     => $cleanLabel,
+        'type'      => 'custom',
+        'href'      => $relHref,
+        'updatedAt' => gmdate('c'),
+        'tokens'    => $tokens,
+    ];
+
+    if (!pds_write_json_atomic(PDS_PRIVATE_CUSTOM_THEMES_FILE, $customs)) {
+        return ['ok' => false, 'error' => 'Unable to save custom theme metadata to admin/data/config/.'];
+    }
+
+    $currentManifest = pds_get_themes_manifest();
+    $nextActive      = $activateNow ? $slug : $currentManifest['activeTheme'];
+    $manifest        = pds_publish_themes_manifest($nextActive);
+
+    return [
+        'ok'       => true,
+        'slug'     => $slug,
+        'label'    => $cleanLabel,
+        'manifest' => $manifest,
+    ];
+}
+
+function pds_delete_custom_theme(string $slug): array
+{
+    $presets = pds_get_theme_presets();
+    if (isset($presets[$slug])) {
+        return ['ok' => false, 'error' => 'Built-in preset themes are immutable and cannot be deleted.'];
+    }
+
+    $customs = pds_get_custom_themes();
+    if (!isset($customs[$slug])) {
+        return ['ok' => false, 'error' => 'Custom theme not found.'];
+    }
+
+    $currentManifest = pds_get_themes_manifest();
+    $wasActive       = ($currentManifest['activeTheme'] === $slug);
+    $nextActive      = $wasActive ? 'base' : $currentManifest['activeTheme'];
+
+    $diskFile = PDS_THEME_CUSTOM_DIR . '/' . basename($slug) . '.css';
+    if (is_file($diskFile)) {
+        pds_create_module_backup('theme-' . basename($slug), $diskFile);
+    }
+
+    // 1. Switch manifest back to 'base' & update private registry BEFORE removing the CSS file
+    unset($customs[$slug]);
+    pds_write_json_atomic(PDS_PRIVATE_CUSTOM_THEMES_FILE, $customs);
+    $manifest = pds_publish_themes_manifest($nextActive);
+
+    // 2. Unlink custom CSS file from disk
+    if (is_file($diskFile)) {
+        @unlink($diskFile);
+    }
+
+    return [
+        'ok'           => true,
+        'fellBackBase' => $wasActive,
+        'manifest'     => $manifest,
+    ];
 }

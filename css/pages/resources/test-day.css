@@ -1,0 +1,291 @@
+/* ==========================================================================
+   css/pages/resources/test-day.css — Practical Driving Test Timeline & Stepper
+   ========================================================================== */
+.td-stepper-bar {
+  position: sticky;
+  top: var(--pds-header-height);
+  z-index: 900;
+  background-color: var(--bg-page);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: 0 2px 10px rgba(46, 38, 31, 0.05);
+}
+
+.td-stepper-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+}
+
+.td-stepper-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.15rem 0;
+}
+
+.td-stepper-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.td-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--brand-primary);
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.td-step-pill:hover {
+  border-color: var(--brand-secondary);
+  color: var(--brand-primary);
+}
+
+.td-step-pill.is-active {
+  background-color: var(--brand-secondary);
+  border-color: var(--brand-secondary);
+  color: var(--text-inverse);
+}
+
+.td-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--bg-tint);
+  color: var(--brand-primary);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.td-step-pill.is-active .td-step-num {
+  background-color: var(--text-inverse);
+  color: var(--brand-secondary-dark);
+}
+
+.td-stepper-meta {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+  .td-stepper-meta {
+    display: none;
+  }
+}
+
+.td-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .td-layout {
+    grid-template-columns: minmax(0, 1fr) 310px;
+  }
+
+  .td-aside {
+    position: sticky;
+    top: calc(var(--pds-header-height) + 74px);
+  }
+}
+
+.td-timeline {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.td-stage {
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  border-left: 5px solid var(--brand-secondary);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  scroll-margin-top: calc(var(--pds-header-height) + 76px);
+}
+
+.td-stage.is-accent {
+  border-left-color: var(--brand-accent);
+}
+
+.td-stage-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.td-stage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--brand-secondary-tint);
+  color: var(--brand-secondary-dark);
+}
+
+.td-stage.is-accent .td-stage-badge {
+  background-color: #FBE9E3;
+  color: var(--brand-accent-dark);
+}
+
+.td-stage-time {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.td-stage h2 {
+  font-size: 1.35rem;
+  margin-bottom: 0.65rem;
+}
+
+.td-stage > p:last-of-type {
+  margin-bottom: 0;
+}
+
+/* Emergency Stop Callout Box */
+.td-emergency-box {
+  margin-top: 1.15rem;
+  background-color: var(--bg-tint);
+  border: 1.5px solid var(--brand-accent);
+  border-radius: var(--radius-sm);
+  padding: 1rem 1.15rem;
+}
+
+.td-emergency-title {
+  margin: 0 0 0.45rem;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--brand-accent-dark);
+}
+
+.td-emergency-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.94rem;
+  color: var(--text-main);
+}
+
+/* Test-Day Pocket Checklist Aside */
+.td-checklist-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  border-top: var(--accent-border-width) solid var(--brand-accent);
+  border-radius: var(--radius-md);
+  padding: 1.35rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.td-checklist-card h2 {
+  font-size: 1.15rem;
+  margin-bottom: 0.35rem;
+}
+
+.td-checklist-sub {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin: 0 0 1rem;
+}
+
+.td-check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.td-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem 0.65rem;
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--brand-primary);
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.td-check-item:has(input:checked) {
+  background-color: var(--brand-secondary-tint);
+  border-color: var(--brand-secondary);
+}
+
+.td-check-item input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 0.15rem;
+  accent-color: var(--brand-secondary);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.td-check-item:has(input:checked) span {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.td-checklist-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--brand-secondary-dark);
+}
+
+.td-reset-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.td-reset-btn:hover {
+  color: var(--brand-accent);
+}

@@ -161,8 +161,14 @@ function pds_render_admin_header(string $pageTitle, string $activeSection = 'hub
 {
     global $isAuthenticated, $loginError;
 
-    $mainCssPath = dirname(__DIR__, 2) . '/css/styles.css';
-    $mainCssVer  = is_file($mainCssPath) ? (string)filemtime($mainCssPath) : '1';
+    $cssRoot     = dirname(__DIR__, 2) . '/css';
+    $coreCssPath = $cssRoot . '/core.css';
+    $formCssPath = $cssRoot . '/modules/forms.css';
+    $adminCssPath = $cssRoot . '/admin.css';
+
+    $coreCssVer  = is_file($coreCssPath)  ? (string) filemtime($coreCssPath)  : '1';
+    $formCssVer  = is_file($formCssPath)  ? (string) filemtime($formCssPath)  : '1';
+    $adminCssVer = is_file($adminCssPath) ? (string) filemtime($adminCssPath) : '1';
     ?>
 <!DOCTYPE html>
 <html lang="en-GB">
@@ -173,10 +179,9 @@ function pds_render_admin_header(string $pageTitle, string $activeSection = 'hub
   <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?> | PDS Admin</title>
   <link rel="icon" type="image/png" sizes="64x64" href="../images/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="../images/apple-touch-icon.png">
-  <link rel="stylesheet" href="../css/styles.css?v=<?= $mainCssVer ?>">
-  <?php if (is_file(PDS_PUBLIC_THEME_CSS_FILE)): ?>
-  <link rel="stylesheet" href="../css/theme-overrides.css?v=<?= filemtime(PDS_PUBLIC_THEME_CSS_FILE) ?>">
-  <?php endif; ?>
+  <link rel="stylesheet" href="../css/core.css?v=<?= htmlspecialchars($coreCssVer, ENT_QUOTES, 'UTF-8') ?>">
+  <link rel="stylesheet" href="../css/modules/forms.css?v=<?= htmlspecialchars($formCssVer, ENT_QUOTES, 'UTF-8') ?>">
+  <link rel="stylesheet" href="../css/admin.css?v=<?= htmlspecialchars($adminCssVer, ENT_QUOTES, 'UTF-8') ?>">
 </head>
 <body class="admin-body">
   <?php if (!$isAuthenticated): ?>

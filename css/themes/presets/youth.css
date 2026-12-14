@@ -1,0 +1,38 @@
+/* ==========================================================================
+   css/themes/presets/youth.css — Modern Youth Edition (Immutable Preset)
+   ========================================================================== */
+:root {
+  --bg-page: #F6FAF7;
+  --bg-surface: #FFFFFF;
+  --bg-tint: #EAF3EC;
+  --card-bg-start: #FFFFFF;
+  --card-bg-end: #F2F9F4;
+  --card-gradient-angle: 160deg;
+  --card-bg: linear-gradient(var(--card-gradient-angle), var(--card-bg-start) 0%, var(--card-bg-end) 100%);
+
+  --brand-primary: #1B3B2B;
+  --brand-primary-dark: #10261B;
+  --brand-secondary: #2D8A68;
+  --brand-secondary-dark: #1F694E;
+  --brand-secondary-tint: #E0F4EC;
+  --brand-accent: #E35A2B;
+  --brand-accent-dark: #BA4219;
+
+  --hero-overlay: linear-gradient(90deg, rgba(16, 38, 27, 0.86) 0%, rgba(16, 38, 27, 0.68) 55%, rgba(16, 38, 27, 0.36) 100%);
+  --surface-glass: rgba(16, 38, 27, 0.72);
+  --surface-glass-hover: rgba(16, 38, 27, 0.88);
+  --star-color: #FBBF24;
+
+  --text-main: #183024;
+  --text-muted: #496657;
+  --text-inverse: #FFFFFF;
+  --border-subtle: #CFE3D6;
+  --font-size-base: 1.06rem;
+
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --accent-border-width: 5px;
+  --shadow-sm: 0 3px 10px rgba(27, 59, 43, 0.06);
+  --shadow-md: 0 10px 26px rgba(27, 59, 43, 0.10);
+}

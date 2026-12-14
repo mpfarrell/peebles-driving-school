@@ -135,7 +135,7 @@ if ($category === 'instructor_tip') {
 // --------------------------------------------------------------------------
 // 4. General Lead, Offer & Funnel Telemetry
 // --------------------------------------------------------------------------
-$allowedCategories = ['lead', 'mock_funnel', 'readiness_funnel', 'offer'];
+$allowedCategories = ['lead', 'mock_funnel', 'readiness_funnel', 'offer', 'online_booking'];
 if (!in_array($category, $allowedCategories, true)) {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Unsupported category']);
@@ -155,6 +155,17 @@ if ($category === 'offer') {
     $offerMetrics = pds_read_json(PDS_PRIVATE_OFFER_METRICS_FILE, []);
     $offerMetrics[$offerId][$event] = (int)($offerMetrics[$offerId][$event] ?? 0) + 1;
     pds_write_json_atomic(PDS_PRIVATE_OFFER_METRICS_FILE, $offerMetrics);
+} elseif ($category === 'online_booking') {
+    $durationKey = pds_clean_key((string)($data['duration'] ?? '60'), 16);
+    $todayKey    = gmdate('Y-m-d');
+    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
+
+    $siteMetrics['online_booking']['total']                      = (int)($siteMetrics['online_booking']['total'] ?? 0) + 1;
+    $siteMetrics['online_booking']['by_duration'][$durationKey]  = (int)($siteMetrics['online_booking']['by_duration'][$durationKey] ?? 0) + 1;
+    $siteMetrics['online_booking']['by_instructor'][$instructor] = (int)($siteMetrics['online_booking']['by_instructor'][$instructor] ?? 0) + 1;
+    $siteMetrics['online_booking']['daily'][$todayKey]           = (int)($siteMetrics['online_booking']['daily'][$todayKey] ?? 0) + 1;
+
+    pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
 } else {
     $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
     if ($category === 'lead') {

@@ -1,0 +1,150 @@
+/* ==========================================================================
+   css/pages/resources/test-routes.css — Peebles & Galashiels Test Centres
+   ========================================================================== */
+.centre-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 1.25rem;
+}
+
+.centre-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.centre-tag {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--brand-secondary-tint);
+  color: var(--brand-secondary-dark);
+}
+
+.centre-tag.is-busy {
+  background-color: #FBE9E3;
+  color: var(--brand-accent-dark);
+}
+
+.centre-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.9rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--brand-primary);
+  margin: 0.85rem 0 0;
+}
+
+.centre-address svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+  color: var(--brand-accent);
+}
+
+.centre-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+.centre-meta-pill {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 0.3rem 0.75rem;
+}
+
+.spotlight-details {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 0.85rem;
+  margin-top: 0.85rem;
+}
+
+.spotlight-details summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--brand-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.spotlight-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.spotlight-details summary::after {
+  content: "+";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.spotlight-details[open] summary::after {
+  content: "−";
+  background-color: var(--brand-secondary);
+  border-color: var(--brand-secondary);
+  color: var(--text-inverse);
+}
+
+.spotlight-details p {
+  margin: 0.65rem 0 0;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+.mock-pitch-card {
+  background: var(--card-bg);
+  border: 1.5px solid var(--border-subtle);
+  border-left: 5px solid var(--brand-accent);
+  border-radius: var(--radius-md);
+  padding: 1.75rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.mock-pitch-copy {
+  flex: 1 1 420px;
+}
+
+.mock-pitch-copy h2 {
+  margin-bottom: 0.45rem;
+}
+
+.mock-pitch-copy p {
+  margin: 0;
+  color: var(--text-muted);
+}
