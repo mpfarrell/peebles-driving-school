@@ -19,3 +19,6 @@ pds-site.code-workspace
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# PHP Dev Server Start Script(for local dev only)
+router.php

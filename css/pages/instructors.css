@@ -67,9 +67,7 @@
 }
 
 /* 3. Nested Callout Boxes (Online Booking, Published Author & Direct Contact) */
-.online-booking-box,
-.calendly-booking-box,
-.direct-contact-box {
+.online-booking-box {
   width: 100%;
   background-color: var(--bg-tint);
   border: 1.5px solid var(--border-subtle);
@@ -78,13 +76,11 @@
   padding: 1.25rem 1.35rem;
 }
 
-.online-booking-box,
-.calendly-booking-box {
+.online-booking-box {
   margin-top: 1.25rem;
 }
 
-.online-booking-header,
-.calendly-booking-header {
+.online-booking-header {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -93,13 +89,11 @@
   margin-bottom: 1rem;
 }
 
-.online-booking-heading h3,
-.calendly-booking-heading h3 {
+.online-booking-heading h3 {
   margin: 0;
 }
 
-.online-booking-actions,
-.calendly-booking-actions {
+.online-booking-actions {
   margin-top: 1.15rem;
   display: flex;
   flex-wrap: wrap;
@@ -107,8 +101,7 @@
 }
 
 /* 4. Online Booking Duration Slider & Ticks */
-.online-booking-wrapper,
-.calendly-wrapper {
+.online-booking-wrapper {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -116,8 +109,7 @@
   box-shadow: var(--shadow-sm);
 }
 
-.online-booking-duration-bar,
-.calendly-duration-bar {
+.online-booking-duration-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -128,13 +120,11 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.online-booking-duration-info,
-.calendly-duration-info {
+.online-booking-duration-info {
   flex: 1 1 250px;
 }
 
-.online-booking-duration-label,
-.calendly-duration-label {
+.online-booking-duration-label {
   display: block;
   font-weight: 800;
   font-size: 1rem;
@@ -142,8 +132,7 @@
   margin-bottom: 0.25rem;
 }
 
-.online-booking-duration-meta,
-.calendly-duration-meta {
+.online-booking-duration-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -152,8 +141,7 @@
   color: var(--text-muted);
 }
 
-.online-booking-duration-badge,
-.calendly-duration-badge {
+.online-booking-duration-badge {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.65rem;
@@ -255,25 +243,4 @@
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--text-muted);
-}
-
-/* 5. Direct Contact Typography */
-.contact-role {
-  margin: 0 0 0.35rem;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.phone-number-display {
-  margin: 0 0 1rem;
-  font-size: 1.3rem;
-  font-weight: 800;
-}
-
-.phone-number-display a {
-  color: var(--brand-primary);
-}
-
-.phone-number-display a:hover {
-  color: var(--brand-accent);
 }

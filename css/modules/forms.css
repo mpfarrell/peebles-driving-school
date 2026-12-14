@@ -1,7 +1,12 @@
 /* ==========================================================================
    css/modules/forms.css — Contact Enquiry Form, Controls & Status Alerts
    ========================================================================== */
+#contactForm {
+  width: 100%;
+}
+
 .form-group {
+  width: 100%;
   margin-bottom: 1.25rem;
 }
 
@@ -13,7 +18,11 @@
 }
 
 .form-control {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   min-height: 48px;
   padding: 0.7rem 0.9rem;
   font-family: var(--font-sans);

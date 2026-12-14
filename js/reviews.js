@@ -1,19 +1,61 @@
 // ==========================================================================
 // js/reviews.js — Single Source of Truth for Reviews (index.html & reviews.html)
-// Auto-published by Admin Portal (2026-12-12 13:41:42 UTC)
-// Master source: admin/data/reviews.json
+// Auto-published by Admin Portal (2026-12-14 21:11:58 UTC)
+// Master source: admin/data/config/reviews-config.json
 // ==========================================================================
 
 window.PDS_REVIEWS = {
-  active: true, // true = show floating hero badge on index.html; false = hide it
-  rating: "5.0", // Overall score shown on hero badge & reviews.html banner
-  stars: 5, // Number of filled stars (1–5) shown on hero badge & reviews.html banner
-  reviewCountOverride: 11, // Leave null to count 'items' automatically, or set a number (e.g. 11)
-  perPage: 6, // Reviews shown per page on reviews.html
+  active: true,
+  rating: "5.0",
+  stars: 5,
+  reviewCountOverride: 18,
+  perPage: 6,
   googleProfileUrl: "https://www.google.com/search?q=Peebles+Driving+School",
   reviewsPageUrl: "reviews.html",
 
   items: [
+    {
+        "author": "Rita Wilsdon",
+        "date": "December 2026",
+        "category": "Manual",
+        "stars": 5,
+        "text": "Ian was a great instructor. He was very professional, but easy going. I appreciated that he was not too chatty, so I could concentrate on my driving. He gave me the confidence to pass."
+    },
+    {
+        "author": "Chinwe Uzokwe",
+        "date": "December 2026",
+        "category": "Automatic",
+        "stars": 5,
+        "text": "I cannot recommend Martin highly enough! I passed my driving test first time, and I am incredibly grateful for his support throughout my learning journey.\n\nHe was exceptionally flexible and accommodating, often fitting lessons around my availability, even on very early, cold mornings outside his usual working hours. He also helped me build my confidence, particularly during moments when I doubted myself. His patience, encouragement and reassurance made such a difference.\n\nI couldn't have asked for a better instructor. Get you a Martin! 😊"
+    },
+    {
+        "author": "Danica Boyce",
+        "date": "December 2026",
+        "category": "Manual",
+        "stars": 5,
+        "text": "I had a fantastic experience learning to drive a manual with peebles driving school after moving here from Canada. Martin was a really encouraging and supportive instructor who was also considerate of my sensitive nature! Highly, highly recommended."
+    },
+    {
+        "author": "Ian",
+        "date": "December 2026",
+        "category": "Manual",
+        "stars": 5,
+        "text": "I can't recommend Ian highly enough! His calm, professional and reassuring approach, combined with clear and effective instruction, helped my son build his confidence and pass his driving test first time. I'm very grateful for Ian's excellent teaching."
+    },
+    {
+        "author": "Lauren Smith",
+        "date": "December 2026",
+        "category": "Manual",
+        "stars": 5,
+        "text": "Great price"
+    },
+    {
+        "author": "Kerry D'Mello",
+        "date": "December 2026",
+        "category": "Manual",
+        "stars": 5,
+        "text": "I can’t recommend Ian highly enough! His calm, professional and reassuring approach, combined with clear and effective instruction, helped my son to build his confidence and pass his driving test first time. I’m very grateful for Ian’s excellent teaching."
+    },
     {
         "author": "Gill Ross",
         "date": "December 2026",
@@ -79,7 +121,6 @@ window.PDS_REVIEWS = {
     }
 ],
 
-  // Automatic helpers (Do not edit below this line)
   get totalCount() {
     return this.reviewCountOverride !== null ? this.reviewCountOverride : this.items.length;
   },

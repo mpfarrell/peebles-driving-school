@@ -198,10 +198,33 @@ function pds_render_admin_header(string $pageTitle, string $activeSection = 'hub
           <input type="hidden" name="action" value="admin_login">
           <div class="form-group">
             <label for="admin_password">Admin Password</label>
-            <input type="password" id="admin_password" name="admin_password" class="form-control" required autofocus autocomplete="current-password">
+            <div class="admin-password-wrap">
+              <input type="password" id="admin_password" name="admin_password" class="form-control" required autofocus autocomplete="current-password">
+              <button type="button" class="admin-peek-switch" id="adminPasswordPeek" role="switch" aria-checked="false" aria-label="Show password">
+                <span class="admin-peek-track" aria-hidden="true">
+                  <span class="admin-peek-thumb"></span>
+                </span>
+                <span class="admin-peek-label">Show</span>
+              </button>
+            </div>
           </div>
           <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
         </form>
+        <script>
+          (function () {
+            var toggleBtn = document.getElementById('adminPasswordPeek');
+            var passwordInput = document.getElementById('admin_password');
+            if (!toggleBtn || !passwordInput) return;
+            var labelEl = toggleBtn.querySelector('.admin-peek-label');
+            toggleBtn.addEventListener('click', function () {
+              var show = passwordInput.type === 'password';
+              passwordInput.type = show ? 'text' : 'password';
+              toggleBtn.setAttribute('aria-checked', show ? 'true' : 'false');
+              toggleBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+              if (labelEl) labelEl.textContent = show ? 'Hide' : 'Show';
+            });
+          })();
+        </script>
       </div>
     </main>
     <?php

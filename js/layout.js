@@ -189,23 +189,26 @@
           : '';
 
         return `
-          <div class="promo-card">
-            <div class="promo-card-header">
-              <span class="promo-card-badge">${escapeHtml(offer.badge)}</span>
+        <div class="promo-card">
+          <div class="promo-card-header">
+            <span class="promo-card-badge">${escapeHtml(offer.badge)}</span>
+            <div class="promo-card-actions">
               ${rulesHTML}
+              <button type="button" class="promo-dismiss-btn" aria-label="Dismiss offer" title="Dismiss offer">&times;</button>
             </div>
-            <h2>${escapeHtml(offer.headline || offerHelpers.getTitle(offer))}</h2>
-            <div class="promo-copy-wrap">
-              <p class="promo-copy">${escapeHtml(offer.text)}</p>
-            </div>
-            ${moreHTML}
-            ${buttonsHTML}
-          </div>`;
+          </div>
+          <h2>${escapeHtml(offer.headline || offerHelpers.getTitle(offer))}</h2>
+          <div class="promo-copy-wrap">
+            <p class="promo-lead">${escapeHtml(offer.text)}</p>
+          </div>
+          ${moreHTML}
+          ${buttonsHTML}
+        </div>`;
       }).join('');
 
       promoTarget.innerHTML = `
         <section class="section${isCompact ? '' : ' section-alt'}" style="padding-top: 1.75rem; padding-bottom: 1.75rem;" aria-label="Special Offers">
-          <div class="container grid-${liveOffers.length > 1 ? '2' : '2'}" style="${liveOffers.length === 1 ? 'grid-template-columns: 1fr;' : ''}">
+          <div class="container offers-stack">
             ${cardsHTML}
           </div>
         </section>`;
@@ -240,6 +243,19 @@
             'claim',
             btn.getAttribute('data-offer-claim')
           );
+        });
+      });
+
+      promoTarget.querySelectorAll('.promo-dismiss-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const card = btn.closest('.promo-card');
+          const section = promoTarget.querySelector('section');
+          if (card) {
+            card.remove();
+          }
+          if (section && promoTarget.querySelectorAll('.promo-card').length === 0) {
+            section.hidden = true;
+          }
         });
       });
     }

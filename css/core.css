@@ -722,6 +722,10 @@ h3 {
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .grid-2 > .card {
+    height: 100%;
+  }
+
   .grid-3 {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -848,6 +852,54 @@ h3 {
   border-left: 5px solid var(--brand-accent);
   border-radius: var(--radius-sm);
 }
+/* ==========================================================================
+   Direct Contact Boxes & Form Controls
+   ========================================================================== */
+.lesson-note-box {
+  background-color: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  border-left: 4px solid var(--brand-secondary, #6B8453);
+  border-radius: var(--radius-md, 12px);
+  padding: 0.85rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--text-muted, #5C534B);
+}
+
+.direct-contact-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.direct-contact-box {
+  width: 100%;
+  background-color: var(--bg-tint);
+  border: 1.5px solid var(--border-subtle);
+  border-left: 4px solid var(--brand-secondary);
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.35rem;
+}
+
+.contact-role {
+  margin: 0 0 0.35rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.phone-number-display {
+  margin: 0 0 1rem;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.phone-number-display a {
+  color: var(--brand-primary);
+}
+
+.phone-number-display a:hover {
+  color: var(--brand-accent);
+}
 
 /* ==========================================================================
    8. Policy & Legal Document Prose
@@ -904,6 +956,55 @@ h3 {
   flex-shrink: 0;
   object-fit: contain;
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.25));
+}
+
+/* ==========================================================================
+   Review & Feature Card Brand Header Row
+   (Used on services.html, reviews.html, contact-us.html, and 404.html)
+   ========================================================================== */
+.review-cta-card {
+  background-color: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  border-left: 4px solid var(--brand-secondary, #6B8453);
+  border-radius: var(--radius-md, 12px);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(46, 38, 31, 0.06));
+  padding: 0.9rem 1.35rem;
+  margin-bottom: 1.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+.review-cta-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.review-cta-brand > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.review-cta-emblem {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.review-cta-text {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--text-muted, #5C534B);
+  min-width: 0;
+}
+
+.review-cta-text strong {
+  color: var(--brand-primary, #4A3728);
 }
 
 .site-footer h4 {

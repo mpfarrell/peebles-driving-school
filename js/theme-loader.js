@@ -70,7 +70,7 @@
       modules: ['css/modules/reviews.css'],
       page: null
     },
-    'contact': {
+    'contact-us': {
       modules: ['css/modules/forms.css'],
       page: null
     },

@@ -1,6 +1,113 @@
 /* ==========================================================================
    css/pages/resources/test-routes.css — Peebles & Galashiels Test Centres
    ========================================================================== */
+
+/* Spacing between the 2-column centre grid and the mock test pitch below */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.75rem;
+  align-items: stretch;
+  margin-bottom: 2.25rem;
+}
+
+@media (min-width: 820px) {
+  .grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem;
+  }
+}
+
+/* ==========================================================================
+   Test Centre Spotlight Cards, Accordions, Centre Metadata & Mock Pitch
+   ========================================================================== */
+
+[data-spotlight-card].card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+[data-spotlight-card] > p {
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 820px) {
+  [data-spotlight-card] > p {
+    min-height: 4.5rem;
+  }
+}
+
+.spotlight-details {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle, #E2DDD0);
+  padding-top: 0.9rem;
+}
+
+[data-spotlight-card] .spotlight-action:not([hidden]) {
+  margin-top: auto;
+  padding-top: 1.15rem;
+}
+
+.spotlight-details summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--brand-primary, #4A3728);
+  cursor: pointer;
+  user-select: none;
+}
+
+.spotlight-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.spotlight-details summary::after {
+  content: "+";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.spotlight-details[open] summary::after {
+  content: "\2212";
+  background-color: var(--brand-secondary, #6B8453);
+  border-color: var(--brand-secondary, #6B8453);
+  color: var(--text-inverse, #FFFFFF);
+}
+
+.spotlight-details ul {
+  margin: 0.85rem 0 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.spotlight-details li {
+  line-height: 1.45;
+  color: var(--text-main, #2E261F);
+}
+
+.spotlight-details p {
+  margin: 0.65rem 0 0;
+  font-size: 0.95rem;
+  color: var(--text-muted, #5C534B);
+}
+
+/* Centre Cards & Metadata */
 .centre-card {
   display: flex;
   flex-direction: column;
@@ -25,34 +132,34 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 0.25rem 0.7rem;
-  border-radius: var(--radius-pill);
-  background-color: var(--brand-secondary-tint);
-  color: var(--brand-secondary-dark);
+  border-radius: var(--radius-pill, 999px);
+  background-color: var(--brand-secondary-tint, #EBF0E6);
+  color: var(--brand-secondary-dark, #4E663B);
 }
 
 .centre-tag.is-busy {
   background-color: #FBE9E3;
-  color: var(--brand-accent-dark);
+  color: var(--brand-accent-dark, #A63B1C);
 }
 
 .centre-address {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  background-color: var(--bg-tint);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  border-radius: var(--radius-sm, 8px);
   padding: 0.75rem 0.9rem;
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--brand-primary);
+  color: var(--brand-primary, #4A3728);
   margin: 0.85rem 0 0;
 }
 
 .centre-address svg {
   flex-shrink: 0;
   margin-top: 0.15rem;
-  color: var(--brand-accent);
+  color: var(--brand-accent, #C84B27);
 }
 
 .centre-meta {
@@ -65,86 +172,65 @@
 .centre-meta-pill {
   font-size: 0.84rem;
   font-weight: 700;
-  color: var(--text-muted);
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
+  color: var(--text-muted, #5C534B);
+  background-color: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  border-radius: var(--radius-pill, 999px);
   padding: 0.3rem 0.75rem;
 }
 
-.spotlight-details {
-  border-top: 1px solid var(--border-subtle);
-  padding-top: 0.85rem;
-  margin-top: 0.85rem;
-}
-
-.spotlight-details summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-weight: 800;
-  font-size: 0.95rem;
-  color: var(--brand-primary);
-  cursor: pointer;
-  user-select: none;
-}
-
-.spotlight-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.spotlight-details summary::after {
-  content: "+";
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background-color: var(--bg-tint);
-  border: 1px solid var(--border-subtle);
-  font-weight: 800;
-  flex-shrink: 0;
-}
-
-.spotlight-details[open] summary::after {
-  content: "−";
-  background-color: var(--brand-secondary);
-  border-color: var(--brand-secondary);
-  color: var(--text-inverse);
-}
-
-.spotlight-details p {
-  margin: 0.65rem 0 0;
-  font-size: 0.95rem;
-  color: var(--text-muted);
-}
-
+/* Mock Test Pitch Callout Card */
 .mock-pitch-card {
-  background: var(--card-bg);
-  border: 1.5px solid var(--border-subtle);
-  border-left: 5px solid var(--brand-accent);
-  border-radius: var(--radius-md);
+  margin-top: 0.5rem;
+  background: var(--card-bg, var(--bg-surface, #FFFFFF));
+  border: 1.5px solid var(--border-subtle, #E2DDD0);
+  border-left: 5px solid var(--brand-accent, #C84B27);
+  border-radius: var(--radius-md, 12px);
   padding: 1.75rem;
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(46, 38, 31, 0.06));
+}
+
+.mock-pitch-body {
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 1.5rem;
+  align-items: center;
+}
+
+@media (min-width: 820px) {
+  .mock-pitch-body {
+    grid-template-columns: minmax(0, 1.85fr) minmax(240px, 300px);
+    gap: 2rem;
+  }
 }
 
 .mock-pitch-copy {
-  flex: 1 1 420px;
+  min-width: 0;
 }
 
-.mock-pitch-copy h2 {
-  margin-bottom: 0.45rem;
+.mock-pitch-copy h2,
+.mock-pitch-copy h3 {
+  margin-top: 0.25rem;
+  margin-bottom: 0.5rem;
 }
 
 .mock-pitch-copy p {
   margin: 0;
-  color: var(--text-muted);
+  max-width: 68ch;
+  color: var(--text-muted, #5C534B);
+  line-height: 1.55;
+}
+
+.mock-pitch-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.mock-pitch-cta .btn {
+  width: 100%;
+  box-sizing: border-box;
+  justify-content: center;
+  text-align: center;
 }
