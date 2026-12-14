@@ -1,6 +1,6 @@
 // ==========================================================================
 // js/reviews.js — Single Source of Truth for Reviews (index.html & reviews.html)
-// Auto-published by Admin Portal (2026-12-14 21:11:58 UTC)
+// Auto-published by Admin Portal (2026-12-14 22:05:02 UTC)
 // Master source: admin/data/config/reviews-config.json
 // ==========================================================================
 
@@ -43,18 +43,18 @@ window.PDS_REVIEWS = {
         "text": "I can't recommend Ian highly enough! His calm, professional and reassuring approach, combined with clear and effective instruction, helped my son build his confidence and pass his driving test first time. I'm very grateful for Ian's excellent teaching."
     },
     {
-        "author": "Lauren Smith",
-        "date": "December 2026",
-        "category": "Manual",
-        "stars": 5,
-        "text": "Great price"
-    },
-    {
         "author": "Kerry D'Mello",
         "date": "December 2026",
         "category": "Manual",
         "stars": 5,
         "text": "I can’t recommend Ian highly enough! His calm, professional and reassuring approach, combined with clear and effective instruction, helped my son to build his confidence and pass his driving test first time. I’m very grateful for Ian’s excellent teaching."
+    },
+    {
+        "author": "Lauren Smith",
+        "date": "December 2026",
+        "category": "Manual",
+        "stars": 5,
+        "text": "Great price"
     },
     {
         "author": "Gill Ross",
