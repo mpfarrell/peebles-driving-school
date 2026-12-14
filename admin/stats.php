@@ -4,9 +4,9 @@
 // ==========================================================================
 // CONTENTS & SECTIONS:
 //   1. Auth Gate, Directory Bootstrap & Counter Reset Handler
-//   2. Private Ledger Aggregation (site-metrics.json, offer-metrics.json, votes.json, managed-tips.json)
+//   2. Private Ledger Aggregation (site-metrics.json, offers-metrics.json, tips-metrics.json, tips-config.json)
 //   3. KPI Summary Cards (Form Submissions, WhatsApp Taps, Phone Call Taps)
-//   4. Breakdown Tables (Leads by Instructor/Funnel & Sortable Tip Helpfulness Votes)
+//   4. Breakdown Tables (Leads by Instructor/Funnel & Sortable Tip Helpfulness + A/B Split Votes)
 //   5. Client-Side Table Column Sorting Script
 // ==========================================================================
 
@@ -27,7 +27,7 @@ $offerMetrics = pds_read_json(PDS_PRIVATE_OFFER_METRICS_FILE, []);
 $votes        = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
 $managedTips  = pds_read_json(PDS_PRIVATE_TIPS_FILE, []);
 
-// Index managed tips by ID so retired & paused tips resolve their title and status
+// Index managed tips by ID so retired, paused & A/B tips resolve their metadata
 $tipsById = [];
 if (is_array($managedTips)) {
   foreach ($managedTips as $k => $t) {
@@ -78,6 +78,26 @@ pds_render_admin_header('Conversion & Funnel Stats', 'stats');
     opacity: 1;
     color: var(--brand-sage-dark, #2f5939);
   }
+
+  .stats-ab-breakdown {
+    margin-top: 0.45rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: 8px;
+    background: #faf8ff;
+    border: 1px solid #e9d5ff;
+    font-size: 0.78rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .stats-ab-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
 </style>
 
 <section class="admin-section">
@@ -85,7 +105,7 @@ pds_render_admin_header('Conversion & Funnel Stats', 'stats');
     <div>
       <span class="eyebrow">Private Analytics Ledger</span>
       <h1>Conversion &amp; Funnel Analytics</h1>
-      <p class="text-muted">Reads exclusively from locked <code>admin/data/site-metrics.json</code>, <code>offer-metrics.json</code>, <code>votes.json</code>, and <code>managed-tips.json</code>.</p>
+      <p class="text-muted">Reads exclusively from locked <code>admin/data/metrics/</code> and <code>admin/data/config/tips-config.json</code>.</p>
     </div>
     <form method="post" onsubmit="return confirm('Reset all recorded site & offer conversion counters?');">
       <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
@@ -202,21 +222,59 @@ pds_render_admin_header('Conversion & Funnel Stats', 'stats');
             $goodPct  = $denom > 0 ? round(($good / $denom) * 100, 1) : 0;
             $badPct   = $denom > 0 ? round(($bad / $denom) * 100, 1) : 0;
 
+            $hasVariantData = isset($votes[$tidStr]['variants']['B']) && (
+              (int)($votes[$tidStr]['variants']['B']['opens'] ?? 0) > 0 ||
+              (int)($votes[$tidStr]['variants']['B']['good'] ?? 0) > 0 ||
+              (int)($votes[$tidStr]['variants']['B']['bad'] ?? 0) > 0
+            );
+            $isAb = ($meta !== null && !empty($meta['ab_enabled'])) || $hasVariantData;
+
+            $varA = $votes[$tidStr]['variants']['A'] ?? ['opens' => $opens, 'good' => $good, 'bad' => $bad];
+            $varB = $votes[$tidStr]['variants']['B'] ?? ['opens' => 0, 'good' => 0, 'bad' => 0];
+
+            $aOpens   = (int)($varA['opens'] ?? 0);
+            $aGood    = (int)($varA['good'] ?? 0);
+            $aBad     = (int)($varA['bad'] ?? 0);
+            $aDenom   = $aOpens > 0 ? $aOpens : ($aGood + $aBad);
+            $aGoodPct = $aDenom > 0 ? round(($aGood / $aDenom) * 100, 1) : 0;
+
+            $bOpens   = (int)($varB['opens'] ?? 0);
+            $bGood    = (int)($varB['good'] ?? 0);
+            $bBad     = (int)($varB['bad'] ?? 0);
+            $bDenom   = $bOpens > 0 ? $bOpens : ($bGood + $bBad);
+            $bGoodPct = $bDenom > 0 ? round(($bGood / $bDenom) * 100, 1) : 0;
+
+            $leader = null;
+            if ($isAb && $aDenom >= 5 && $bDenom >= 5 && abs($aGoodPct - $bGoodPct) >= 5.0) {
+              $leader = ($bGoodPct > $aGoodPct) ? 'B' : 'A';
+            }
+
             $isRetired = $meta !== null && !empty($meta['retired']);
             $isActive  = $meta !== null && !$isRetired && !empty($meta['active']);
 
             $tipRows[] = [
               'id'        => $tidStr,
               'title'     => $meta !== null ? trim((string)($meta['title'] ?? '')) : '',
+              'titleB'    => $meta !== null ? trim((string)($meta['title_b'] ?? '')) : '',
               'exists'    => $meta !== null,
               'retired'   => $isRetired,
               'active'    => $isActive,
+              'isAb'      => $isAb,
+              'leader'    => $leader,
               'opens'     => $opens,
               'good'      => $good,
               'bad'       => $bad,
               'goodPct'   => $goodPct,
               'badPct'    => $badPct,
               'hasDenom'  => $denom > 0,
+              'aOpens'    => $aOpens,
+              'aGood'     => $aGood,
+              'aBad'      => $aBad,
+              'aGoodPct'  => $aGoodPct,
+              'bOpens'    => $bOpens,
+              'bGood'     => $bGood,
+              'bBad'      => $bBad,
+              'bGoodPct'  => $bGoodPct,
             ];
           }
 
@@ -249,10 +307,38 @@ pds_render_admin_header('Conversion & Funnel Stats', 'stats');
                     <?php else: ?>
                       <span style="padding:0.12rem 0.5rem; border-radius:999px; font-size:0.72rem; font-weight:700; background:#f3f4f6; color:#4b5563;">Paused</span>
                     <?php endif; ?>
+
+                    <?php if ($row['isAb']): ?>
+                      <span style="padding:0.12rem 0.5rem; border-radius:999px; font-size:0.71rem; font-weight:800; background:#ede9fe; color:#5b21b6;">A/B</span>
+                    <?php endif; ?>
                   </div>
+
                   <?php if ($row['title'] !== ''): ?>
                     <div style="font-size:0.86rem; font-weight:600; color:var(--text-main); line-height:1.35;">
                       <?= htmlspecialchars($row['title'], ENT_QUOTES, 'UTF-8') ?>
+                    </div>
+                  <?php endif; ?>
+
+                  <?php if ($row['isAb']): ?>
+                    <div class="stats-ab-breakdown">
+                      <div class="stats-ab-line">
+                        <span>
+                          <strong style="color:#2f5939;">Variant A:</strong>
+                          <?= $row['aOpens'] ?> opens &bull; <?= $row['aGood'] ?> &#128077; (<?= $row['aGoodPct'] ?>%) &bull; <?= $row['aBad'] ?> &#128078;
+                        </span>
+                        <?php if ($row['leader'] === 'A'): ?>
+                          <span style="padding:0.08rem 0.45rem; border-radius:999px; font-size:0.69rem; font-weight:800; background:#dcfce7; color:#166534;">Leading</span>
+                        <?php endif; ?>
+                      </div>
+                      <div class="stats-ab-line">
+                        <span>
+                          <strong style="color:#5b21b6;">Variant B:</strong>
+                          <?= $row['bOpens'] ?> opens &bull; <?= $row['bGood'] ?> &#128077; (<?= $row['bGoodPct'] ?>%) &bull; <?= $row['bBad'] ?> &#128078;
+                        </span>
+                        <?php if ($row['leader'] === 'B'): ?>
+                          <span style="padding:0.08rem 0.45rem; border-radius:999px; font-size:0.69rem; font-weight:800; background:#ede9fe; color:#5b21b6;">Leading</span>
+                        <?php endif; ?>
+                      </div>
                     </div>
                   <?php endif; ?>
                 </td>

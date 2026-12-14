@@ -9,7 +9,7 @@
 //   - Section 5: Self-hosted Google reviews renderer (reads data from js/reviews.js)
 //   - Section 6: Shared site header, skip-to-content link & footer navigation
 //   - Section 7: Persistent mobile quick-action bar (< 768px viewports)
-//   - Section 8: Site-wide Instructor Tip panel & server votes.json sync
+//   - Section 8: Site-wide Instructor Tip panel, A/B split testing & server votes.json sync
 // ==========================================================================
 
 (function () {
@@ -677,6 +677,30 @@
     escapeHtml: escapeHtml,
     formatTipBodyHtml: formatTipBodyHtml,
 
+    /**
+     * Resolve sticky 50/50 variant ('A' or 'B') for an A/B-enabled tip.
+     * Persists per visitor in localStorage under pds_tip_ab_<tipId>.
+     */
+    resolveTipVariant: function (tipObj) {
+      if (!tipObj || !tipObj.ab_enabled || !tipObj.title_b || !tipObj.body_b) {
+        return 'A';
+      }
+      const tipId = String(tipObj.id || '');
+      if (!tipId) return 'A';
+
+      const abKey = 'pds_tip_ab_' + tipId;
+      try {
+        const saved = localStorage.getItem(abKey);
+        if (saved === 'A' || saved === 'B') return saved;
+      } catch (e) { }
+
+      const assigned = Math.random() < 0.5 ? 'A' : 'B';
+      try {
+        localStorage.setItem(abKey, assigned);
+      } catch (e) { }
+      return assigned;
+    },
+
     getManagedTip: function (id) {
       if (!Array.isArray(managedTipsStore)) return null;
       return managedTipsStore.find(function (t) { return t && t.id === id; }) || null;
@@ -870,12 +894,17 @@
 
     /**
      * Single source of truth for Instructor Tip card HTML across all pages & widgets.
-     * Options: { id, heading, body, page, scope, extraClass, bodyIdPrefix, ariaLabel, startOpen }
+     * Options: { id, heading, body, page, scope, extraClass, bodyIdPrefix, ariaLabel, startOpen, managed }
      */
     renderTipCardHtml: function (opts) {
       if (!opts || !opts.id || !opts.body) return '';
       const tipId = String(opts.id);
-      const heading = String(opts.heading || '');
+      const managed = opts.managed || this.getManagedTip(tipId);
+      const variant = this.resolveTipVariant(managed);
+      const useB = variant === 'B' && managed && managed.title_b && managed.body_b;
+
+      const heading = String(useB ? managed.title_b : (opts.heading || ''));
+      const rawBody = useB ? managed.body_b : opts.body;
       const page = String(opts.page || currentPage);
       const scope = String(opts.scope || 'page');
       const extraClass = opts.extraClass ? ' ' + String(opts.extraClass).trim() : '';
@@ -883,13 +912,13 @@
       const ariaLabel = opts.ariaLabel || 'Instructor Tip';
       const isOpen = Boolean(opts.startOpen);
 
-      const formattedBody = this.formatTipBodyHtml(opts.body);
+      const formattedBody = this.formatTipBodyHtml(rawBody);
       const votes = this.getVoteState();
       const currentVote = votes[tipId] || null;
       const counts = this.getTipVoteCounts(tipId);
 
       return `
-        <aside class="instructor-tip-wrap${extraClass}" data-tip-id="${escapeHtml(tipId)}" data-tip-page="${escapeHtml(page)}" data-tip-scope="${escapeHtml(scope)}" aria-label="${escapeHtml(ariaLabel)}">
+        <aside class="instructor-tip-wrap${extraClass}" data-tip-id="${escapeHtml(tipId)}" data-tip-variant="${escapeHtml(variant)}" data-tip-page="${escapeHtml(page)}" data-tip-scope="${escapeHtml(scope)}" aria-label="${escapeHtml(ariaLabel)}">
           <div class="instructor-tip-card${isOpen ? ' is-open' : ''}">
             <button type="button" class="instructor-tip-header-btn" aria-expanded="${isOpen ? 'true' : 'false'}" aria-controls="${escapeHtml(bodyId)}">
               <span class="instructor-tip-title-group">
@@ -969,6 +998,7 @@
           const cardEl = wrap.querySelector('.instructor-tip-card');
           const bodyEl = wrap.querySelector('.instructor-tip-panel');
           const tipId = wrap.getAttribute('data-tip-id');
+          const tipVariant = wrap.getAttribute('data-tip-variant') || 'A';
           const tipPage = wrap.getAttribute('data-tip-page') || currentPage;
           const tipScope = wrap.getAttribute('data-tip-scope') || 'page';
           if (!bodyEl) return;
@@ -993,6 +1023,7 @@
                 event: 'open',
                 scope: tipScope,
                 tip_id: tipId,
+                variant: tipVariant,
                 page: tipPage
               });
             }
@@ -1005,6 +1036,7 @@
           const wrap = voteBtn.closest('.instructor-tip-wrap');
           if (!wrap) return;
           const tipId = wrap.getAttribute('data-tip-id');
+          const tipVariant = wrap.getAttribute('data-tip-variant') || 'A';
           const tipPage = wrap.getAttribute('data-tip-page') || currentPage;
           const tipScope = wrap.getAttribute('data-tip-scope') || 'page';
           const clickedVote = voteBtn.getAttribute('data-tip-vote');
@@ -1026,6 +1058,7 @@
             event: nextVote === 'neutral' ? 'unvote' : 'vote',
             scope: tipScope,
             tip_id: tipId,
+            variant: tipVariant,
             page: tipPage,
             rating: nextVote,
             prev: prevVote
@@ -1139,6 +1172,9 @@
         id: pickedPageTip.id || tipConfig.id,
         heading: pickedPageTip.title || pickedPageTip.heading || tipConfig.heading,
         body: pickedPageTip.body || tipConfig.body,
+        ab_enabled: Boolean(pickedPageTip.ab_enabled),
+        title_b: pickedPageTip.title_b || '',
+        body_b: pickedPageTip.body_b || '',
         active: pickedPageTip.active !== false
       });
     } else if (window.PDS_TIP_HELPERS.getManagedTipPool('page', currentPage).length > 0) {
@@ -1154,7 +1190,8 @@
         body: tipConfig.body,
         page: currentPage,
         scope: 'page',
-        bodyIdPrefix: 'footer-tip-body-'
+        bodyIdPrefix: 'footer-tip-body-',
+        managed: tipConfig
       });
 
       mainEl.insertAdjacentHTML('beforeend', `
@@ -1179,13 +1216,16 @@
           return;
         }
         footerSection.hidden = false;
+        const variant = window.PDS_TIP_HELPERS.resolveTipVariant(updated);
+        const useB = variant === 'B' && updated.title_b && updated.body_b;
         panelEl.setAttribute('data-tip-id', updated.id);
+        panelEl.setAttribute('data-tip-variant', variant);
         const labelEl = panelEl.querySelector('.instructor-tip-label');
         const cEl = panelEl.querySelector('.instructor-tip-text');
         if (labelEl) {
-          labelEl.innerHTML = `<span class="instructor-tip-badge">Instructor Tip</span> ${escapeHtml(updated.title || updated.heading || '')}`;
+          labelEl.innerHTML = `<span class="instructor-tip-badge">Instructor Tip</span> ${escapeHtml(useB ? updated.title_b : (updated.title || updated.heading || ''))}`;
         }
-        if (cEl) cEl.innerHTML = formatTipBodyHtml(updated.body);
+        if (cEl) cEl.innerHTML = formatTipBodyHtml(useB ? updated.body_b : updated.body);
         window.PDS_TIP_HELPERS.syncTipContainerUI(footerSection);
       });
     }

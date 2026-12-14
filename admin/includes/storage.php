@@ -177,12 +177,15 @@ function pds_publish_public_tips(array $privateTips): bool
         if ($resolvedId === '') continue;
 
         $entry = [
-            'id'     => $resolvedId,
-            'scope'  => (string)($tip['scope'] ?? 'page'),
-            'target' => (string)($tip['target'] ?? ''),
-            'active' => true,
-            'title'  => (string)($tip['title'] ?? ''),
-            'body'   => (string)($tip['body'] ?? ''),
+            'id'         => $resolvedId,
+            'scope'      => (string)($tip['scope'] ?? 'page'),
+            'target'     => (string)($tip['target'] ?? ''),
+            'active'     => true,
+            'title'      => (string)($tip['title'] ?? ''),
+            'body'       => (string)($tip['body'] ?? ''),
+            'ab_enabled' => !empty($tip['ab_enabled']),
+            'title_b'    => (string)($tip['title_b'] ?? ''),
+            'body_b'     => (string)($tip['body_b'] ?? ''),
         ];
 
         if (isset($tip['stage']) && is_numeric($tip['stage'])) {

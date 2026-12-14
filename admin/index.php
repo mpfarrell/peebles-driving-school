@@ -110,7 +110,10 @@ function pds_normalise_tip(array $raw, string $fallbackKey = ''): array
         $target = substr($id, 5) . '.html';
     }
 
-    $retired = !empty($raw['retired']);
+    $retired   = !empty($raw['retired']);
+    $titleB    = trim((string)($raw['title_b'] ?? ''));
+    $bodyB     = str_replace("\r\n", "\n", trim((string)($raw['body_b'] ?? '')));
+    $abEnabled = !empty($raw['ab_enabled']) && $titleB !== '' && $bodyB !== '';
 
     return [
         'id'         => $id,
@@ -118,6 +121,9 @@ function pds_normalise_tip(array $raw, string $fallbackKey = ''): array
         'target'     => $target,
         'title'      => trim((string)($raw['title'] ?? '')),
         'body'       => str_replace("\r\n", "\n", trim((string)($raw['body'] ?? ''))),
+        'ab_enabled' => $abEnabled,
+        'title_b'    => $titleB,
+        'body_b'     => $bodyB,
         'active'     => $retired ? false : (array_key_exists('active', $raw) ? (bool)$raw['active'] : true),
         'retired'    => $retired,
         'retired_at' => (string)($raw['retired_at'] ?? ''),
@@ -603,6 +609,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             $smtmKind   = trim((string)($_POST['tip_smtm_kind'] ?? 'tm'));
             $title      = trim((string)($_POST['tip_title'] ?? ''));
             $body       = str_replace("\r\n", "\n", trim((string)($_POST['tip_body'] ?? '')));
+            $abEnabled  = isset($_POST['tip_ab_enabled']);
+            $titleB     = trim((string)($_POST['tip_title_b'] ?? ''));
+            $bodyB      = str_replace("\r\n", "\n", trim((string)($_POST['tip_body_b'] ?? '')));
             $active     = isset($_POST['tip_active']);
 
             if (!in_array($scope, ['page', 'test-day', 'show-me-tell-me'], true)) {
@@ -618,7 +627,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             }
 
             if ($title === '' || $body === '') {
-                $flashError = 'Tip Title and Tip Copy are required.';
+                $flashError = 'Variant A Tip Title and Tip Copy are required.';
+            } elseif ($abEnabled && ($titleB === '' || $bodyB === '')) {
+                $flashError = 'Variant B Heading and Variant B Copy are both required when A/B Split Testing is enabled.';
             } else {
                 $tipId = $origTipId !== ''
                     ? $origTipId
@@ -634,6 +645,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
                     'target'     => $target,
                     'title'      => $title,
                     'body'       => $body,
+                    'ab_enabled' => $abEnabled,
+                    'title_b'    => $titleB,
+                    'body_b'     => $bodyB,
                     'active'     => $active,
                     'retired'    => false,
                     'retired_at' => '',
@@ -656,12 +670,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
                 if (pds_write_json_atomic(PDS_PRIVATE_TIPS_FILE, $tipsList)) {
                     pds_publish_public_tips($tipsList);
                     $safeId = htmlspecialchars($tipId, ENT_QUOTES, 'UTF-8');
+                    $abNote = $abEnabled ? ' (A/B split test active)' : '';
                     $msg = $updated
-                        ? "Updated instructor tip <code>{$safeId}</code> and published to <code>data/public-tips.json</code>."
-                        : "Created instructor tip <code>{$safeId}</code> and published to <code>data/public-tips.json</code>.";
+                        ? "Updated instructor tip <code>{$safeId}</code>{$abNote} and published to <code>data/public-tips.json</code>."
+                        : "Created instructor tip <code>{$safeId}</code>{$abNote} and published to <code>data/public-tips.json</code>.";
                     pds_redirect_with_flash('index.php?tab=tips', $msg);
                 } else {
-                    $flashError = 'Failed to save <code>admin/data/managed-tips.json</code>. Check permissions.';
+                    $flashError = 'Failed to save <code>admin/data/config/tips-config.json</code>. Check permissions.';
                 }
             }
         }
@@ -2213,6 +2228,11 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 
 <?php elseif ($activeTab === 'tips'): ?>
     <?php
+    $siteMetricsForTips = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
+    $legacyTipOpensMap  = is_array($siteMetricsForTips['instructor_tip']['opens'] ?? null)
+        ? $siteMetricsForTips['instructor_tip']['opens']
+        : [];
+
     $editTip = null;
     if (isset($_GET['edit_tip'])) {
         $targetTipId = (string)$_GET['edit_tip'];
@@ -2240,6 +2260,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 
     $btnUniform     = 'display:inline-flex; align-items:center; justify-content:center; height:32px; padding:0 0.85rem; line-height:1; box-sizing:border-box; margin:0;';
     $activeTipCount = count(array_filter($tipsList, static fn($t) => empty($t['retired']) && !empty($t['active'])));
+    $abActiveCount  = count(array_filter($tipsList, static fn($t) => empty($t['retired']) && !empty($t['ab_enabled'])));
     $retiredCount   = count(array_filter($tipsList, static fn($t) => !empty($t['retired'])));
     $nonRetiredCnt  = count($tipsList) - $retiredCount;
     ?>
@@ -2381,14 +2402,33 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             background: #ffffff;
             color: var(--text-main);
         }
+
+        .tip-ab-panel {
+            margin-top: 0.9rem;
+            padding: 1rem 1.1rem;
+            border-radius: var(--radius-md);
+            background: #f5f3ff;
+            border: 1.5px dashed #8b5cf6;
+        }
+
+        .tip-ab-mini-row {
+            margin-top: 0.65rem;
+            padding-top: 0.55rem;
+            border-top: 1px dashed var(--border-subtle);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem 0.85rem;
+            font-size: 0.78rem;
+        }
     </style>
 
     <section class="admin-section" id="tipsTopAnchor">
         <div class="admin-section-head">
             <div>
-                <span class="eyebrow">Contextual Learning &amp; Feedback</span>
-                <h1>Instructor Tips Manager (<?= $nonRetiredCnt ?> Current &bull; <?= $activeTipCount ?> Live)</h1>
-                <p class="text-muted">Manage Site-Wide page tips, Test Day stage tips, and Show Me / Tell Me tips. Master records live in <code>admin/data/managed-tips.json</code> and publish atomically to <code>data/public-tips.json</code>.</p>
+                <span class="eyebrow">Contextual Learning &amp; A/B Split Testing</span>
+                <h1>Instructor Tips Manager (<?= $nonRetiredCnt ?> Current &bull; <?= $activeTipCount ?> Live<?= $abActiveCount > 0 ? " &bull; {$abActiveCount} A/B" : '' ?>)</h1>
+                <p class="text-muted">Manage Site-Wide page tips, Test Day stage tips, and Show Me / Tell Me tips—including 50/50 A/B copy experiments. Master records live in <code>admin/data/config/tips-config.json</code> and publish atomically to <code>data/public-tips.json</code>.</p>
             </div>
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                 <?php if (!$showNewTipForm && !$editTip): ?>
@@ -2400,15 +2440,19 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
         <!-- Add / Edit Tip Form -->
         <?php if ($editTip !== null || $showNewTipForm):
             $formTip = $editTip ?? [
-                'id'     => '',
-                'scope'  => 'page',
-                'target' => 'index.html',
-                'title'  => '',
-                'body'   => '',
-                'active' => true,
+                'id'         => '',
+                'scope'      => 'page',
+                'target'     => 'index.html',
+                'title'      => '',
+                'body'       => '',
+                'ab_enabled' => false,
+                'title_b'    => '',
+                'body_b'     => '',
+                'active'     => true,
             ];
-            $curScope = (string)($formTip['scope'] ?? 'page');
+            $curScope    = (string)($formTip['scope'] ?? 'page');
             $curSmtmKind = str_starts_with((string)($formTip['id'] ?? ''), 'sm-') ? 'sm' : 'tm';
+            $isAbChecked = !empty($formTip['ab_enabled']);
         ?>
             <div class="card card-accent-top" id="tipEditorCard" style="margin-bottom:1.5rem; border:2px solid var(--brand-sage);">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
@@ -2471,6 +2515,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                 <option value="Stage 3">
                                 <option value="Stage 4">
                                 <option value="Stage 5">
+                                <option value="Stage 6">
                             </datalist>
                         </div>
 
@@ -2500,7 +2545,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 
                     <div class="grid-2" style="grid-template-columns: minmax(0, 1fr) auto; align-items:end;">
                         <div class="form-group">
-                            <label for="tip_title">Tip Heading *</label>
+                            <label for="tip_title">Variant A — Tip Heading (Control) *</label>
                             <input type="text" id="tip_title" name="tip_title" class="form-control" required
                                 value="<?= htmlspecialchars((string)($formTip['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                 placeholder="e.g. Tell Me #15 — Instructor Tip">
@@ -2515,14 +2560,42 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 
                     <div class="form-group">
                         <div class="admin-label-row">
-                            <label for="tip_body">Tip Copy *</label>
+                            <label for="tip_body">Variant A — Tip Copy (Control) *</label>
                             <span class="admin-tip-badge" tabindex="0" data-tip="Supports blank lines for paragraphs and Markdown-style internal links like [Show Me Trainer](show-me-tell-me.html).">?</span>
                         </div>
                         <textarea id="tip_body" name="tip_body" class="form-control" rows="4" required
                             placeholder="Write clear, practical instructor advice..."><?= htmlspecialchars((string)($formTip['body'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
                     </div>
 
-                    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                    <!-- A/B Split Testing Toggle & Variant B Fields -->
+                    <div class="form-group" style="margin-top:0.5rem;">
+                        <label style="display:inline-flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700; color:#5b21b6;">
+                            <input type="checkbox" id="tip_ab_enabled" name="tip_ab_enabled" <?= $isAbChecked ? 'checked' : '' ?>>
+                            <span>Enable 50/50 A/B Split Test (Test Variant B against Variant A)</span>
+                        </label>
+
+                        <div id="tipAbVariantPanel" class="tip-ab-panel" style="<?= $isAbChecked ? '' : 'display:none;' ?>">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+                                <strong style="color:#5b21b6; font-size:0.9rem;">Variant B (Challenger Copy)</strong>
+                                <span class="text-muted" style="font-size:0.8rem;">Visitors are sticky-assigned 50/50 per session; opens &amp; votes are tracked per variant in <code>stats.php</code>.</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="tip_title_b">Variant B — Tip Heading *</label>
+                                <input type="text" id="tip_title_b" name="tip_title_b" class="form-control"
+                                    value="<?= htmlspecialchars((string)($formTip['title_b'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                    placeholder="Alternative heading to test against Variant A...">
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label for="tip_body_b">Variant B — Tip Copy *</label>
+                                <textarea id="tip_body_b" name="tip_body_b" class="form-control" rows="4"
+                                    placeholder="Alternative tip copy (supports blank lines and [label](url) links)..."><?= htmlspecialchars((string)($formTip['body_b'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:1rem;">
                         <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Tip</button>
                         <a href="index.php?tab=tips" class="btn btn-sm btn-secondary" data-unsaved-cancel="1">Cancel</a>
                     </div>
@@ -2541,6 +2614,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                             <button type="button" class="tips-pill-btn is-selected" data-status-val="all">All</button>
                             <button type="button" class="tips-pill-btn" data-status-val="active">Active</button>
                             <button type="button" class="tips-pill-btn" data-status-val="paused">Paused</button>
+                            <button type="button" class="tips-pill-btn" data-status-val="ab">A/B Only</button>
                         </div>
                     </div>
 
@@ -2577,10 +2651,11 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                 </div>
             </div>
         </div>
+
         <!-- Card-Based Tip List (1 Tip Per Card) -->
         <div id="tipsCardList" style="display:flex; flex-direction:column; gap:0.9rem;">
             <?php if (empty($tipsList)): ?>
-                <div class="card text-muted">No instructor tips found in <code>admin/data/managed-tips.json</code> or <code>data/public-tips.json</code>.</div>
+                <div class="card text-muted">No instructor tips found in <code>admin/data/config/tips-config.json</code> or <code>data/public-tips.json</code>.</div>
             <?php else: ?>
                 <?php foreach ($tipsList as $idx => $t):
                     $id        = (string)$t['id'];
@@ -2588,15 +2663,28 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                     $target    = (string)$t['target'];
                     $isRetired = !empty($t['retired']);
                     $isActive  = !$isRetired && !empty($t['active']);
+                    $isAb      = !empty($t['ab_enabled']);
                     $meta      = $scopeMeta[$scope] ?? $scopeMeta['page'];
 
                     $v        = $votesMap[$id] ?? [];
-                    $opens    = (int)($v['opens'] ?? 0);
+                    $opens    = max((int)($v['opens'] ?? 0), (int)($legacyTipOpensMap[$id] ?? 0));
                     $good     = (int)($v['good'] ?? 0);
                     $bad      = (int)($v['bad'] ?? 0);
                     $denom    = $opens > 0 ? $opens : ($good + $bad);
                     $goodPct  = $denom > 0 ? round(($good / $denom) * 100, 1) : 0;
                     $badPct   = $denom > 0 ? round(($bad / $denom) * 100, 1) : 0;
+
+                    $varA     = $v['variants']['A'] ?? ['opens' => $opens, 'good' => $good, 'bad' => $bad];
+                    $varB     = $v['variants']['B'] ?? ['opens' => 0, 'good' => 0, 'bad' => 0];
+                    $aOpens   = (int)($varA['opens'] ?? 0);
+                    $aGood    = (int)($varA['good'] ?? 0);
+                    $aDenom   = $aOpens > 0 ? $aOpens : ($aGood + (int)($varA['bad'] ?? 0));
+                    $aGoodPct = $aDenom > 0 ? round(($aGood / $aDenom) * 100, 1) : 0;
+
+                    $bOpens   = (int)($varB['opens'] ?? 0);
+                    $bGood    = (int)($varB['good'] ?? 0);
+                    $bDenom   = $bOpens > 0 ? $bOpens : ($bGood + (int)($varB['bad'] ?? 0));
+                    $bGoodPct = $bDenom > 0 ? round(($bGood / $bDenom) * 100, 1) : 0;
 
                     $statusKey = $isRetired ? 'retired' : ($isActive ? 'active' : 'paused');
                 ?>
@@ -2604,6 +2692,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                         data-index="<?= $idx ?>"
                         data-status="<?= $statusKey ?>"
                         data-retired="<?= $isRetired ? '1' : '0' ?>"
+                        data-ab="<?= $isAb ? '1' : '0' ?>"
                         data-scope="<?= htmlspecialchars($scope, ENT_QUOTES, 'UTF-8') ?>"
                         data-opens="<?= $opens ?>"
                         data-good="<?= $good ?>"
@@ -2624,6 +2713,12 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                     <span style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.2rem 0.65rem; border-radius:999px; font-size:0.76rem; font-weight:700; background:<?= $isActive ? '#ebf0ec' : '#f3f4f6' ?>; color:<?= $isActive ? '#2f5939' : '#4b5563' ?>;">
                                         <span style="width:7px; height:7px; border-radius:50%; background:<?= $isActive ? '#3f7a4d' : '#9ca3af' ?>;"></span>
                                         <?= $isActive ? 'Active' : 'Inactive (Paused)' ?>
+                                    </span>
+                                <?php endif; ?>
+
+                                <?php if ($isAb): ?>
+                                    <span style="padding:0.2rem 0.6rem; border-radius:999px; font-size:0.74rem; font-weight:800; background:#ede9fe; color:#5b21b6; border:1px solid #c4b5fd;">
+                                        A/B Test
                                     </span>
                                 <?php endif; ?>
 
@@ -2648,6 +2743,17 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                             <p class="text-muted" style="margin:0; font-size:0.86rem; line-height:1.45;">
                                 <?= htmlspecialchars(pds_truncate_text((string)$t['body'], 210), ENT_QUOTES, 'UTF-8') ?>
                             </p>
+
+                            <?php if ($isAb): ?>
+                                <div class="tip-ab-mini-row">
+                                    <span style="font-weight:700; color:#5b21b6;">Variant B:</span>
+                                    <span style="color:var(--text-main); font-weight:600;"><?= htmlspecialchars(pds_truncate_text((string)$t['title_b'], 75), ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span class="text-muted">&bull;</span>
+                                    <span style="font-weight:600; color:#2f5939;">A: <?= $aOpens ?> opens, <?= $aGood ?> &#128077; (<?= $aGoodPct ?>%)</span>
+                                    <span class="text-muted">vs</span>
+                                    <span style="font-weight:600; color:#5b21b6;">B: <?= $bOpens ?> opens, <?= $bGood ?> &#128077; (<?= $bGoodPct ?>%)</span>
+                                </div>
+                            <?php endif; ?>
                         </div>
 
                         <!-- Right: Actions, Engagement & Emoji Vote Tallies -->
@@ -2677,7 +2783,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                     </form>
 
                                     <form method="post" style="margin:0; display:inline-flex;"
-                                        onsubmit="return confirm('Retire tip &quot;<?= htmlspecialchars(addslashes((string)$t['title']), ENT_QUOTES, 'UTF-8') ?>&quot; (<?= htmlspecialchars(addslashes($id), ENT_QUOTES, 'UTF-8') ?>)?\n\nIt will be removed from the live website and hidden from this list, while keeping its vote history in managed-tips.json for Stats.');">
+                                        onsubmit="return confirm('Retire tip &quot;<?= htmlspecialchars(addslashes((string)$t['title']), ENT_QUOTES, 'UTF-8') ?>&quot; (<?= htmlspecialchars(addslashes($id), ENT_QUOTES, 'UTF-8') ?>)?\n\nIt will be removed from the live website and hidden from this list, while keeping its vote history in tips-config.json for Stats.');">
                                         <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
                                         <input type="hidden" name="tab" value="tips">
                                         <input type="hidden" name="action" value="retire_tip">
@@ -2723,6 +2829,24 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 
     <script>
         (function() {
+            // 0. Toggle Variant B Panel in Editor
+            const abChk = document.getElementById('tip_ab_enabled');
+            const abPanel = document.getElementById('tipAbVariantPanel');
+            const titleBInput = document.getElementById('tip_title_b');
+            const bodyBInput = document.getElementById('tip_body_b');
+
+            function syncAbPanel() {
+                if (!abChk || !abPanel) return;
+                const on = abChk.checked;
+                abPanel.style.display = on ? '' : 'none';
+                if (titleBInput) titleBInput.required = on;
+                if (bodyBInput) bodyBInput.required = on;
+            }
+            if (abChk) {
+                abChk.addEventListener('change', syncAbPanel);
+                syncAbPanel();
+            }
+
             // 1. Dynamic Form Fields & Auto-Generated ID Preview
             const scopeSelect = document.getElementById('tip_scope');
             const smtmSelect = document.getElementById('tip_smtm_kind');
@@ -2835,9 +2959,14 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                     }
 
                     poolTotal++;
-                    const matchStatus = isRetired ?
-                        true :
-                        (activeStatusFilter === 'all' || card.dataset.status === activeStatusFilter);
+                    let matchStatus = true;
+                    if (!isRetired) {
+                        if (activeStatusFilter === 'ab') {
+                            matchStatus = card.dataset.ab === '1';
+                        } else if (activeStatusFilter !== 'all') {
+                            matchStatus = card.dataset.status === activeStatusFilter;
+                        }
+                    }
                     const matchScope = selectedScopes.has(card.dataset.scope);
 
                     const show = matchStatus && matchScope;
