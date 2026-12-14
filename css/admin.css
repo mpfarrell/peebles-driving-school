@@ -1,0 +1,900 @@
+/* ==========================================================================
+   css/admin.css — Peebles Driving School Site Management Portal Styles
+   Loaded exclusively by admin/includes/auth-layout.php after core.css
+   Uses colour-agnostic design tokens (--brand-primary, --brand-secondary, --brand-accent)
+   ========================================================================== */
+
+/* ==========================================================================
+   1. Admin Topbar, Sub-Navigation & Section Shell
+   ========================================================================== */
+.admin-body {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+}
+
+.admin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: 0 2px 10px rgba(44, 38, 34, 0.05);
+}
+
+.admin-topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.admin-brand strong {
+  display: block;
+  color: var(--brand-primary);
+  line-height: 1.2;
+}
+
+.admin-brand span {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-subnav {
+  background-color: var(--bg-tint);
+  border-top: 1px solid var(--border-subtle);
+  padding: 0.5rem 0;
+}
+
+.admin-subnav-inner {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.admin-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.admin-nav-group-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.admin-nav-pills {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.admin-nav-pill {
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-pill);
+  color: var(--text-main);
+  text-decoration: none;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-nav-pill:hover {
+  border-color: var(--brand-secondary);
+}
+
+.admin-nav-pill.is-active {
+  background-color: var(--brand-secondary);
+  border-color: var(--brand-secondary);
+  color: var(--text-inverse);
+}
+
+.admin-main {
+  padding-top: 2rem;
+  padding-bottom: 3.5rem;
+}
+
+.admin-section {
+  padding-top: 1rem;
+  padding-bottom: 2.5rem;
+}
+
+.admin-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   2. Alerts, Cards, Tables & Form Controls
+   ========================================================================== */
+.admin-alert {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 1.25rem;
+  font-weight: 600;
+  border: 1px solid var(--brand-secondary);
+  background-color: var(--brand-secondary-tint);
+}
+
+.admin-alert-error {
+  border-color: var(--brand-accent);
+  background-color: #FDECEA;
+  color: #7A271A;
+}
+
+.admin-form-card {
+  width: 100%;
+  align-items: stretch;
+}
+
+.admin-full-width {
+  width: 100%;
+}
+
+.admin-card-title {
+  font-size: 1.2rem;
+  margin-bottom: 0.35rem;
+}
+
+.admin-help-text {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.admin-divider {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 1rem 0 1.5rem;
+}
+
+.admin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem 1.25rem;
+  align-items: end;
+}
+
+.admin-form-grid .form-group {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+
+.admin-form-actions {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* ==========================================================================
+   3. Login Screen & Password Peek Switch
+   ========================================================================== */
+.admin-login-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+}
+
+.admin-login-emblem {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--bg-page);
+  border: 1.5px solid var(--border-subtle);
+  padding: 0.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.admin-password-wrap .form-control {
+  padding-right: 6.25rem;
+}
+
+.admin-peek-switch {
+  position: absolute;
+  right: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 34px;
+  padding: 0.25rem 0.65rem 0.25rem 0.4rem;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.admin-peek-switch:hover {
+  border-color: var(--brand-secondary);
+  background-color: var(--brand-secondary-tint);
+}
+
+.admin-peek-track {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: var(--radius-pill);
+  background-color: var(--border-subtle);
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.admin-peek-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--brand-primary);
+  box-shadow: 0 1px 2px rgba(46, 38, 31, 0.25);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;
+}
+
+.admin-peek-switch[aria-checked="true"] {
+  background-color: var(--brand-secondary-tint);
+  border-color: var(--brand-secondary);
+  color: var(--brand-secondary-dark);
+}
+
+.admin-peek-switch[aria-checked="true"] .admin-peek-track {
+  background-color: var(--brand-secondary);
+}
+
+.admin-peek-switch[aria-checked="true"] .admin-peek-thumb {
+  transform: translateX(12px);
+  background-color: #FFFFFF;
+}
+
+/* ==========================================================================
+   4. Accessible Field Help Tooltips (? Hover & Keyboard Focus Badges)
+   ========================================================================== */
+.admin-label-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
+}
+
+.admin-label-row label {
+  margin-bottom: 0;
+  line-height: 1.3;
+}
+
+.admin-tip-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background-color: var(--brand-secondary-tint);
+  color: var(--brand-secondary-dark);
+  border: 1px solid var(--brand-secondary);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: help;
+  flex-shrink: 0;
+  user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-tip-badge:hover,
+.admin-tip-badge:focus,
+.admin-tip-badge:focus-visible {
+  background-color: var(--brand-secondary);
+  border-color: var(--brand-secondary);
+  color: var(--text-inverse);
+  outline: none;
+}
+
+.admin-tip-badge::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px);
+  width: max-content;
+  max-width: 280px;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--brand-primary-dark);
+  color: var(--text-inverse);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  text-align: left;
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+  z-index: 250;
+}
+
+.admin-tip-badge::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--brand-primary-dark);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.16s ease, visibility 0.16s ease;
+  z-index: 250;
+}
+
+.admin-tip-badge:hover::after,
+.admin-tip-badge:focus::after,
+.admin-tip-badge:focus-visible::after,
+.admin-tip-badge:hover::before,
+.admin-tip-badge:focus::before,
+.admin-tip-badge:focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+.admin-form-grid > .form-group:first-child .admin-tip-badge::after,
+.form-group > .admin-label-row .admin-tip-badge::after {
+  left: 0;
+  transform: translateX(0) translateY(4px);
+}
+
+.admin-form-grid > .form-group:first-child .admin-tip-badge:hover::after,
+.admin-form-grid > .form-group:first-child .admin-tip-badge:focus-visible::after,
+.form-group > .admin-label-row .admin-tip-badge:hover::after,
+.form-group > .admin-label-row .admin-tip-badge:focus-visible::after {
+  transform: translateX(0) translateY(0);
+}
+
+/* ==========================================================================
+   5. Brand & Theme Swatch Customiser (Presets, Custom Themes & Live Stage)
+   ========================================================================== */
+.admin-theme-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .admin-theme-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-preset-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.theme-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.theme-card-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.theme-card-item.is-live {
+  border-color: var(--brand-secondary);
+  box-shadow: 0 0 0 2px var(--brand-secondary-tint);
+}
+
+.theme-card-swatches {
+  display: flex;
+  gap: 4px;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+.theme-card-swatches span {
+  flex: 1 1 0;
+}
+
+.theme-badge-immutable {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-tint);
+  color: var(--text-muted);
+}
+
+.theme-badge-custom {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--brand-secondary-tint);
+  color: var(--brand-secondary-dark);
+}
+
+.admin-swatch-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.admin-swatch-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.admin-swatch-inputs input[type="color"] {
+  width: 100%;
+  height: 38px;
+  padding: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+
+.admin-range-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.85rem;
+  margin-top: 0.65rem;
+}
+
+.admin-range-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.84rem;
+}
+
+.admin-swatch-preview-wrap {
+  position: sticky;
+  top: 7.5rem;
+}
+
+.admin-swatch-stage {
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-page);
+  box-shadow: var(--shadow-md);
+  transition: all 0.15s ease;
+}
+
+.admin-swatch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+}
+
+.admin-swatch-palette-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.swatch-chip {
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.4rem 0.25rem;
+  border-radius: 6px;
+}
+
+/* ==========================================================================
+   6. Interactive Coverage Area Pill Manager (Pricing & Coverage Tab)
+   ========================================================================== */
+.admin-areas-header {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.admin-areas-header .eyebrow {
+  margin-bottom: 0;
+}
+
+.admin-area-editor {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.admin-area-pills {
+  list-style: none;
+  margin: 0;
+  padding: 0.85rem;
+  min-height: 64px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  background-color: var(--bg-page);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.admin-area-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.38rem 0.55rem 0.38rem 0.7rem;
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--brand-secondary);
+  border-radius: var(--radius-pill);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--brand-primary);
+  cursor: grab;
+  user-select: none;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-area-pill.is-dragging {
+  opacity: 0.45;
+}
+
+.admin-area-pill.is-drag-over {
+  border-color: var(--brand-accent);
+  background-color: var(--brand-secondary-tint);
+}
+
+.admin-area-drag {
+  color: var(--text-muted);
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.admin-area-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.15rem;
+}
+
+.admin-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--brand-primary);
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-pill-btn:hover:not(:disabled) {
+  background-color: var(--brand-secondary);
+  border-color: var(--brand-secondary);
+  color: var(--text-inverse);
+}
+
+.admin-pill-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.admin-pill-remove:hover {
+  background-color: var(--brand-accent) !important;
+  border-color: var(--brand-accent) !important;
+  color: var(--text-inverse) !important;
+}
+
+.admin-area-add-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.admin-area-add-row .form-control {
+  flex: 1 1 auto;
+}
+
+.admin-area-add-row .btn {
+  flex-shrink: 0;
+  min-height: 48px;
+}
+
+@media (max-width: 560px) {
+  .admin-area-add-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.admin-area-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.admin-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.admin-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-preset-chip:hover {
+  border-color: var(--brand-secondary);
+  color: var(--brand-primary);
+}
+
+.admin-preset-chip.is-selected {
+  background-color: var(--brand-secondary-tint);
+  border-color: var(--brand-secondary);
+  color: var(--brand-primary);
+}
+
+.admin-area-preview {
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1.1rem;
+}
+
+.admin-area-preview .area-tags {
+  margin-top: 0.55rem;
+}
+
+/* ==========================================================================
+   7. Instructor Tips Floating Filter & Sort Bar (Tips Tab)
+   ========================================================================== */
+.tips-floating-bar-wrap {
+  margin-bottom: 1.25rem;
+}
+
+.tips-floating-bar {
+  position: relative;
+  z-index: 90;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  box-shadow: 0 6px 20px rgba(34, 24, 18, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  box-sizing: border-box;
+}
+
+.tips-floating-bar.is-docked {
+  position: fixed !important;
+  z-index: 999 !important;
+  background: var(--bg-surface);
+  box-shadow: 0 10px 28px rgba(34, 24, 18, 0.16);
+  border-color: var(--brand-secondary);
+}
+
+.tips-bar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.tips-bar-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-right: 0.15rem;
+}
+
+.tips-seg-group {
+  display: inline-flex;
+  background: var(--bg-tint);
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+
+.tips-pill-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.34rem 0.7rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.tips-pill-btn:hover {
+  color: var(--text-main);
+}
+
+.tips-pill-btn.is-selected {
+  background: var(--bg-surface);
+  color: var(--brand-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.tips-type-chip {
+  appearance: none;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.79rem;
+  font-weight: 700;
+  padding: 0.34rem 0.7rem;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all 0.15s ease;
+}
+
+.tips-type-chip.is-selected {
+  background: var(--brand-secondary-tint);
+  border-color: var(--brand-secondary);
+  color: var(--brand-secondary-dark);
+}
+
+.tips-retired-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-main);
+  cursor: pointer;
+  user-select: none;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.tips-retired-switch input {
+  accent-color: var(--brand-secondary);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.tips-sort-select {
+  height: 33px;
+  padding: 0 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-main);
+}

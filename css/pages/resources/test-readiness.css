@@ -1,0 +1,125 @@
+/* ==========================================================================
+   css/pages/resources/test-readiness.css — 6-Point Test Readiness Checklist
+   ========================================================================== */
+
+/* 1. Interactive Checkpoint Cards */
+.readiness-item {
+  position: relative;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.14s ease;
+}
+
+.readiness-item:hover {
+  border-color: var(--brand-secondary);
+  transform: translateY(-2px);
+}
+
+.readiness-item:has(.readiness-checkbox:focus-visible) {
+  outline: 2px solid var(--brand-secondary);
+  outline-offset: 2px;
+}
+
+.readiness-item.is-checked {
+  border-color: var(--brand-secondary);
+  background: linear-gradient(165deg, #F6FAF2 0%, var(--brand-secondary-tint) 100%);
+}
+
+.readiness-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.95rem;
+  width: 100%;
+}
+
+.readiness-row > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.readiness-row h3 {
+  font-size: 1.15rem;
+  margin-bottom: 0.45rem;
+  transition: color 0.16s ease;
+}
+
+.readiness-item.is-checked .readiness-row h3 {
+  color: var(--brand-secondary-dark);
+}
+
+.readiness-row p {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--text-muted);
+}
+
+.readiness-row a {
+  position: relative;
+  z-index: 2;
+  color: var(--brand-secondary-dark);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* 2. Custom Accessible Checkbox Indicator */
+.readiness-checkbox {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.readiness-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 0.1rem;
+  border-radius: 7px;
+  border: 2px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.readiness-item:hover .readiness-box {
+  border-color: var(--brand-secondary);
+}
+
+.readiness-checkbox:checked + .readiness-box {
+  background-color: var(--brand-secondary);
+  border-color: var(--brand-secondary);
+}
+
+.readiness-checkbox:checked + .readiness-box::after {
+  content: "";
+  width: 7px;
+  height: 13px;
+  border: solid var(--text-inverse);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+/* 3. Live Score & Tailored Recommendation Panel */
+#readinessResultCard {
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.readiness-score-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  width: 100%;
+  margin-bottom: 0.35rem;
+}
+
+#readinessVerdictCopy {
+  color: var(--text-muted);
+  margin-bottom: 0;
+}

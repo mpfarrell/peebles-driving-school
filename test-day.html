@@ -91,7 +91,7 @@
     ]
   }
   </script>
-  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/theme-loader.js"></script>
 </head>
 
 <body>
@@ -547,12 +547,11 @@
       }
 
       // ====================================================================
-      // 2. Stage-Specific Instructor Tips & Server votes.json Integration
+      // 2. Stage-Specific Instructor Tips (Unified via PDS_TIP_HELPERS)
       // ====================================================================
       const TIPS_STORAGE_KEY = 'pds_instructor_tips_v1';
-      const OPEN_SESSION_KEY = 'pds_tip_opened_session_v1';
-      const EMBLEM_SRC = 'images/pds-emblem.webp';
       const tipHelpers = window.PDS_TIP_HELPERS || null;
+      const stagesContainer = document.getElementById('stages-container');
 
       const DEFAULT_TIPS = [
         { id: '1.1', stage: 1, minor: 1, active: true, title: 'Warm-Up Perspective', body: 'Don\u2019t treat the warm-up hour like a mini-test. If you make a silly mistake on the drive to the test centre, let it go\u2014better to get it out of your system before the examiner gets in!' },
@@ -564,68 +563,48 @@
         { id: '6.1', stage: 6, minor: 1, active: true, title: 'Value the Debrief', body: 'Whether it\u2019s a pass or a \u2018not quite yet\u2019, listen carefully to the debrief\u2014it\u2019s gold dust for either your first few weeks driving solo or for nailing your next test.' }
       ];
 
-      function escapeHtml(str) {
-        if (tipHelpers && tipHelpers.escapeHtml) {
-          return tipHelpers.escapeHtml(str);
-        }
-        return String(str || '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
-
-      function formatTipBody(rawBody) {
-        if (tipHelpers && tipHelpers.formatTipBodyHtml) {
-          return tipHelpers.formatTipBodyHtml(rawBody);
-        }
-        const trimmed = String(rawBody || '').trim();
-        if (!trimmed) return '';
-        if (/<[a-z][\s\S]*>/i.test(trimmed)) return trimmed;
-        return '<p>' + escapeHtml(trimmed) + '</p>';
-      }
-
       function getTips() {
+        let baseTips = DEFAULT_TIPS.slice();
         try {
           const raw = localStorage.getItem(TIPS_STORAGE_KEY);
-          if (!raw) return DEFAULT_TIPS.slice();
-          const parsed = JSON.parse(raw);
-          if (!Array.isArray(parsed) || !parsed.length) return DEFAULT_TIPS.slice();
-          return parsed.filter(function (t) {
-            return t && t.title !== 'Build Calm, Independent Driving Habits Before Test Day';
-          });
-        } catch (e) {
-          return DEFAULT_TIPS.slice();
-        }
-      }
-
-      function recordTipOpenOnce(tipKey) {
-        try {
-          let opened = JSON.parse(sessionStorage.getItem(OPEN_SESSION_KEY) || '[]');
-          if (!Array.isArray(opened)) opened = [];
-          if (!opened.includes(tipKey)) {
-            opened.push(tipKey);
-            sessionStorage.setItem(OPEN_SESSION_KEY, JSON.stringify(opened));
-            if (tipHelpers && tipHelpers.sendTipBeacon) {
-              tipHelpers.sendTipBeacon({
-                category: 'instructor_tip',
-                event: 'open',
-                scope: 'test_day',
-                tip_id: tipKey,
-                page: 'test-day.html'
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length) {
+              baseTips = parsed.filter(function (t) {
+                return t && t.title !== 'Build Calm, Independent Driving Habits Before Test Day';
               });
             }
           }
         } catch (e) { }
+
+        if (!tipHelpers || !tipHelpers.getManagedTip) return baseTips;
+
+        return baseTips.map(function (t) {
+          const managed = tipHelpers.getManagedTip(String(t.id));
+          if (!managed) return t;
+          return Object.assign({}, t, {
+            title: managed.title || t.title,
+            body: managed.body || t.body,
+            active: managed.active !== false
+          });
+        });
       }
 
-      const expandedTipIds = new Set();
-
       function renderStageTips() {
+        if (!tipHelpers || !tipHelpers.renderTipCardHtml) return;
+
+        // Preserve any currently open stage tip IDs across re-renders
+        const openIds = new Set();
+        if (stagesContainer) {
+          stagesContainer.querySelectorAll('.instructor-tip-wrap[data-tip-id]').forEach(function (wrap) {
+            const panel = wrap.querySelector('.instructor-tip-panel');
+            if (panel && !panel.hidden) {
+              openIds.add(wrap.getAttribute('data-tip-id'));
+            }
+          });
+        }
+
         const allTips = getTips();
-        const choices = (tipHelpers && tipHelpers.getVoteState)
-          ? tipHelpers.getVoteState()
-          : {};
 
         document.querySelectorAll('.tdg-stage-tips').forEach(function (slot) {
           const stageNum = parseInt(slot.getAttribute('data-stage-tips'), 10);
@@ -640,102 +619,25 @@
 
           slot.innerHTML = stageTips.map(function (tip, idx) {
             const tipKey = String(tip.id || ('tdg-s' + stageNum + '-' + (idx + 1)));
-            const isOpen = expandedTipIds.has(tipKey);
-            const signChar = isOpen ? '&minus;' : '+';
-            const toggleLabel = isOpen ? 'Hide Tip' : 'Show Tip';
-
-            const picked = choices[tipKey] || null;
-            const goodPressed = picked === 'good';
-            const badPressed = picked === 'bad';
-            const showThanks = goodPressed || badPressed;
-
-            const counts = (tipHelpers && tipHelpers.getTipVoteCounts)
-              ? tipHelpers.getTipVoteCounts(tipKey)
-              : { good: 0, bad: 0 };
-            const goodCountText = counts.good > 0 ? ' (' + counts.good + ')' : '';
-            const badCountText = counts.bad > 0 ? ' (' + counts.bad + ')' : '';
-
-            return (
-              '<aside class="tdg-tip-panel" data-tip-id="' + escapeHtml(tipKey) + '" aria-label="Instructor Tip">' +
-              '<button type="button" class="tdg-tip-header-btn toggle-tip-btn" data-tip-key="' + escapeHtml(tipKey) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-controls="tdg-tip-body-' + escapeHtml(tipKey) + '">' +
-              '<span class="tdg-tip-header-left">' +
-              '<img src="' + EMBLEM_SRC + '" alt="" class="tdg-tip-emblem" width="240" height="240" aria-hidden="true">' +
-              '<span class="tdg-tip-label">Instructor Tip</span>' +
-              (tip.title ? '<span class="tdg-tip-inline-title">' + escapeHtml(tip.title) + '</span>' : '') +
-              '</span>' +
-              '<span class="tdg-tip-toggle-pill" aria-hidden="true">' +
-              '<span class="tdg-tip-sign">' + signChar + '</span>' +
-              '<span>' + toggleLabel + '</span>' +
-              '</span>' +
-              '</button>' +
-              '<div id="tdg-tip-body-' + escapeHtml(tipKey) + '" class="tdg-tip-body"' + (isOpen ? '' : ' hidden') + '>' +
-              '<div class="instructor-tip-copy">' + formatTipBody(tip.body) + '</div>' +
-              '<div class="instructor-tip-feedback" role="group" aria-label="Was this instructor tip helpful?">' +
-              '<span class="instructor-tip-prompt">Was this tip helpful?</span>' +
-              '<div class="instructor-tip-vote-btns">' +
-              '<button type="button" class="tip-vote-btn" data-tip-key="' + escapeHtml(tipKey) + '" data-tip-vote="good" aria-pressed="' + (goodPressed ? 'true' : 'false') + '">' +
-              '<span aria-hidden="true">&#128077;</span> Helpful' + escapeHtml(goodCountText) +
-              '</button>' +
-              '<button type="button" class="tip-vote-btn" data-tip-key="' + escapeHtml(tipKey) + '" data-tip-vote="bad" aria-pressed="' + (badPressed ? 'true' : 'false') + '">' +
-              '<span aria-hidden="true">&#128078;</span> Not Helpful' + escapeHtml(badCountText) +
-              '</button>' +
-              '</div>' +
-              '<span class="instructor-tip-thanks" aria-live="polite"' + (showThanks ? '' : ' hidden') + '>Thanks for your feedback!</span>' +
-              '</div>' +
-              '</div>' +
-              '</aside>'
-            );
-          }).join('');
-        });
-
-        document.querySelectorAll('.toggle-tip-btn').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            const key = this.getAttribute('data-tip-key');
-            if (expandedTipIds.has(key)) {
-              expandedTipIds.delete(key);
-            } else {
-              expandedTipIds.add(key);
-              recordTipOpenOnce(key);
-            }
-            renderStageTips();
-          });
-        });
-
-        document.querySelectorAll('.tip-vote-btn').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            const key = this.getAttribute('data-tip-key');
-            const clickedVote = this.getAttribute('data-tip-vote');
-            if (!tipHelpers) return;
-
-            const state = tipHelpers.getVoteState();
-            const prevVote = state[key] || 'neutral';
-            let nextVote = clickedVote;
-
-            if (prevVote === clickedVote) {
-              nextVote = 'neutral';
-              delete state[key];
-            } else {
-              state[key] = nextVote;
-            }
-
-            tipHelpers.setVoteState(state);
-            tipHelpers.sendTipBeacon({
-              category: 'instructor_tip',
-              event: nextVote === 'neutral' ? 'unvote' : 'vote',
-              scope: 'test_day',
-              tip_id: key,
+            return tipHelpers.renderTipCardHtml({
+              id: tipKey,
+              heading: tip.title || ('Stage ' + stageNum + ' Tip'),
+              body: tip.body,
               page: 'test-day.html',
-              rating: nextVote,
-              prev: prevVote
+              scope: 'test_day',
+              extraClass: 'tdg-stage-tip-card',
+              bodyIdPrefix: 'tdg-tip-body-',
+              ariaLabel: 'Instructor Tip for Stage ' + stageNum,
+              startOpen: openIds.has(tipKey)
             });
-
-            renderStageTips();
-          });
+          }).join('');
         });
       }
 
-      // Re-render stage tips when server api/votes.json finishes loading
-      window.addEventListener('pds:votes-updated', renderStageTips);
+      if (tipHelpers && tipHelpers.bindTipContainer && stagesContainer) {
+        tipHelpers.bindTipContainer(stagesContainer);
+      }
+      window.addEventListener('pds:managed-tips-updated', renderStageTips);
 
       // ====================================================================
       // 3. Stage Stepper & View Mode Controller

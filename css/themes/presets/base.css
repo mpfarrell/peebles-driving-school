@@ -1,0 +1,39 @@
+/* ==========================================================================
+   css/themes/presets/base.css — Scottish Borders Earth (Immutable Preset)
+   Official @peeblesdrivingschool Brand Identity
+   ========================================================================== */
+:root {
+  --bg-page: #F9F8F3;
+  --bg-surface: #FFFFFF;
+  --bg-tint: #F1EFE6;
+  --card-bg-start: #FFFFFF;
+  --card-bg-end: #FAF7F2;
+  --card-gradient-angle: 165deg;
+  --card-bg: linear-gradient(var(--card-gradient-angle), var(--card-bg-start) 0%, var(--card-bg-end) 100%);
+
+  --brand-primary: #4A3728;
+  --brand-primary-dark: #33251B;
+  --brand-secondary: #6B8453;
+  --brand-secondary-dark: #4E663B;
+  --brand-secondary-tint: #EBF0E6;
+  --brand-accent: #C84B27;
+  --brand-accent-dark: #A63B1C;
+
+  --hero-overlay: linear-gradient(90deg, rgba(46, 34, 22, 0.86) 0%, rgba(46, 34, 22, 0.68) 55%, rgba(46, 34, 22, 0.38) 100%);
+  --surface-glass: rgba(46, 34, 22, 0.72);
+  --surface-glass-hover: rgba(46, 34, 22, 0.88);
+  --star-color: #FBBF24;
+
+  --text-main: #2E261F;
+  --text-muted: #5C534B;
+  --text-inverse: #FFFFFF;
+  --border-subtle: #E2DDD0;
+  --font-size-base: 1.05rem;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --accent-border-width: 4px;
+  --shadow-sm: 0 2px 8px rgba(74, 55, 40, 0.06);
+  --shadow-md: 0 8px 24px rgba(74, 55, 40, 0.10);
+}

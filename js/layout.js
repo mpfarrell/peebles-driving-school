@@ -3,28 +3,34 @@
 //
 // QUICK MAINTENANCE GUIDE:
 //   - Section 1: Browser tab favicons & Apple touch icons
-//   - Section 2: Centralised lesson prices (edit PDS_PRICES to update all pages)
-//   - Section 3: Coverage areas list (edit PDS_AREAS to update index.html tags)
-//   - Section 4: Special offer banner renderer (reads data from js/offers.js)
+//   - Section 2: Centralised lesson prices
+//   - Section 3: Coverage areas list
+//   - Section 4: Special offer banner renderer (reads data from data/offers.json & js/offers.js)
 //   - Section 5: Self-hosted Google reviews renderer (reads data from js/reviews.js)
 //   - Section 6: Shared site header, skip-to-content link & footer navigation
 //   - Section 7: Persistent mobile quick-action bar (< 768px viewports)
-//   - Section 8: Site-wide Instructor Tip panel & server votes.json sync
+//   - Section 8: Site-wide Instructor Tip panel, A/B split testing & server votes.json sync
 // ==========================================================================
 
 (function () {
   'use strict';
 
-  // Inject published Brand & Theme CSS overrides if present (falls back silently to styles.css)
-  (function injectThemeOverrides() {
-    if (document.getElementById('pds-theme-overrides')) return;
-    const link = document.createElement('link');
-    link.id = 'pds-theme-overrides';
-    link.rel = 'stylesheet';
-    link.href = 'css/theme-overrides.css';
-    link.onerror = function () { link.remove(); };
-    document.head.appendChild(link);
-  })();
+  // Resolve site root relative to js/layout.js so root & /resources/ pages both work
+  var scriptEl = document.currentScript;
+  var rootPrefix = '';
+  if (scriptEl && scriptEl.getAttribute('src')) {
+    var rawSrc = scriptEl.getAttribute('src');
+    var idx = rawSrc.indexOf('js/layout.js');
+    if (idx !== -1) {
+      rootPrefix = rawSrc.slice(0, idx);
+    }
+  }
+
+  function withRoot(relPath) {
+    if (!relPath) return relPath;
+    if (/^(?:https?:|mailto:|tel:|#|\/)/i.test(relPath)) return relPath;
+    return rootPrefix + relPath;
+  }
 
   function escapeHtml(str) {
     return String(str || '')
@@ -42,8 +48,9 @@
       if (!isExternal && !isRelative) {
         return label;
       }
+      const resolvedUrl = isExternal ? url : withRoot(url);
       const extraAttrs = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
-      return `<a href="${url}"${extraAttrs} style="color: var(--sage-dark); font-weight: 700; text-decoration: underline;">${label}</a>`;
+      return `<a href="${resolvedUrl}"${extraAttrs} style="color: var(--brand-secondary-dark); font-weight: 700; text-decoration: underline;">${label}</a>`;
     });
   }
 
@@ -60,7 +67,7 @@
     }
     favicon.type = 'image/png';
     favicon.sizes = '64x64';
-    favicon.href = 'images/favicon.png';
+    favicon.href = withRoot('images/favicon.png');
 
     let appleIcon = head.querySelector('link[rel="apple-touch-icon"]');
     if (!appleIcon) {
@@ -69,7 +76,7 @@
       head.appendChild(appleIcon);
     }
     appleIcon.sizes = '180x180';
-    appleIcon.href = 'images/apple-touch-icon.png';
+    appleIcon.href = withRoot('images/apple-touch-icon.png');
   }
 
   // ========================================================================
@@ -142,12 +149,10 @@
 
         const rulesHTML = (offer.rules && offer.rules.length)
           ? `<details class="promo-rules">
-              <summary aria-label="View offer terms and rules">
-                <span class="promo-info-icon" aria-hidden="true">i</span> ${escapeHtml(offer.rulesLabel || 'Offer Details')}
-              </summary>
-              <div class="promo-popover" role="region" aria-label="Offer Terms and Conditions">
-                <strong>${escapeHtml(offer.rulesLabel || 'Offer Details')}</strong>
-                <ul>
+              <summary aria-label="View offer terms and rules" title="${escapeHtml(offer.rulesLabel || 'Offer Details')}">i</summary>
+              <div class="promo-rules-popover" role="region" aria-label="Offer Terms and Conditions">
+                <p class="promo-rules-title">${escapeHtml(offer.rulesLabel || 'Offer Details')}</p>
+                <ul class="promo-rules-list">
                   ${offer.rules.map(rule => `<li>${escapeHtml(rule)}</li>`).join('')}
                 </ul>
               </div>
@@ -162,8 +167,8 @@
 
         const hasMore = moreParagraphs.length > 0;
         const moreHTML = hasMore
-          ? `<div id="${moreBodyId}" class="promo-more-body" hidden>
-              ${moreParagraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('')}
+          ? `<div id="${moreBodyId}" class="promo-copy-wrap" hidden>
+              ${moreParagraphs.map(p => `<p class="promo-copy">${escapeHtml(p)}</p>`).join('')}
             </div>
             <button type="button" class="promo-more-toggle" data-offer-id="${escapeHtml(offer.id)}" aria-expanded="false" aria-controls="${moreBodyId}">
               Read more&hellip; &darr;
@@ -171,38 +176,36 @@
           : '';
 
         const buttonsHTML = (offer.buttons && offer.buttons.length)
-          ? `<div id="${actionId}" class="promo-card-action"${hasMore ? ' hidden' : ''}>
+          ? `<div id="${actionId}" class="hero-actions"${hasMore ? ' hidden' : ''}>
               ${offer.buttons.map(btn => {
             const btnClass = btn.style === 'sage'
               ? 'btn btn-sage'
               : btn.style === 'secondary'
                 ? 'btn btn-secondary'
                 : 'btn btn-primary';
-            return `<a href="${escapeHtml(offerHelpers.getButtonLink(offer, btn.instructor))}" class="${btnClass}" data-offer-id="${escapeHtml(offer.id)}" data-offer-claim="${escapeHtml(btn.instructor || 'general')}">${escapeHtml(btn.label)} &rarr;</a>`;
+            return `<a href="${escapeHtml(withRoot(offerHelpers.getButtonLink(offer, btn.instructor)))}" class="${btnClass}" data-offer-id="${escapeHtml(offer.id)}" data-offer-claim="${escapeHtml(btn.instructor || 'general')}">${escapeHtml(btn.label)} &rarr;</a>`;
           }).join('')}
             </div>`
           : '';
 
         return `
           <div class="promo-card">
-            <div class="promo-card-main">
-              <div class="promo-card-copy">
-                <div class="promo-card-meta">
-                  <span class="promo-badge">${escapeHtml(offer.badge)}</span>
-                  ${rulesHTML}
-                </div>
-                <h2 class="promo-card-title">${escapeHtml(offer.headline || offerHelpers.getTitle(offer))}</h2>
-                <p class="promo-card-text">${escapeHtml(offer.text)}</p>
-                ${moreHTML}
-              </div>
-              ${buttonsHTML}
+            <div class="promo-card-header">
+              <span class="promo-card-badge">${escapeHtml(offer.badge)}</span>
+              ${rulesHTML}
             </div>
+            <h2>${escapeHtml(offer.headline || offerHelpers.getTitle(offer))}</h2>
+            <div class="promo-copy-wrap">
+              <p class="promo-copy">${escapeHtml(offer.text)}</p>
+            </div>
+            ${moreHTML}
+            ${buttonsHTML}
           </div>`;
       }).join('');
 
       promoTarget.innerHTML = `
-        <section class="promo-section${isCompact ? ' promo-section--compact' : ''}" aria-label="Special Offers">
-          <div class="container promo-stack">
+        <section class="section${isCompact ? '' : ' section-alt'}" style="padding-top: 1.75rem; padding-bottom: 1.75rem;" aria-label="Special Offers">
+          <div class="container grid-${liveOffers.length > 1 ? '2' : '2'}" style="${liveOffers.length === 1 ? 'grid-template-columns: 1fr;' : ''}">
             ${cardsHTML}
           </div>
         </section>`;
@@ -211,7 +214,7 @@
         toggle.addEventListener('click', function () {
           const targetBody = document.getElementById(toggle.getAttribute('aria-controls'));
           const card = toggle.closest('.promo-card');
-          const actionGroup = card ? card.querySelector('.promo-card-action') : null;
+          const actionGroup = card ? card.querySelector('.hero-actions') : null;
           if (!targetBody) return;
 
           const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
@@ -262,13 +265,17 @@
     const heroBadgeTarget = document.getElementById('hero-rating-badge');
     if (heroBadgeTarget && revData.active) {
       heroBadgeTarget.outerHTML = `
-        <a href="${revData.reviewsPageUrl}" class="hero-rating-card" aria-label="Rated ${revData.rating} out of 5 based on ${countLabel}. Read pupil reviews.">
-          <div class="hero-rating-top">
-            <span class="hero-rating-score">${revData.rating}</span>
-            <span class="hero-rating-stars" aria-hidden="true">${overallStars}</span>
+        <a href="${withRoot(revData.reviewsPageUrl)}" class="hero-rating-card" aria-label="Rated ${revData.rating} out of 5 based on ${countLabel}. Read pupil reviews.">
+          <span class="hero-rating-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.05 21.2 7.24 24 12 24z"/><path fill="#FBBC05" d="M5.02 14.03c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.17H1.01C.37 7.45 0 8.88 0 10.39s.37 2.94 1.01 4.22l4.01-3.14z"/><path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.8 1.01 6.83l4.01 3.14c.98-2.95 3.73-5.22 6.98-5.22z"/></svg>
+          </span>
+          <div>
+            <div class="hero-rating-score">
+              <span>${revData.rating}</span>
+              <span class="hero-rating-stars" aria-hidden="true">${overallStars}</span>
+            </div>
+            <span class="hero-rating-sub">Based on ${countLabel} &bull; Read reviews &rarr;</span>
           </div>
-          <div class="hero-rating-meta">Based on <strong>${countLabel}</strong></div>
-          <span class="hero-rating-cta">Read pupil reviews &rarr;</span>
         </a>`;
     }
 
@@ -291,20 +298,21 @@
       let currentReviewPage = 1;
 
       function initReviewToggles() {
-        reviewsGridTarget.querySelectorAll('.card').forEach(function (card) {
-          const body = card.querySelector('.review-body');
-          const toggle = card.querySelector('.review-toggle');
-          if (!body || !toggle) return;
+        reviewsGridTarget.querySelectorAll('.review-card').forEach(function (card) {
+          const wrap = card.querySelector('.review-quote-wrap');
+          const quote = card.querySelector('.review-quote');
+          const toggle = card.querySelector('.review-more-toggle');
+          if (!wrap || !quote || !toggle) return;
 
           if (toggle.getAttribute('aria-expanded') === 'true') return;
 
-          body.classList.add('is-clamped');
-          const isOverflowing = body.scrollHeight > body.clientHeight + 4;
+          wrap.classList.add('is-clamped');
+          const isOverflowing = quote.scrollHeight > quote.clientHeight + 4;
 
           if (isOverflowing) {
             toggle.hidden = false;
           } else {
-            body.classList.remove('is-clamped');
+            wrap.classList.remove('is-clamped');
             toggle.hidden = true;
           }
         });
@@ -319,15 +327,18 @@
         }
 
         paginationTarget.hidden = false;
-        let buttonsHTML = `<button type="button" class="page-btn" data-page="${currentReviewPage - 1}" ${currentReviewPage === 1 ? 'disabled' : ''}>&larr; Prev</button>`;
-
+        let dotsHTML = '';
         for (let p = 1; p <= totalPages; p++) {
           const isCurrent = p === currentReviewPage;
-          buttonsHTML += `<button type="button" class="page-btn${isCurrent ? ' is-active' : ''}" data-page="${p}" ${isCurrent ? 'aria-current="page"' : ''}>${p}</button>`;
+          dotsHTML += `<button type="button" class="reviews-dot" data-page="${p}" ${isCurrent ? 'aria-current="true"' : ''}>${p}</button>`;
         }
 
-        buttonsHTML += `<button type="button" class="page-btn" data-page="${currentReviewPage + 1}" ${currentReviewPage === totalPages ? 'disabled' : ''}>Next &rarr;</button>`;
-        paginationTarget.innerHTML = buttonsHTML;
+        paginationTarget.innerHTML = `
+          <div class="reviews-pager">
+            <button type="button" class="btn btn-secondary btn-sm" data-page="${currentReviewPage - 1}" ${currentReviewPage === 1 ? 'disabled' : ''}>&larr; Prev</button>
+            <div class="reviews-page-dots">${dotsHTML}</div>
+            <button type="button" class="btn btn-secondary btn-sm" data-page="${currentReviewPage + 1}" ${currentReviewPage === totalPages ? 'disabled' : ''}>Next &rarr;</button>
+          </div>`;
       }
 
       function renderReviewsPage(pageNum, shouldScroll) {
@@ -349,19 +360,22 @@
           const bodyHTML = paragraphs.map(function (para, idx) {
             const prefix = idx === 0 ? '&ldquo;' : '';
             const suffix = idx === paragraphs.length - 1 ? '&rdquo;' : '';
-            return `<p style="margin-bottom: 0.75rem;">${prefix}${para}${suffix}</p>`;
+            return `<p class="review-quote" style="margin-bottom: 0.65rem;">${prefix}${para}${suffix}</p>`;
           }).join('');
 
           return `
-            <article class="card card-accent-top">
-              <div class="service-card-header">
-                <span class="eyebrow">${badgeLabel}</span>
-                <span class="review-stars" aria-label="${itemStarCount} out of 5 stars">${itemStars}</span>
+            <article class="card card-accent-top review-card">
+              <div>
+                <div class="service-card-header">
+                  <span class="eyebrow">${badgeLabel}</span>
+                  <span class="stars" aria-label="${itemStarCount} out of 5 stars">${itemStars}</span>
+                </div>
+                <div class="review-quote-wrap is-clamped">${bodyHTML}</div>
+                <button type="button" class="review-more-toggle" aria-expanded="false" hidden>See more &darr;</button>
               </div>
-              <div class="review-body is-clamped">${bodyHTML}</div>
-              <button type="button" class="review-toggle" aria-expanded="false" hidden>See more &darr;</button>
-              <div class="hero-actions" style="font-size: 0.9rem; color: var(--text-muted); font-weight: 700;">
-                <span>${item.author} &bull; ${item.date} &bull; Verified on Google</span>
+              <div class="review-author">
+                ${item.author}
+                <span>${item.date} &bull; Verified on Google</span>
               </div>
             </article>`;
         }).join('');
@@ -375,17 +389,17 @@
       }
 
       reviewsGridTarget.addEventListener('click', function (e) {
-        const toggle = e.target.closest('.review-toggle');
+        const toggle = e.target.closest('.review-more-toggle');
         if (!toggle) return;
-        const body = toggle.previousElementSibling;
+        const wrap = toggle.previousElementSibling;
         const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
 
         if (isExpanded) {
-          body.classList.add('is-clamped');
+          wrap.classList.add('is-clamped');
           toggle.setAttribute('aria-expanded', 'false');
           toggle.innerHTML = 'See more &darr;';
         } else {
-          body.classList.remove('is-clamped');
+          wrap.classList.remove('is-clamped');
           toggle.setAttribute('aria-expanded', 'true');
           toggle.innerHTML = 'See less &uarr;';
         }
@@ -393,7 +407,7 @@
 
       if (paginationTarget) {
         paginationTarget.addEventListener('click', function (e) {
-          const btn = e.target.closest('.page-btn');
+          const btn = e.target.closest('[data-page]');
           if (!btn || btn.disabled) return;
           const targetPage = Number(btn.getAttribute('data-page'));
           if (targetPage && targetPage !== currentReviewPage) {
@@ -422,8 +436,8 @@
   const headerHTML = `
   <header class="site-header">
     <div class="container header-inner">
-      <a href="index.html" class="brand-logo" aria-label="Peebles Driving School Home">
-        <img src="images/PDS-logo-transparent.png" alt="Peebles Driving School Logo">
+      <a href="${withRoot('index.html')}" class="brand-logo" aria-label="Peebles Driving School Home">
+        <img src="${withRoot('images/PDS-logo-transparent.png')}" alt="Peebles Driving School Logo">
       </a>
 
       <button class="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation menu">
@@ -434,35 +448,35 @@
 
       <nav class="site-nav" id="primary-nav" aria-label="Main Navigation">
         <ul class="nav-list">
-          <li><a href="index.html" class="nav-link${isActive(['index.html', ''])}">Home</a></li>
-          <li><a href="services.html" class="nav-link${isActive(['services.html'])}">Services</a></li>
+          <li><a href="${withRoot('index.html')}" class="nav-link${isActive(['index.html', ''])}">Home</a></li>
+          <li><a href="${withRoot('services.html')}" class="nav-link${isActive(['services.html'])}">Services</a></li>
           <li class="dropdown">
             <button class="dropdown-toggle${isActive(['ian.html', 'martin.html'])}" aria-expanded="false">Instructors ▾</button>
             <ul class="dropdown-menu">
-              <li><a href="ian.html" class="${isActive(['ian.html']).trim()}">Ian (Manual Tuition &amp; ADI Training)</a></li>
-              <li><a href="martin.html" class="${isActive(['martin.html']).trim()}">Martin (Automatic Tuition)</a></li>
+              <li><a href="${withRoot('ian.html')}" class="${isActive(['ian.html']).trim()}">Ian (Manual Tuition &amp; ADI Training)</a></li>
+              <li><a href="${withRoot('martin.html')}" class="${isActive(['martin.html']).trim()}">Martin (Automatic Tuition)</a></li>
             </ul>
           </li>
-          <li><a href="instructor-training.html" class="nav-link${isActive(['instructor-training.html'])}">ADI Training</a></li>
+          <li><a href="${withRoot('instructor-training.html')}" class="nav-link${isActive(['instructor-training.html'])}">ADI Training</a></li>
           <li class="dropdown">
             <button class="dropdown-toggle${isActive(['show-me-tell-me.html', 'test-readiness.html', 'test-day.html', 'test-routes.html', 'resources.html'])}" aria-expanded="false">Resources ▾</button>
             <ul class="dropdown-menu">
-              <li><a href="show-me-tell-me.html" class="${isActive(['show-me-tell-me.html']).trim()}">Show Me, Tell Me Trainer</a></li>
-              <li><a href="test-readiness.html" class="${isActive(['test-readiness.html']).trim()}">Test Readiness Checklist</a></li>
-              <li><a href="test-day.html" class="${isActive(['test-day.html']).trim()}">Test Day Guide</a></li>
-              <li><a href="test-routes.html" class="${isActive(['test-routes.html']).trim()}">Test Route Guidance</a></li>
-              <li><a href="resources.html" class="${isActive(['resources.html']).trim()}">Useful Links &amp; Guides</a></li>
+              <li><a href="${withRoot('show-me-tell-me.html')}" class="${isActive(['show-me-tell-me.html']).trim()}">Show Me, Tell Me Trainer</a></li>
+              <li><a href="${withRoot('test-readiness.html')}" class="${isActive(['test-readiness.html']).trim()}">Test Readiness Checklist</a></li>
+              <li><a href="${withRoot('test-day.html')}" class="${isActive(['test-day.html']).trim()}">Test Day Guide</a></li>
+              <li><a href="${withRoot('test-routes.html')}" class="${isActive(['test-routes.html']).trim()}">Test Route Guidance</a></li>
+              <li><a href="${withRoot('resources.html')}" class="${isActive(['resources.html']).trim()}">Useful Links &amp; Guides</a></li>
             </ul>
           </li>
           <li class="dropdown">
             <button class="dropdown-toggle${isActive(['terms-of-business.html', 'cancellation-and-no-show-policy.html', 'privacy-policy.html'])}" aria-expanded="false">Policies ▾</button>
             <ul class="dropdown-menu">
-              <li><a href="terms-of-business.html" class="${isActive(['terms-of-business.html']).trim()}">Terms of Business</a></li>
-              <li><a href="cancellation-and-no-show-policy.html" class="${isActive(['cancellation-and-no-show-policy.html']).trim()}">Cancellation &amp; No-Show</a></li>
-              <li><a href="privacy-policy.html" class="${isActive(['privacy-policy.html']).trim()}">Privacy Policy</a></li>
+              <li><a href="${withRoot('terms-of-business.html')}" class="${isActive(['terms-of-business.html']).trim()}">Terms of Business</a></li>
+              <li><a href="${withRoot('cancellation-and-no-show-policy.html')}" class="${isActive(['cancellation-and-no-show-policy.html']).trim()}">Cancellation &amp; No-Show</a></li>
+              <li><a href="${withRoot('privacy-policy.html')}" class="${isActive(['privacy-policy.html']).trim()}">Privacy Policy</a></li>
             </ul>
           </li>
-          <li><a href="contact-us.html" class="nav-link nav-cta${isActive(['contact-us.html'])}">Contact Us</a></li>
+          <li><a href="${withRoot('contact-us.html')}" class="nav-link nav-cta${isActive(['contact-us.html'])}">Contact Us</a></li>
         </ul>
       </nav>
     </div>
@@ -474,7 +488,7 @@
       <div class="footer-grid">
         <div>
           <div class="footer-brand-row">
-            <img src="images/pds-emblem.webp"
+            <img src="${withRoot('images/pds-emblem.webp')}"
               alt="Peebles Driving School circular salmon crest"
               class="footer-emblem"
               width="72"
@@ -497,23 +511,23 @@
         <div>
           <h4>Quick Links</h4>
           <ul class="footer-links">
-            <li><a href="services.html">Lessons &amp; Services</a></li>
-            <li><a href="ian.html">Ian — Instructor Profile</a></li>
-            <li><a href="martin.html">Martin — Instructor Profile</a></li>
-            <li><a href="instructor-training.html">ADI Instructor Training</a></li>
-            <li><a href="show-me-tell-me.html">Show Me, Tell Me Trainer</a></li>
-            <li><a href="test-day.html">Practical Test Day Guide</a></li>
-            <li><a href="test-routes.html">Test Route Guidance</a></li>
-            <li><a href="resources.html">Learner Resources</a></li>
-            <li><a href="contact-us.html">Contact &amp; Enquiries</a></li>
+            <li><a href="${withRoot('services.html')}">Lessons &amp; Services</a></li>
+            <li><a href="${withRoot('ian.html')}">Ian — Instructor Profile</a></li>
+            <li><a href="${withRoot('martin.html')}">Martin — Instructor Profile</a></li>
+            <li><a href="${withRoot('instructor-training.html')}">ADI Instructor Training</a></li>
+            <li><a href="${withRoot('show-me-tell-me.html')}">Show Me, Tell Me Trainer</a></li>
+            <li><a href="${withRoot('test-day.html')}">Practical Test Day Guide</a></li>
+            <li><a href="${withRoot('test-routes.html')}">Test Route Guidance</a></li>
+            <li><a href="${withRoot('resources.html')}">Learner Resources</a></li>
+            <li><a href="${withRoot('contact-us.html')}">Contact &amp; Enquiries</a></li>
           </ul>
         </div>
         <div>
           <h4>Policies</h4>
           <ul class="footer-links">
-            <li><a href="terms-of-business.html">Terms of Business</a></li>
-            <li><a href="cancellation-and-no-show-policy.html">Cancellation &amp; No-Show Policy</a></li>
-            <li><a href="privacy-policy.html">Privacy Policy</a></li>
+            <li><a href="${withRoot('terms-of-business.html')}">Terms of Business</a></li>
+            <li><a href="${withRoot('cancellation-and-no-show-policy.html')}">Cancellation &amp; No-Show Policy</a></li>
+            <li><a href="${withRoot('privacy-policy.html')}">Privacy Policy</a></li>
           </ul>
         </div>
       </div>
@@ -567,29 +581,19 @@
   if (!hideBarPages.includes(currentPage) && !barDismissed) {
     const mobileBarHTML = `
     <aside class="mobile-quick-bar" id="mobileQuickBar" aria-label="Quick Contact Options">
-      <div class="mobile-quick-bar-inner">
-        <a href="https://wa.me/447957158379?text=Hi%20Ian%2C%20I%27d%20like%20to%20enquire%20about%20manual%20driving%20lessons."
-           target="_blank" rel="noopener noreferrer"
-           class="mqb-btn mqb-ian" aria-label="WhatsApp Ian for Manual Lessons">
-          <span class="mqb-dot" aria-hidden="true"></span>
-          <span>
-            <strong>WhatsApp Ian</strong>
-            <small>Manual &amp; ADI</small>
-          </span>
-        </a>
+      <a href="https://wa.me/447957158379?text=Hi%20Ian%2C%20I%27d%20like%20to%20enquire%20about%20manual%20driving%20lessons."
+         target="_blank" rel="noopener noreferrer"
+         class="mqb-btn mqb-whatsapp" aria-label="WhatsApp Ian for Manual Lessons">
+        <span><strong>WhatsApp Ian</strong> &bull; Manual</span>
+      </a>
 
-        <a href="https://wa.me/447450461191?text=Hi%20Martin%2C%20I%27d%20like%20to%20enquire%20about%20automatic%20driving%20lessons."
-           target="_blank" rel="noopener noreferrer"
-           class="mqb-btn mqb-martin" aria-label="WhatsApp Martin for Automatic Lessons">
-          <span class="mqb-dot" aria-hidden="true"></span>
-          <span>
-            <strong>WhatsApp Martin</strong>
-            <small>Automatic EV</small>
-          </span>
-        </a>
+      <a href="https://wa.me/447450461191?text=Hi%20Martin%2C%20I%27d%20like%20to%20enquire%20about%20automatic%20driving%20lessons."
+         target="_blank" rel="noopener noreferrer"
+         class="mqb-btn mqb-whatsapp" aria-label="WhatsApp Martin for Automatic Lessons">
+        <span><strong>WhatsApp Martin</strong> &bull; Auto</span>
+      </a>
 
-        <button type="button" class="mqb-close" id="closeMobileQuickBar" aria-label="Dismiss quick contact bar" title="Hide bar">&times;</button>
-      </div>
+      <button type="button" class="mqb-close" id="closeMobileQuickBar" aria-label="Dismiss quick contact bar" title="Hide bar">&times;</button>
     </aside>`;
 
     document.body.insertAdjacentHTML('beforeend', mobileBarHTML);
@@ -599,9 +603,10 @@
     const barEl = document.getElementById('mobileQuickBar');
     if (closeBtn && barEl) {
       closeBtn.addEventListener('click', function () {
-        barEl.remove();
+        barEl.classList.add('is-dismissed');
         document.body.classList.remove('has-mobile-quick-bar');
         try { sessionStorage.setItem('pds_mobile_bar_closed', '1'); } catch (e) { }
+        setTimeout(function () { barEl.remove(); }, 260);
       });
     }
   }
@@ -615,9 +620,9 @@
   const VOTE_STATE_KEY = 'pds_tip_vote_state_v1';
   const SERVER_VOTES_CACHE_KEY = 'pds_server_votes_cache_v1';
   const OPEN_SESSION_KEY = 'pds_tip_opened_session_v1';
-  const VOTES_JSON_URL = 'data/public-votes.json';
-  const TRACK_API_URL = 'api/track.php';
-  const MANAGED_TIPS_JSON_URL = 'data/public-tips.json';
+  const VOTES_JSON_URL = withRoot('data/public-votes.json');
+  const TRACK_API_URL = withRoot('api/track.php');
+  const MANAGED_TIPS_JSON_URL = withRoot('data/public-tips.json');
   const MANAGED_TIPS_CACHE_KEY = 'pds_managed_tips_cache_v1';
 
   let managedTipsStore = [];
@@ -671,6 +676,30 @@
   window.PDS_TIP_HELPERS = {
     escapeHtml: escapeHtml,
     formatTipBodyHtml: formatTipBodyHtml,
+
+    /**
+     * Resolve sticky 50/50 variant ('A' or 'B') for an A/B-enabled tip.
+     * Persists per visitor in localStorage under pds_tip_ab_<tipId>.
+     */
+    resolveTipVariant: function (tipObj) {
+      if (!tipObj || !tipObj.ab_enabled || !tipObj.title_b || !tipObj.body_b) {
+        return 'A';
+      }
+      const tipId = String(tipObj.id || '');
+      if (!tipId) return 'A';
+
+      const abKey = 'pds_tip_ab_' + tipId;
+      try {
+        const saved = localStorage.getItem(abKey);
+        if (saved === 'A' || saved === 'B') return saved;
+      } catch (e) { }
+
+      const assigned = Math.random() < 0.5 ? 'A' : 'B';
+      try {
+        localStorage.setItem(abKey, assigned);
+      } catch (e) { }
+      return assigned;
+    },
 
     getManagedTip: function (id) {
       if (!Array.isArray(managedTipsStore)) return null;
@@ -861,6 +890,186 @@
 
       const enrichedPayload = Object.assign({ target: 'votes.json' }, payload);
       postJsonPayload(TRACK_API_URL, enrichedPayload);
+    },
+
+    /**
+     * Single source of truth for Instructor Tip card HTML across all pages & widgets.
+     * Options: { id, heading, body, page, scope, extraClass, bodyIdPrefix, ariaLabel, startOpen, managed }
+     */
+    renderTipCardHtml: function (opts) {
+      if (!opts || !opts.id || !opts.body) return '';
+      const tipId = String(opts.id);
+      const managed = opts.managed || this.getManagedTip(tipId);
+      const variant = this.resolveTipVariant(managed);
+      const useB = variant === 'B' && managed && managed.title_b && managed.body_b;
+
+      const heading = String(useB ? managed.title_b : (opts.heading || ''));
+      const rawBody = useB ? managed.body_b : opts.body;
+      const page = String(opts.page || currentPage);
+      const scope = String(opts.scope || 'page');
+      const extraClass = opts.extraClass ? ' ' + String(opts.extraClass).trim() : '';
+      const bodyId = (opts.bodyIdPrefix || 'tip-body-') + tipId;
+      const ariaLabel = opts.ariaLabel || 'Instructor Tip';
+      const isOpen = Boolean(opts.startOpen);
+
+      const formattedBody = this.formatTipBodyHtml(rawBody);
+      const votes = this.getVoteState();
+      const currentVote = votes[tipId] || null;
+      const counts = this.getTipVoteCounts(tipId);
+
+      return `
+        <aside class="instructor-tip-wrap${extraClass}" data-tip-id="${escapeHtml(tipId)}" data-tip-variant="${escapeHtml(variant)}" data-tip-page="${escapeHtml(page)}" data-tip-scope="${escapeHtml(scope)}" aria-label="${escapeHtml(ariaLabel)}">
+          <div class="instructor-tip-card${isOpen ? ' is-open' : ''}">
+            <button type="button" class="instructor-tip-header-btn" aria-expanded="${isOpen ? 'true' : 'false'}" aria-controls="${escapeHtml(bodyId)}">
+              <span class="instructor-tip-title-group">
+                <span class="instructor-tip-icon" aria-hidden="true">&#128161;</span>
+                <span class="instructor-tip-label">
+                  <span class="instructor-tip-badge">Instructor Tip</span>
+                  ${escapeHtml(heading)}
+                </span>
+              </span>
+              <span class="instructor-tip-chevron" aria-hidden="true">&#9662;</span>
+            </button>
+            <div class="instructor-tip-panel" id="${escapeHtml(bodyId)}"${isOpen ? '' : ' hidden'}>
+              <div class="instructor-tip-text">
+                ${formattedBody}
+              </div>
+              <div class="instructor-tip-footer" role="group" aria-label="Was this instructor tip helpful?">
+                <span class="instructor-tip-meta">Was this tip helpful?</span>
+                <div class="instructor-tip-votes">
+                  <button type="button" class="tip-vote-btn" data-tip-vote="good" data-vote="up" aria-pressed="${currentVote === 'good' ? 'true' : 'false'}">
+                    <span aria-hidden="true">&#128077;</span> Helpful <span class="tip-vote-count" data-count-for="good">${counts.good > 0 ? '(' + counts.good + ')' : ''}</span>
+                  </button>
+                  <button type="button" class="tip-vote-btn" data-tip-vote="bad" data-vote="down" aria-pressed="${currentVote === 'bad' ? 'true' : 'false'}">
+                    <span aria-hidden="true">&#128078;</span> Not Helpful <span class="tip-vote-count" data-count-for="bad">${counts.bad > 0 ? '(' + counts.bad + ')' : ''}</span>
+                  </button>
+                  <span class="tip-vote-feedback" aria-live="polite"${(currentVote === 'good' || currentVote === 'bad') ? '' : ' hidden'}>Thanks for your feedback!</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>`;
+    },
+
+    /**
+     * Sync vote button states and counts for every .instructor-tip-wrap inside rootEl.
+     */
+    syncTipContainerUI: function (rootEl) {
+      const container = rootEl || document;
+      const votes = this.getVoteState();
+      container.querySelectorAll('.instructor-tip-wrap[data-tip-id]').forEach((wrap) => {
+        const tipId = wrap.getAttribute('data-tip-id');
+        if (!tipId) return;
+        const currentVote = votes[tipId] || null;
+        const isGood = currentVote === 'good';
+        const isBad = currentVote === 'bad';
+        const counts = this.getTipVoteCounts(tipId);
+
+        const goodBtn = wrap.querySelector('[data-tip-vote="good"]');
+        const badBtn = wrap.querySelector('[data-tip-vote="bad"]');
+        const goodCount = wrap.querySelector('[data-count-for="good"]');
+        const badCount = wrap.querySelector('[data-count-for="bad"]');
+        const thanksEl = wrap.querySelector('.tip-vote-feedback');
+
+        if (goodBtn) goodBtn.setAttribute('aria-pressed', isGood ? 'true' : 'false');
+        if (badBtn) badBtn.setAttribute('aria-pressed', isBad ? 'true' : 'false');
+        if (goodCount) goodCount.textContent = counts.good > 0 ? '(' + counts.good + ')' : '';
+        if (badCount) badCount.textContent = counts.bad > 0 ? '(' + counts.bad + ')' : '';
+        if (thanksEl) thanksEl.hidden = !(isGood || isBad);
+      });
+    },
+
+    /**
+     * Bind delegated open/collapse, session open beacon, and vote/unvote clicks
+     * once on a container (works for dynamically re-rendered cards too).
+     */
+    bindTipContainer: function (rootEl) {
+      const container = rootEl || document;
+      if (container.__pdsTipsBound) return;
+      container.__pdsTipsBound = true;
+
+      const self = this;
+
+      container.addEventListener('click', function (e) {
+        const toggleBtn = e.target.closest('.instructor-tip-header-btn');
+        if (toggleBtn && container.contains(toggleBtn)) {
+          const wrap = toggleBtn.closest('.instructor-tip-wrap');
+          if (!wrap) return;
+          const cardEl = wrap.querySelector('.instructor-tip-card');
+          const bodyEl = wrap.querySelector('.instructor-tip-panel');
+          const tipId = wrap.getAttribute('data-tip-id');
+          const tipVariant = wrap.getAttribute('data-tip-variant') || 'A';
+          const tipPage = wrap.getAttribute('data-tip-page') || currentPage;
+          const tipScope = wrap.getAttribute('data-tip-scope') || 'page';
+          if (!bodyEl) return;
+
+          const willOpen = bodyEl.hidden;
+          bodyEl.hidden = !willOpen;
+          if (cardEl) cardEl.classList.toggle('is-open', willOpen);
+          toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+
+          if (willOpen && tipId) {
+            let openedSet = [];
+            try {
+              openedSet = JSON.parse(sessionStorage.getItem(OPEN_SESSION_KEY) || '[]');
+            } catch (err) { openedSet = []; }
+            if (!openedSet.includes(tipId)) {
+              openedSet.push(tipId);
+              try {
+                sessionStorage.setItem(OPEN_SESSION_KEY, JSON.stringify(openedSet));
+              } catch (err) { }
+              self.sendTipBeacon({
+                category: 'instructor_tip',
+                event: 'open',
+                scope: tipScope,
+                tip_id: tipId,
+                variant: tipVariant,
+                page: tipPage
+              });
+            }
+          }
+          return;
+        }
+
+        const voteBtn = e.target.closest('[data-tip-vote]');
+        if (voteBtn && container.contains(voteBtn)) {
+          const wrap = voteBtn.closest('.instructor-tip-wrap');
+          if (!wrap) return;
+          const tipId = wrap.getAttribute('data-tip-id');
+          const tipVariant = wrap.getAttribute('data-tip-variant') || 'A';
+          const tipPage = wrap.getAttribute('data-tip-page') || currentPage;
+          const tipScope = wrap.getAttribute('data-tip-scope') || 'page';
+          const clickedVote = voteBtn.getAttribute('data-tip-vote');
+          if (!tipId || !clickedVote) return;
+
+          const state = self.getVoteState();
+          const prevVote = state[tipId] || 'neutral';
+          const nextVote = prevVote === clickedVote ? 'neutral' : clickedVote;
+
+          if (nextVote === 'neutral') {
+            delete state[tipId];
+          } else {
+            state[tipId] = nextVote;
+          }
+
+          self.setVoteState(state);
+          self.sendTipBeacon({
+            category: 'instructor_tip',
+            event: nextVote === 'neutral' ? 'unvote' : 'vote',
+            scope: tipScope,
+            tip_id: tipId,
+            variant: tipVariant,
+            page: tipPage,
+            rating: nextVote,
+            prev: prevVote
+          });
+          self.syncTipContainerUI(container);
+        }
+      });
+
+      window.addEventListener('pds:votes-updated', function () {
+        self.syncTipContainerUI(container);
+      });
     }
   };
 
@@ -873,25 +1082,25 @@
       'index.html': {
         id: 'page-index',
         heading: 'Choosing Between Manual and Automatic in the Scottish Borders',
-        body: '<p>If hill starts on Peebles High Street or busy roundabouts around Galashiels feel overwhelming in a manual, switching to electric automatic lets you focus 100% on hazard perception and road positioning while keeping all your existing road knowledge.</p><p>Before your test, practise vehicle safety checks in our <a href="show-me-tell-me.html">Show Me, Tell Me Trainer</a>.</p>',
+        body: `<p>If hill starts on Peebles High Street or busy roundabouts around Galashiels feel overwhelming in a manual, switching to electric automatic lets you focus 100% on hazard perception and road positioning while keeping all your existing road knowledge.</p><p>Before your test, practise vehicle safety checks in our <a href="${withRoot('show-me-tell-me.html')}">Show Me, Tell Me Trainer</a>.</p>`,
         active: true
       },
       'services.html': {
         id: 'page-services',
         heading: 'Consistent Weekly Lessons Beat Cramming Before Your Test',
-        body: '<p>Regular weekly driving lessons build lasting muscle memory and calm decision-making far more reliably than last-minute intensive blocks &mdash; especially on rural Borders A-roads and multi-lane roundabouts.</p><p>Unsure how close you are to test standard? Try our <a href="test-readiness.html">6-Point Test Readiness Checklist</a>.</p>',
+        body: `<p>Regular weekly driving lessons build lasting muscle memory and calm decision-making far more reliably than last-minute intensive blocks &mdash; especially on rural Borders A-roads and multi-lane roundabouts.</p><p>Unsure how close you are to test standard? Try our <a href="${withRoot('test-readiness.html')}">6-Point Test Readiness Checklist</a>.</p>`,
         active: true
       },
       'ian.html': {
         id: 'page-ian',
         heading: 'Mastering Clutch Control on Steep Borders Hills',
-        body: '<p>On steep gradients around Peebles and Innerleithen, set your gas slightly before finding the biting point and keep the handbrake engaged until you feel the bonnet lift gently &mdash; preventing rollback without rushing your feet.</p><p>Preparing for test day? Review our <a href="test-day.html">Practical Test Day Guide</a>.</p>',
+        body: `<p>On steep gradients around Peebles and Innerleithen, set your gas slightly before finding the biting point and keep the handbrake engaged until you feel the bonnet lift gently &mdash; preventing rollback without rushing your feet.</p><p>Preparing for test day? Review our <a href="${withRoot('test-day.html')}">Practical Test Day Guide</a>.</p>`,
         active: true
       },
       'martin.html': {
         id: 'page-martin',
         heading: 'Using Smooth Regeneration & Early Vision in an Electric Car',
-        body: '<p>With no gears to change in the Renault Zoe, use your spare mental bandwidth to scan further ahead into bends and roundabouts. Easing off the accelerator early lets regenerative braking slow the car smoothly before you touch the brake pedal.</p><p>Practise your safety questions anytime with our <a href="show-me-tell-me.html">Show Me, Tell Me Trainer</a>.</p>',
+        body: `<p>With no gears to change in the Renault Zoe, use your spare mental bandwidth to scan further ahead into bends and roundabouts. Easing off the accelerator early lets regenerative braking slow the car smoothly before you touch the brake pedal.</p><p>Practise your safety questions anytime with our <a href="${withRoot('show-me-tell-me.html')}">Show Me, Tell Me Trainer</a>.</p>`,
         active: true
       },
       'instructor-training.html': {
@@ -909,19 +1118,19 @@
       'test-readiness.html': {
         id: 'page-test-readiness',
         heading: 'Test Readiness Means Driving Without Prompting',
-        body: '<p>You are genuinely ready for your practical test when you can handle unfamiliar junctions, roundabouts, and speed changes safely without your instructor needing to step in verbally or on dual controls.</p><p>See how the full 40 minutes runs in our <a href="test-day.html">Practical Test Day Guide</a>.</p>',
+        body: `<p>You are genuinely ready for your practical test when you can handle unfamiliar junctions, roundabouts, and speed changes safely without your instructor needing to step in verbally or on dual controls.</p><p>See how the full 40 minutes runs in our <a href="${withRoot('test-day.html')}">Practical Test Day Guide</a>.</p>`,
         active: true
       },
       'test-routes.html': {
         id: 'page-test-routes',
         heading: 'Focus on Road Signs & Markings — Not Memorising Turns',
-        body: '<p>DVSA test routes in Peebles and Galashiels change regularly and include 20 minutes of independent sat-nav or sign-following driving. Reading speed-limit repeater signs, lane arrows, and giveaway lines early prepares you for any route.</p><p>Check what happens from arrival to debrief in our <a href="test-day.html">Practical Test Day Guide</a>.</p>',
+        body: `<p>DVSA test routes in Peebles and Galashiels change regularly and include 20 minutes of independent sat-nav or sign-following driving. Reading speed-limit repeater signs, lane arrows, and giveaway lines early prepares you for any route.</p><p>Check what happens from arrival to debrief in our <a href="${withRoot('test-day.html')}">Practical Test Day Guide</a>.</p>`,
         active: true
       },
       'resources.html': {
         id: 'page-resources',
         heading: 'Combine Hazard Perception Practice with Real On-Road Commentary',
-        body: '<p>Speaking aloud what you see in the distance &mdash; oncoming bends, parked cars, cyclists, or changing speed limits &mdash; trains your eyes to scan early and prevents late braking on rural Borders roads.</p><p>Test your vehicle safety knowledge in our <a href="show-me-tell-me.html">Show Me, Tell Me Trainer</a>.</p>',
+        body: `<p>Speaking aloud what you see in the distance &mdash; oncoming bends, parked cars, cyclists, or changing speed limits &mdash; trains your eyes to scan early and prevents late braking on rural Borders roads.</p><p>Test your vehicle safety knowledge in our <a href="${withRoot('show-me-tell-me.html')}">Show Me, Tell Me Trainer</a>.</p>`,
         active: true
       },
       'reviews.html': {
@@ -941,7 +1150,7 @@
     let tipConfig = DEFAULT_PAGE_TIPS[currentPage] || {
       id: 'page-' + currentPage.replace(/[^a-zA-Z0-9_-]/g, '_'),
       heading: 'Build Calm, Independent Driving Habits Before Test Day',
-      body: '<p>Safe driving comes down to early observation, controlled speed on approach to hazards, and clear mirror-signal routines. Practise your vehicle safety checks anytime in our <a href="show-me-tell-me.html">Show Me, Tell Me Trainer</a>.</p>',
+      body: `<p>Safe driving comes down to early observation, controlled speed on approach to hazards, and clear mirror-signal routines. Practise your vehicle safety checks anytime in our <a href="${withRoot('show-me-tell-me.html')}">Show Me, Tell Me Trainer</a>.</p>`,
       active: true
     };
 
@@ -963,6 +1172,9 @@
         id: pickedPageTip.id || tipConfig.id,
         heading: pickedPageTip.title || pickedPageTip.heading || tipConfig.heading,
         body: pickedPageTip.body || tipConfig.body,
+        ab_enabled: Boolean(pickedPageTip.ab_enabled),
+        title_b: pickedPageTip.title_b || '',
+        body_b: pickedPageTip.body_b || '',
         active: pickedPageTip.active !== false
       });
     } else if (window.PDS_TIP_HELPERS.getManagedTipPool('page', currentPage).length > 0) {
@@ -972,152 +1184,50 @@
 
     if (tipConfig && tipConfig.active !== false) {
       const tipId = tipConfig.id || ('page-' + currentPage);
-      const formattedBody = formatTipBodyHtml(tipConfig.body);
+      const cardMarkup = window.PDS_TIP_HELPERS.renderTipCardHtml({
+        id: tipId,
+        heading: tipConfig.heading || tipConfig.title || '',
+        body: tipConfig.body,
+        page: currentPage,
+        scope: 'page',
+        bodyIdPrefix: 'footer-tip-body-',
+        managed: tipConfig
+      });
 
-      const tipPanelHTML = `
-      <section class="section" style="padding-top: 0;">
-        <div class="container">
-          <aside class="instructor-tip-panel" id="instructor-tip-panel" data-tip-id="${escapeHtml(tipId)}" data-tip-page="${escapeHtml(currentPage)}" aria-label="Instructor Tip">
-            <div class="instructor-tip-card">
-              <button type="button" class="instructor-tip-header-btn" aria-expanded="false" aria-controls="footer-tip-body-${escapeHtml(tipId)}">
-                <span class="instructor-tip-title-group">
-                  <img src="images/pds-emblem.webp" alt="" class="instructor-tip-emblem" width="240" height="240" aria-hidden="true">
-                  <span class="instructor-tip-kicker">Instructor Tip</span>
-                  <strong class="instructor-tip-heading">${escapeHtml(tipConfig.heading || tipConfig.title || '')}</strong>
-                </span>
-                <span class="instructor-tip-toggle-pill" aria-hidden="true">
-                  <span class="instructor-tip-sign">+</span>
-                  <span class="instructor-tip-toggle-text">Show Tip</span>
-                </span>
-              </button>
-              <div class="instructor-tip-body" id="footer-tip-body-${escapeHtml(tipId)}" hidden>
-                <div class="instructor-tip-copy">
-                  ${formattedBody}
-                </div>
-                <div class="instructor-tip-feedback" role="group" aria-label="Was this instructor tip helpful?">
-                  <span class="instructor-tip-prompt">Was this tip helpful?</span>
-                  <div class="instructor-tip-vote-btns">
-                    <button type="button" class="tip-vote-btn" data-tip-vote="good" aria-pressed="false">
-                      <span aria-hidden="true">&#128077;</span> Helpful <span class="tip-vote-count" data-count-for="good"></span>
-                    </button>
-                    <button type="button" class="tip-vote-btn" data-tip-vote="bad" aria-pressed="false">
-                      <span aria-hidden="true">&#128078;</span> Not Helpful <span class="tip-vote-count" data-count-for="bad"></span>
-                    </button>
-                  </div>
-                  <span class="instructor-tip-thanks" aria-live="polite" hidden>Thanks for your feedback!</span>
-                </div>
-              </div>
-            </div>
-          </aside>
-        </div>
-      </section>`;
+      mainEl.insertAdjacentHTML('beforeend', `
+        <section class="section" style="padding-top: 0;">
+          <div class="container">
+            ${cardMarkup}
+          </div>
+        </section>`);
 
-      mainEl.insertAdjacentHTML('beforeend', tipPanelHTML);
-
-      const panelEl = document.getElementById('instructor-tip-panel');
-      const toggleBtn = panelEl.querySelector('.instructor-tip-header-btn');
-      const bodyEl = panelEl.querySelector('.instructor-tip-body');
-      const signEl = panelEl.querySelector('.instructor-tip-sign');
-      const labelEl = panelEl.querySelector('.instructor-tip-toggle-text');
-      const goodBtn = panelEl.querySelector('[data-tip-vote="good"]');
-      const badBtn = panelEl.querySelector('[data-tip-vote="bad"]');
-      const goodCountEl = panelEl.querySelector('[data-count-for="good"]');
-      const badCountEl = panelEl.querySelector('[data-count-for="bad"]');
-      const thanksEl = panelEl.querySelector('.instructor-tip-thanks');
-
-      function refreshPageTipVoteUI() {
-        const activeTipId = panelEl.getAttribute('data-tip-id') || tipId;
-        const votes = window.PDS_TIP_HELPERS.getVoteState();
-        const currentVote = votes[activeTipId] || null;
-        const isGood = currentVote === 'good';
-        const isBad = currentVote === 'bad';
-        const counts = window.PDS_TIP_HELPERS.getTipVoteCounts(activeTipId);
-
-        goodBtn.setAttribute('aria-pressed', isGood ? 'true' : 'false');
-        badBtn.setAttribute('aria-pressed', isBad ? 'true' : 'false');
-        thanksEl.hidden = !(isGood || isBad);
-
-        if (goodCountEl) goodCountEl.textContent = counts.good > 0 ? `(${counts.good})` : '';
-        if (badCountEl) badCountEl.textContent = counts.bad > 0 ? `(${counts.bad})` : '';
+      const footerSection = mainEl.lastElementChild;
+      const panelEl = footerSection ? footerSection.querySelector('.instructor-tip-wrap') : null;
+      if (panelEl) {
+        panelEl.id = 'instructor-tip-panel';
+        window.PDS_TIP_HELPERS.bindTipContainer(footerSection);
       }
 
-      refreshPageTipVoteUI();
-      window.addEventListener('pds:votes-updated', refreshPageTipVoteUI);
       window.addEventListener('pds:managed-tips-updated', function () {
+        if (!panelEl) return;
         const updated = window.PDS_TIP_HELPERS.pickManagedTip('page', currentPage, tipConfig);
         if (!updated) {
-          panelEl.closest('section').hidden = true;
+          footerSection.hidden = true;
           return;
         }
-        panelEl.closest('section').hidden = false;
+        footerSection.hidden = false;
+        const variant = window.PDS_TIP_HELPERS.resolveTipVariant(updated);
+        const useB = variant === 'B' && updated.title_b && updated.body_b;
         panelEl.setAttribute('data-tip-id', updated.id);
-        const hEl = panelEl.querySelector('.instructor-tip-heading');
-        const cEl = panelEl.querySelector('.instructor-tip-copy');
-        if (hEl) hEl.textContent = updated.title || updated.heading || '';
-        if (cEl) cEl.innerHTML = formatTipBodyHtml(updated.body);
-        refreshPageTipVoteUI();
-      });
-
-      toggleBtn.addEventListener('click', function () {
-        const activeTipId = panelEl.getAttribute('data-tip-id') || tipId;
-        const willOpen = bodyEl.hidden;
-        bodyEl.hidden = !willOpen;
-        toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-        signEl.textContent = willOpen ? '−' : '+';
-        labelEl.textContent = willOpen ? 'Hide Tip' : 'Show Tip';
-
-        if (willOpen) {
-          let openedSet = [];
-          try {
-            openedSet = JSON.parse(sessionStorage.getItem(OPEN_SESSION_KEY) || '[]');
-          } catch (e) {
-            openedSet = [];
-          }
-          if (!openedSet.includes(activeTipId)) {
-            openedSet.push(activeTipId);
-            try {
-              sessionStorage.setItem(OPEN_SESSION_KEY, JSON.stringify(openedSet));
-            } catch (e) { }
-            window.PDS_TIP_HELPERS.sendTipBeacon({
-              category: 'instructor_tip',
-              event: 'open',
-              scope: 'page',
-              tip_id: activeTipId,
-              page: currentPage
-            });
-          }
+        panelEl.setAttribute('data-tip-variant', variant);
+        const labelEl = panelEl.querySelector('.instructor-tip-label');
+        const cEl = panelEl.querySelector('.instructor-tip-text');
+        if (labelEl) {
+          labelEl.innerHTML = `<span class="instructor-tip-badge">Instructor Tip</span> ${escapeHtml(useB ? updated.title_b : (updated.title || updated.heading || ''))}`;
         }
+        if (cEl) cEl.innerHTML = formatTipBodyHtml(useB ? updated.body_b : updated.body);
+        window.PDS_TIP_HELPERS.syncTipContainerUI(footerSection);
       });
-
-      function handleVoteClick(clickedVote) {
-        const activeTipId = panelEl.getAttribute('data-tip-id') || tipId;
-        const state = window.PDS_TIP_HELPERS.getVoteState();
-        const prevVote = state[activeTipId] || 'neutral';
-        let nextVote = clickedVote;
-
-        if (prevVote === clickedVote) {
-          nextVote = 'neutral';
-          delete state[activeTipId];
-        } else {
-          state[activeTipId] = nextVote;
-        }
-
-        window.PDS_TIP_HELPERS.setVoteState(state);
-
-        window.PDS_TIP_HELPERS.sendTipBeacon({
-          category: 'instructor_tip',
-          event: nextVote === 'neutral' ? 'unvote' : 'vote',
-          scope: 'page',
-          tip_id: activeTipId,
-          page: currentPage,
-          rating: nextVote,
-          prev: prevVote
-        });
-        refreshPageTipVoteUI();
-      }
-
-      goodBtn.addEventListener('click', function () { handleVoteClick('good'); });
-      badBtn.addEventListener('click', function () { handleVoteClick('bad'); });
     }
   }
 })();

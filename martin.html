@@ -15,7 +15,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/theme-loader.js"></script>
+<!-- External Booking Provider SDK (Calendly) — swap script/stylesheet if migrating platforms -->
   <link href="https://assets.calendly.com/assets/external/widget.css" rel="stylesheet">
   <script src="https://assets.calendly.com/assets/external/widget.js" type="text/javascript" async></script>
 </head>
@@ -56,13 +57,13 @@
             </ul>
 
             <!-- Unified Online Scheduling Card -->
-            <div class="calendly-booking-box">
+            <div class="online-booking-box">
               <div class="calendly-booking-header">
-                <div class="calendly-booking-heading">
+                <div class="online-booking-heading">
                   <span class="eyebrow">Instant Diary</span>
                   <h3>Online Scheduling</h3>
                 </div>
-                <div class="calendly-duration-badge" id="durationPricePreview" aria-live="polite">
+                <div class="online-booking-duration-badge" id="durationPricePreview" aria-live="polite">
                   1 hour &bull; <span>&pound;45</span>
                 </div>
               </div>
@@ -97,9 +98,9 @@
                 </div>
               </div>
 
-              <div class="calendly-booking-actions">
+              <div class="online-booking-actions">
                 <a href="https://calendly.com/tweedvalleycarservices/automatic_lessons/?duration=60&amp;background_color=F9F8F3&amp;text_color=4A3B32&amp;primary_color=5A725A&amp;hide_gdpr_banner=1"
-                   id="bookMartinCalendlyBtn"
+                   id="bookMartinOnlineBtn"
                    class="btn btn-primary"
                    data-duration="60">
                   Book Online
@@ -146,8 +147,8 @@
   <script src="js/main.js"></script>
   <script>
     (function () {
-      const BASE_CALENDLY_URL = 'https://calendly.com/tweedvalleycarservices/automatic_lessons/';
-      const CALENDLY_BRAND_PARAMS = {
+      const BASE_BOOKING_URL = 'https://calendly.com/tweedvalleycarservices/automatic_lessons/';
+      const BOOKING_BRAND_PARAMS = {
         background_color: 'F9F8F3',   // Warm cream site background
         text_color: '2E261F',         // Brand earth brown
         primary_color: 'C84B27',      // Brand terracotta (buttons & active dates)
@@ -165,16 +166,16 @@
 
       const slider = document.getElementById('lessonDurationSlider');
       const ticks = document.querySelectorAll('.duration-tick');
-      const bookBtn = document.getElementById('bookMartinCalendlyBtn');
+      const bookBtn = document.getElementById('bookMartinOnlineBtn');
       const pricePreview = document.getElementById('durationPricePreview');
 
       let currentStep = DURATION_STEPS[0];
 
-      function buildCalendlyUrl(minutes) {
+      function buildBookingUrl(minutes) {
         const params = new URLSearchParams(Object.assign({
           duration: String(minutes)
-        }, CALENDLY_BRAND_PARAMS));
-        return BASE_CALENDLY_URL + '?' + params.toString();
+        }, BOOKING_BRAND_PARAMS));
+        return BASE_BOOKING_URL + '?' + params.toString();
       }
 
       function getHourlyRate() {
@@ -188,9 +189,9 @@
         return Number.isInteger(amount) ? '£' + amount : '£' + amount.toFixed(2);
       }
 
-      function trackCalendlyClick(stepObj) {
+      function trackOnlineBookingClick(stepObj) {
         const payload = JSON.stringify({
-          category: 'calendly_booking',
+          category: 'online_booking',
           event: 'click',
           instructor: 'martin',
           page: 'martin.html',
@@ -227,7 +228,7 @@
           tick.classList.toggle('is-active', Number(tick.getAttribute('data-step')) === idx);
         });
 
-        const targetUrl = buildCalendlyUrl(currentStep.minutes);
+        const targetUrl = buildBookingUrl(currentStep.minutes);
         const estCost = (currentStep.minutes / 60) * getHourlyRate();
 
         if (bookBtn) {
@@ -253,7 +254,15 @@
 
       if (bookBtn) {
         bookBtn.addEventListener('click', function (e) {
-          trackCalendlyClick(currentStep);
+          trackOnlineBookingClick(currentStep);
+
+          // ==================================================================
+          // Third-Party Booking Provider Modal Hook (Currently: Calendly)
+          // `window.Calendly` is injected by the external widget.js script in
+          // <head>. If migrating to another booking provider, replace this
+          // block with the new provider's modal trigger or allow normal link
+          // navigation to `bookBtn.href`.
+          // ==================================================================
           if (window.Calendly && typeof window.Calendly.initPopupWidget === 'function') {
             e.preventDefault();
             window.Calendly.initPopupWidget({ url: bookBtn.href });

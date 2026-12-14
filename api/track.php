@@ -4,9 +4,9 @@
 // ==========================================================================
 // CONTENTS & SECTIONS:
 //   1. Storage Bootstrap, JSON Headers & Request Validation
-//   2. Input Sanitisers (pds_clean_key)
-//   3. Instructor Tip Telemetry (open, vote, unvote -> votes.json + public-votes.json)
-//   4. Lead, Offer & Interactive Funnel Telemetry (site-metrics.json & offer-metrics.json)
+//   2. Input Sanitisers (pds_clean_key & pds_clean_variant)
+//   3. Instructor Tip Telemetry (open, vote, unvote + A/B variant -> tips-metrics.json + public-votes.json)
+//   4. Lead, Offer & Interactive Funnel Telemetry (site-metrics.json & offers-metrics.json)
 // ==========================================================================
 
 declare(strict_types=1);
@@ -50,12 +50,18 @@ function pds_clean_key(string $val, int $maxLen = 64): string
     return substr((string)$clean, 0, $maxLen);
 }
 
+function pds_clean_variant(mixed $val): string
+{
+    $v = strtoupper(trim((string)$val));
+    return in_array($v, ['A', 'B'], true) ? $v : 'A';
+}
+
 $category = pds_clean_key((string)($data['category'] ?? ''), 32);
 $event    = pds_clean_key((string)($data['event'] ?? ''), 32);
 $page     = pds_clean_key((string)($data['page'] ?? 'unknown'), 64);
 
 // --------------------------------------------------------------------------
-// 3. Instructor Tip Open / Vote / Unvote Handling
+// 3. Instructor Tip Open / Vote / Unvote Handling (with A/B Variant Support)
 // --------------------------------------------------------------------------
 if ($category === 'instructor_tip') {
     $allowedTipEvents = ['open', 'vote', 'unvote'];
@@ -72,6 +78,8 @@ if ($category === 'instructor_tip') {
         exit;
     }
 
+    $variant = pds_clean_variant($data['variant'] ?? 'A');
+
     $lockFp = fopen(PDS_PRIVATE_DATA_DIR . '/.votes.lock', 'c');
     if ($lockFp) {
         flock($lockFp, LOCK_EX);
@@ -81,15 +89,53 @@ if ($category === 'instructor_tip') {
     $votes       = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
 
     if (!isset($votes[$tipId]) || !is_array($votes[$tipId])) {
-        $votes[$tipId] = ['good' => 0, 'bad' => 0];
+        $votes[$tipId] = ['opens' => 0, 'good' => 0, 'bad' => 0];
+    }
+
+    // Backfill legacy opens from site-metrics.json into tips-metrics.json if needed
+    $legacySiteOpens = max(
+        (int)($siteMetrics['instructor_tip']['opens'][$tipId] ?? 0),
+        (int)($siteMetrics['instructor_tips']['by_tip'][$tipId]['opens'] ?? 0)
+    );
+    $baseOpens = max((int)($votes[$tipId]['opens'] ?? 0), $legacySiteOpens);
+    $votes[$tipId]['opens'] = $baseOpens;
+    $votes[$tipId]['good']  = max(0, (int)($votes[$tipId]['good'] ?? 0));
+    $votes[$tipId]['bad']   = max(0, (int)($votes[$tipId]['bad'] ?? 0));
+
+    // Initialise variant buckets; attribute any pre-A/B historical totals to Variant A
+    if (!isset($votes[$tipId]['variants']) || !is_array($votes[$tipId]['variants'])) {
+        $votes[$tipId]['variants'] = [
+            'A' => [
+                'opens' => $votes[$tipId]['opens'],
+                'good'  => $votes[$tipId]['good'],
+                'bad'   => $votes[$tipId]['bad'],
+            ],
+            'B' => [
+                'opens' => 0,
+                'good'  => 0,
+                'bad'   => 0,
+            ],
+        ];
+    } else {
+        foreach (['A', 'B'] as $vk) {
+            if (!isset($votes[$tipId]['variants'][$vk]) || !is_array($votes[$tipId]['variants'][$vk])) {
+                $votes[$tipId]['variants'][$vk] = ['opens' => 0, 'good' => 0, 'bad' => 0];
+            } else {
+                $votes[$tipId]['variants'][$vk]['opens'] = max(0, (int)($votes[$tipId]['variants'][$vk]['opens'] ?? 0));
+                $votes[$tipId]['variants'][$vk]['good']  = max(0, (int)($votes[$tipId]['variants'][$vk]['good'] ?? 0));
+                $votes[$tipId]['variants'][$vk]['bad']   = max(0, (int)($votes[$tipId]['variants'][$vk]['bad'] ?? 0));
+            }
+        }
     }
 
     if ($event === 'open') {
-        // Preserve any legacy open count from older instructor_tips.by_tip schema
-        $legacyOpens = (int)($siteMetrics['instructor_tips']['by_tip'][$tipId]['opens'] ?? 0);
-        $currentOpens = max((int)($siteMetrics['instructor_tip']['opens'][$tipId] ?? 0), $legacyOpens);
-        $siteMetrics['instructor_tip']['opens'][$tipId] = $currentOpens + 1;
+        $nextTotalOpens = $baseOpens + 1;
+        $siteMetrics['instructor_tip']['opens'][$tipId] = $nextTotalOpens;
+        $votes[$tipId]['opens'] = $nextTotalOpens;
+        $votes[$tipId]['variants'][$variant]['opens']++;
+
         pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
+        pds_write_json_atomic(PDS_PRIVATE_VOTES_FILE, $votes);
     } else {
         $rating = pds_clean_key((string)($data['rating'] ?? 'neutral'), 16);
         $prev   = pds_clean_key((string)($data['prev'] ?? 'neutral'), 16);
@@ -107,12 +153,14 @@ if ($category === 'instructor_tip') {
 
         // Decrement previous vote if user changed or toggled off ("unvote")
         if (($prev === 'good' || $prev === 'bad') && $prev !== $rating) {
-            $votes[$tipId][$prev] = max(0, (int)($votes[$tipId][$prev] ?? 0) - 1);
+            $votes[$tipId][$prev] = max(0, (int)$votes[$tipId][$prev] - 1);
+            $votes[$tipId]['variants'][$variant][$prev] = max(0, (int)$votes[$tipId]['variants'][$variant][$prev] - 1);
         }
 
         // Increment new vote if rating is good or bad
         if (($rating === 'good' || $rating === 'bad') && $rating !== $prev) {
-            $votes[$tipId][$rating] = max(0, (int)($votes[$tipId][$rating] ?? 0)) + 1;
+            $votes[$tipId][$rating] = max(0, (int)$votes[$tipId][$rating]) + 1;
+            $votes[$tipId]['variants'][$variant][$rating] = max(0, (int)$votes[$tipId]['variants'][$variant][$rating]) + 1;
         }
 
         pds_write_json_atomic(PDS_PRIVATE_VOTES_FILE, $votes);
@@ -125,9 +173,13 @@ if ($category === 'instructor_tip') {
     }
 
     echo json_encode([
-        'ok'     => true,
-        'tip_id' => $tipId,
-        'counts' => $votes[$tipId],
+        'ok'      => true,
+        'tip_id'  => $tipId,
+        'variant' => $variant,
+        'counts'  => [
+            'good' => (int)$votes[$tipId]['good'],
+            'bad'  => (int)$votes[$tipId]['bad'],
+        ],
     ]);
     exit;
 }
@@ -135,7 +187,7 @@ if ($category === 'instructor_tip') {
 // --------------------------------------------------------------------------
 // 4. General Lead, Offer & Funnel Telemetry
 // --------------------------------------------------------------------------
-$allowedCategories = ['lead', 'mock_funnel', 'readiness_funnel', 'offer'];
+$allowedCategories = ['lead', 'mock_funnel', 'readiness_funnel', 'offer', 'online_booking'];
 if (!in_array($category, $allowedCategories, true)) {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Unsupported category']);
@@ -155,6 +207,17 @@ if ($category === 'offer') {
     $offerMetrics = pds_read_json(PDS_PRIVATE_OFFER_METRICS_FILE, []);
     $offerMetrics[$offerId][$event] = (int)($offerMetrics[$offerId][$event] ?? 0) + 1;
     pds_write_json_atomic(PDS_PRIVATE_OFFER_METRICS_FILE, $offerMetrics);
+} elseif ($category === 'online_booking') {
+    $durationKey = pds_clean_key((string)($data['duration'] ?? '60'), 16);
+    $todayKey    = gmdate('Y-m-d');
+    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
+
+    $siteMetrics['online_booking']['total']                      = (int)($siteMetrics['online_booking']['total'] ?? 0) + 1;
+    $siteMetrics['online_booking']['by_duration'][$durationKey]  = (int)($siteMetrics['online_booking']['by_duration'][$durationKey] ?? 0) + 1;
+    $siteMetrics['online_booking']['by_instructor'][$instructor] = (int)($siteMetrics['online_booking']['by_instructor'][$instructor] ?? 0) + 1;
+    $siteMetrics['online_booking']['daily'][$todayKey]           = (int)($siteMetrics['online_booking']['daily'][$todayKey] ?? 0) + 1;
+
+    pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
 } else {
     $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
     if ($category === 'lead') {

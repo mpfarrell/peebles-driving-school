@@ -1,0 +1,128 @@
+/* ==========================================================================
+   css/pages/resources/show-me-tell-me.css — DVSA Show Me, Tell Me Revision Deck
+   ========================================================================== */
+
+/* 1. Filter Toolbar & Progress Row */
+.smtm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 1rem;
+  width: 100%;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.smtm-filters,
+.smtm-sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.smtm-progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  width: 100%;
+}
+
+.smtm-status-text {
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--text-muted);
+}
+
+/* 2. Question Cards & "Mark Confident" Pill Toggle */
+#smtmGrid > .card {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#smtmGrid > .card.smtm-card-mastered {
+  border-color: var(--brand-secondary);
+}
+
+.smtm-master-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  padding: 0.28rem 0.85rem;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+  background-color: var(--bg-tint);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.smtm-master-btn:hover {
+  border-color: var(--brand-secondary);
+  background-color: var(--brand-secondary-tint);
+  transform: translateY(-1px);
+}
+
+.smtm-master-btn.is-mastered,
+.smtm-master-btn[aria-pressed="true"] {
+  background-color: var(--brand-secondary);
+  border-color: var(--brand-secondary);
+  color: var(--text-inverse);
+}
+
+/* 3. Revealable Model Answer & Embedded Instructor Tip */
+.smtm-answer-box {
+  width: 100%;
+  margin: 0.25rem 0 1.15rem;
+  padding: 1rem 1.1rem;
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--brand-secondary);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+}
+
+.smtm-answer-box[hidden] {
+  display: none;
+}
+
+/* 4. Bottom Coaching & Mock Test Callout */
+.mock-pitch-card {
+  margin-top: 2.25rem;
+  border-left: 5px solid var(--brand-accent);
+}
+
+.mock-pitch-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 1.75rem;
+  width: 100%;
+}
+
+.mock-pitch-copy {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+
+.mock-pitch-copy p {
+  margin-bottom: 0;
+  color: var(--text-muted);
+}
+
+.mock-pitch-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}

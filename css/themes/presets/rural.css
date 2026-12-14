@@ -1,0 +1,38 @@
+/* ==========================================================================
+   css/themes/presets/rural.css — Rural Tweed Valley (Immutable Preset)
+   ========================================================================== */
+:root {
+  --bg-page: #F6F5F0;
+  --bg-surface: #FCFBF8;
+  --bg-tint: #ECE9DF;
+  --card-bg-start: #FCFBF8;
+  --card-bg-end: #F4F1E8;
+  --card-gradient-angle: 165deg;
+  --card-bg: linear-gradient(var(--card-gradient-angle), var(--card-bg-start) 0%, var(--card-bg-end) 100%);
+
+  --brand-primary: #2F3E2E;
+  --brand-primary-dark: #1E291D;
+  --brand-secondary: #5B7553;
+  --brand-secondary-dark: #41573B;
+  --brand-secondary-tint: #E5ECE2;
+  --brand-accent: #9E4760;
+  --brand-accent-dark: #7D3449;
+
+  --hero-overlay: linear-gradient(90deg, rgba(30, 41, 29, 0.88) 0%, rgba(30, 41, 29, 0.68) 55%, rgba(30, 41, 29, 0.38) 100%);
+  --surface-glass: rgba(30, 41, 29, 0.74);
+  --surface-glass-hover: rgba(30, 41, 29, 0.90);
+  --star-color: #FBBF24;
+
+  --text-main: #252E24;
+  --text-muted: #545E52;
+  --text-inverse: #FFFFFF;
+  --border-subtle: #DCD7C8;
+  --font-size-base: 1.05rem;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --accent-border-width: 4px;
+  --shadow-sm: 0 2px 8px rgba(47, 62, 46, 0.06);
+  --shadow-md: 0 8px 24px rgba(47, 62, 46, 0.10);
+}

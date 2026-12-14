@@ -1,0 +1,279 @@
+/* ==========================================================================
+   css/pages/instructors.css — Instructor Bio Layout & Online Booking Selector
+   ========================================================================== */
+
+/* 1. Profile Two-Column Grid */
+.profile-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2.25rem;
+  align-items: start;
+}
+
+@media (min-width: 820px) {
+  .profile-grid {
+    grid-template-columns: 320px 1fr;
+  }
+}
+
+/* 2. Instructor Headshot Frame & Credential Badges */
+.headshot-frame,
+.profile-photo-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.85rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.headshot-frame img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  object-position: center 15%;
+  border-radius: var(--radius-sm);
+}
+
+.profile-photo-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-tint);
+}
+
+.profile-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+}
+
+.credential-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.badge {
+  background-color: var(--brand-secondary-tint);
+  color: var(--brand-secondary-dark);
+  font-size: 0.82rem;
+  font-weight: 800;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+}
+
+/* 3. Nested Callout Boxes (Online Booking, Published Author & Direct Contact) */
+.online-booking-box,
+.calendly-booking-box,
+.direct-contact-box {
+  width: 100%;
+  background-color: var(--bg-tint);
+  border: 1.5px solid var(--border-subtle);
+  border-left: 4px solid var(--brand-secondary);
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.35rem;
+}
+
+.online-booking-box,
+.calendly-booking-box {
+  margin-top: 1.25rem;
+}
+
+.online-booking-header,
+.calendly-booking-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.online-booking-heading h3,
+.calendly-booking-heading h3 {
+  margin: 0;
+}
+
+.online-booking-actions,
+.calendly-booking-actions {
+  margin-top: 1.15rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* 4. Online Booking Duration Slider & Ticks */
+.online-booking-wrapper,
+.calendly-wrapper {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.online-booking-duration-bar,
+.calendly-duration-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.75rem;
+  padding: 1.15rem 1.35rem;
+  background-color: var(--bg-tint);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.online-booking-duration-info,
+.calendly-duration-info {
+  flex: 1 1 250px;
+}
+
+.online-booking-duration-label,
+.calendly-duration-label {
+  display: block;
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--brand-primary);
+  margin-bottom: 0.25rem;
+}
+
+.online-booking-duration-meta,
+.calendly-duration-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.online-booking-duration-badge,
+.calendly-duration-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--brand-secondary);
+  color: var(--text-inverse);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.duration-slider-wrap {
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+.duration-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--border-subtle);
+  outline: none;
+  cursor: pointer;
+}
+
+.duration-range:focus-visible {
+  outline: 3px solid var(--brand-accent);
+  outline-offset: 4px;
+}
+
+.duration-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--brand-secondary);
+  border: 3px solid var(--bg-surface);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.duration-range::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+  background: var(--brand-secondary-dark);
+}
+
+.duration-range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--brand-secondary);
+  border: 3px solid var(--bg-surface);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.duration-range::-moz-range-thumb:hover {
+  transform: scale(1.1);
+  background: var(--brand-secondary-dark);
+}
+
+.duration-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.45rem;
+  gap: 0.5rem;
+}
+
+.duration-tick {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0.15rem 0.35rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.duration-tick:hover {
+  color: var(--brand-primary);
+}
+
+.duration-tick.is-active {
+  color: var(--brand-secondary-dark);
+  font-weight: 800;
+  background-color: var(--brand-secondary-tint);
+}
+
+.duration-tick small {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* 5. Direct Contact Typography */
+.contact-role {
+  margin: 0 0 0.35rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.phone-number-display {
+  margin: 0 0 1rem;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.phone-number-display a {
+  color: var(--brand-primary);
+}
+
+.phone-number-display a:hover {
+  color: var(--brand-accent);
+}
