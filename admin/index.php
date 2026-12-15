@@ -1027,10 +1027,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             $activeTab = 'reviews';
             $origRevId = trim((string)($_POST['orig_review_id'] ?? ''));
             $author    = trim((string)($_POST['author'] ?? ''));
-            $date      = trim((string)($_POST['date'] ?? date('F Y')));
             $category  = trim((string)($_POST['category'] ?? 'Automatic'));
+            if ($category === '') {
+                $category = 'Peebles Driving School';
+            }
             $stars     = max(1, min(5, (int)($_POST['stars'] ?? 5)));
             $text      = str_replace("\r\n", "\n", trim((string)($_POST['text'] ?? '')));
+            $validMonths = [
+                'January',
+                'February',
+                'March',
+                'April',
+                'May',
+                'June',
+                'July',
+                'August',
+                'September',
+                'October',
+                'November',
+                'December'
+            ];
+            $dateRaw = trim((string)($_POST['date'] ?? ''));
+            if (
+                preg_match('/^([A-Za-z]+)\s+(\d{4})$/', $dateRaw, $m)
+                && in_array(ucfirst(strtolower($m[1])), $validMonths, true)
+                && (int)$m[2] >= 2026
+                && (int)$m[2] <= 2040
+            ) {
+                $date = ucfirst(strtolower($m[1])) . ' ' . (int)$m[2];
+            } else {
+                $date = date('F Y');
+            }
 
             if ($author === '' || $text === '') {
                 $flashError = 'Pupil / Reviewer Name and Review Text are required.';
@@ -1526,35 +1553,96 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                 placeholder="e.g. Sarah M.">
                         </div>
 
+                        <?php
+                        $hasExistingRevDate = !empty($formRev['date']);
+                        $rawRevDate = trim((string)($formRev['date'] ?? date('F Y')));
+                        $revMonths = [
+                            'January',
+                            'February',
+                            'March',
+                            'April',
+                            'May',
+                            'June',
+                            'July',
+                            'August',
+                            'September',
+                            'October',
+                            'November',
+                            'December'
+                        ];
+                        $selectedRevMonth = date('F');
+                        $selectedRevYear  = (int)date('Y');
+                        if ($hasExistingRevDate && preg_match('/^([A-Za-z]+)\s+(\d{4})$/', $rawRevDate, $dateMatches)) {
+                            $matchedMonth = ucfirst(strtolower($dateMatches[1]));
+                            if (in_array($matchedMonth, $revMonths, true)) {
+                                $selectedRevMonth = $matchedMonth;
+                            }
+                            $selectedRevYear = (int)$dateMatches[2];
+                        }
+                        $minRevYear = min(2026, $selectedRevYear);
+                        $maxRevYear = max(2040, $selectedRevYear);
+                        ?>
                         <div class="form-group">
                             <div class="admin-label-row">
-                                <label for="rev_date">Month &amp; Year *</label>
+                                <label for="rev_date_month">Month &amp; Year *</label>
                                 <span class="admin-tip-badge" tabindex="0" data-tip="Month and year the review was left on Google (e.g. December 2026).">?</span>
                             </div>
-                            <input type="text" id="rev_date" name="date" class="form-control" required
-                                value="<?= htmlspecialchars((string)($formRev['date'] ?? date('F Y')), ENT_QUOTES, 'UTF-8') ?>"
-                                placeholder="e.g. December 2026">
+                            <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:0.6rem;">
+                                <select id="rev_date_month" name="date_month" class="form-control" aria-label="Review Month" required>
+                                    <?php foreach ($revMonths as $mName): ?>
+                                        <option value="<?= htmlspecialchars($mName, ENT_QUOTES, 'UTF-8') ?>" <?= $mName === $selectedRevMonth ? ' selected' : '' ?>>
+                                            <?= htmlspecialchars($mName, ENT_QUOTES, 'UTF-8') ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <select id="rev_date_year" name="date_year" class="form-control" aria-label="Review Year" required>
+                                    <?php for ($y = $maxRevYear; $y >= $minRevYear; $y--): ?>
+                                        <option value="<?= $y ?>" <?= $y === $selectedRevYear ? ' selected' : '' ?>>
+                                            <?= $y ?>
+                                        </option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                            <input type="hidden" id="rev_date" name="date"
+                                value="<?= htmlspecialchars($selectedRevMonth . ' ' . $selectedRevYear, ENT_QUOTES, 'UTF-8') ?>">
                         </div>
                     </div>
 
                     <div class="grid-2">
+                        <?php
+                        $revCategoryPresets = [
+                            'Automatic',
+                            'Manual',
+                            'Pass Plus',
+                            'Mock Test',
+                            'Practice Makes Perfect Book',
+                            'Refresher',
+                            'Motorway / Dual Carriageway',
+                        ];
+                        $currentRevCategory = trim((string)($formRev['category'] ?? 'Automatic'));
+                        $isPresetCategory = in_array($currentRevCategory, $revCategoryPresets, true);
+                        ?>
                         <div class="form-group">
                             <div class="admin-label-row">
-                                <label for="rev_category">Course / Category Tag</label>
-                                <span class="admin-tip-badge" tabindex="0" data-tip="Eyebrow pill shown at the top-left of the review card (choose a preset or type your own).">?</span>
+                                <label for="rev_category_select">Course / Category Tag</label>
+                                <span class="admin-tip-badge" tabindex="0" data-tip="Eyebrow pill shown at the top-left of the review card (choose a preset or enter a custom tag).">?</span>
                             </div>
-                            <input type="text" id="rev_category" name="category" class="form-control" list="reviewCategoryPresets"
-                                value="<?= htmlspecialchars((string)($formRev['category'] ?? 'Automatic'), ENT_QUOTES, 'UTF-8') ?>"
-                                placeholder="Automatic, Manual, Pass Plus...">
-                            <datalist id="reviewCategoryPresets">
-                                <option value="Automatic">
-                                <option value="Manual">
-                                <option value="Pass Plus">
-                                <option value="Mock Test">
-                                <option value="Practice Makes Perfect Book">
-                                <option value="Refresher">
-                                <option value="Motorway / Dual Carriageway">
-                            </datalist>
+                            <select id="rev_category_select" class="form-control">
+                                <?php foreach ($revCategoryPresets as $preset): ?>
+                                    <option value="<?= htmlspecialchars($preset, ENT_QUOTES, 'UTF-8') ?>" <?= ($isPresetCategory && $currentRevCategory === $preset) ? ' selected' : '' ?>>
+                                        <?= htmlspecialchars($preset, ENT_QUOTES, 'UTF-8') ?>
+                                    </option>
+                                <?php endforeach; ?>
+                                <option value="__other__" <?= (!$isPresetCategory && $currentRevCategory !== '') ? ' selected' : '' ?>>
+                                    Other / Custom...
+                                </option>
+                            </select>
+                            <input type="text" id="rev_category_custom" class="form-control"
+                                style="margin-top:0.55rem;<?= (!$isPresetCategory && $currentRevCategory !== '') ? ' display:block;' : ' display:none;' ?>"
+                                value="<?= htmlspecialchars(!$isPresetCategory ? $currentRevCategory : '', ENT_QUOTES, 'UTF-8') ?>"
+                                placeholder="Enter custom category tag...">
+                            <input type="hidden" id="rev_category" name="category"
+                                value="<?= htmlspecialchars($currentRevCategory !== '' ? $currentRevCategory : 'Automatic', ENT_QUOTES, 'UTF-8') ?>">
                         </div>
 
                         <div class="form-group">
@@ -1673,6 +1761,45 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             </table>
         </div>
     </section>
+
+    <script>
+        (function() {
+            var monthSel = document.getElementById('rev_date_month');
+            var yearSel = document.getElementById('rev_date_year');
+            var hiddenDate = document.getElementById('rev_date');
+            if (monthSel && yearSel && hiddenDate) {
+                function syncReviewDate() {
+                    hiddenDate.value = monthSel.value + ' ' + yearSel.value;
+                    hiddenDate.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                monthSel.addEventListener('change', syncReviewDate);
+                yearSel.addEventListener('change', syncReviewDate);
+                syncReviewDate();
+            }
+
+            /* Generates a free text field when "Other / Custom" review category is selected to allow for ad-hoc review types */
+            var sel = document.getElementById('rev_category_select');
+            var customInput = document.getElementById('rev_category_custom');
+            var hiddenCat = document.getElementById('rev_category');
+            if (!sel || !customInput || !hiddenCat) return;
+
+            function syncCategory() {
+                var isOther = sel.value === '__other__';
+                customInput.style.setProperty('display', isOther ? 'block' : 'none', 'important');
+                hiddenCat.value = isOther ? customInput.value.trim() : sel.value;
+                hiddenCat.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+
+            sel.addEventListener('change', function() {
+                syncCategory();
+                if (sel.value === '__other__') {
+                    customInput.focus();
+                }
+            });
+            customInput.addEventListener('input', syncCategory);
+            syncCategory();
+        })();
+    </script>
 
 <?php elseif ($activeTab === 'theme'): ?>
     <?php
