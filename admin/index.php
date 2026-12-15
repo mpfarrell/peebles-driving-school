@@ -1101,7 +1101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
             }
         }
 
-        // 9. Reorder Individual Pupil Review Up / Down
+        // 9. Reorder Individual Pupil Review Up / Down / Bottom
         if ($postAction === 'move_review') {
             $activeTab = 'reviews';
             $revId = trim((string)($_POST['review_id'] ?? ''));
@@ -1110,14 +1110,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'admin
 
             foreach ($items as $idx => $item) {
                 if (($item['id'] ?? '') === $revId) {
-                    $swapIdx = ($dir === 'up') ? $idx - 1 : $idx + 1;
-                    if (isset($items[$swapIdx])) {
-                        $tmp = $items[$swapIdx];
-                        $items[$swapIdx] = $items[$idx];
+                    $moved = false;
+
+                    if ($dir === 'up' && $idx > 0) {
+                        $tmp = $items[$idx - 1];
+                        $items[$idx - 1] = $items[$idx];
                         $items[$idx] = $tmp;
+                        $moved = true;
+                    } elseif ($dir === 'down' && $idx < count($items) - 1) {
+                        $tmp = $items[$idx + 1];
+                        $items[$idx + 1] = $items[$idx];
+                        $items[$idx] = $tmp;
+                        $moved = true;
+                    } elseif ($dir === 'bottom' && $idx < count($items) - 1) {
+                        $targetItem = $items[$idx];
+                        array_splice($items, $idx, 1);
+                        $items[] = $targetItem;
+                        $moved = true;
+                    }
+
+                    if ($moved) {
                         $reviewsData['items'] = array_values($items);
                         if (pds_write_json_atomic(PDS_PRIVATE_REVIEWS_FILE, $reviewsData) && pds_publish_public_reviews($reviewsData)) {
-                            pds_redirect_with_flash('index.php?tab=reviews', 'Review order updated and published to <code>js/reviews.js</code>.');
+                            $flashMsg = ($dir === 'bottom')
+                                ? 'Review moved to the bottom and published to <code>js/reviews.js</code>.'
+                                : 'Review order updated and published to <code>js/reviews.js</code>.';
+                            pds_redirect_with_flash('index.php?tab=reviews', $flashMsg);
                         } else {
                             $flashError = 'Failed to update review order.';
                         }
@@ -2031,26 +2049,34 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                         ?>
                             <tr>
                                 <td style="white-space:nowrap;">
-                                    <div style="display:flex; gap:0.25rem; align-items:center;">
-                                        <strong>#<?= $idx + 1 ?></strong>
+                                    <div style="display:flex; gap:0.35rem; align-items:center;">
+                                        <strong style="min-width:1.65rem;">#<?= $idx + 1 ?></strong>
                                         <?php if ($idx > 0): ?>
-                                            <form method="post" style="margin:0;">
+                                            <form method="post" style="margin:0; display:inline-flex;">
                                                 <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
                                                 <input type="hidden" name="tab" value="reviews">
                                                 <input type="hidden" name="action" value="move_review">
                                                 <input type="hidden" name="review_id" value="<?= htmlspecialchars($rid, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="direction" value="up">
-                                                <button type="submit" class="btn btn-sm btn-secondary" title="Move up">&uarr;</button>
+                                                <button type="submit" class="pds-order-btn pds-order-up" title="Move up one position" aria-label="Move review up">&uarr;</button>
                                             </form>
                                         <?php endif; ?>
                                         <?php if ($idx < $totalRevItems - 1): ?>
-                                            <form method="post" style="margin:0;">
+                                            <form method="post" style="margin:0; display:inline-flex;">
                                                 <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
                                                 <input type="hidden" name="tab" value="reviews">
                                                 <input type="hidden" name="action" value="move_review">
                                                 <input type="hidden" name="review_id" value="<?= htmlspecialchars($rid, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="direction" value="down">
-                                                <button type="submit" class="btn btn-sm btn-secondary" title="Move down">&darr;</button>
+                                                <button type="submit" class="pds-order-btn pds-order-down" title="Move down one position" aria-label="Move review down">&darr;</button>
+                                            </form>
+                                            <form method="post" style="margin:0; display:inline-flex;">
+                                                <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+                                                <input type="hidden" name="tab" value="reviews">
+                                                <input type="hidden" name="action" value="move_review">
+                                                <input type="hidden" name="review_id" value="<?= htmlspecialchars($rid, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="direction" value="bottom">
+                                                <button type="submit" class="pds-order-btn pds-order-bottom" title="Move to bottom of list" aria-label="Move review to bottom">&#8675;</button>
                                             </form>
                                         <?php endif; ?>
                                     </div>
