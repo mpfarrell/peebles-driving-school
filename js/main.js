@@ -242,7 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
       manual: `${manualGreeting}, I'd like to enquire about manual driving lessons. I live in [Town/Village] and my general availability is...`,
       automatic: `${autoGreeting}, I'd like to enquire about automatic driving lessons. I live in [Town/Village] and my general availability is...`,
       switch: `${autoGreeting}, I've had some manual lessons previously and am interested in switching to automatic. I live in [Town/Village] and my availability is...`,
-      adi: `${adiGreeting}, I'd like to enquire about ADI / PDI driving instructor training (Part 1, 2, 3 or Standards Check). I'm based in [Town/Village] and my current stage is...`,
+      adi: `${adiGreeting}, I'd like to enquire about ADI / PDI driving instructor coaching (Part 3 or Standards Check). I'm based in [Town/Village] and my current stage is...`,
       mock: `Hi, I'd like to book a mock driving test ahead of my practical test at ${centreLabel}. Preferred gearbox (Manual / Automatic): `,
       refresher: "Hi, I'm a full licence holder looking to book refresher driving lessons. Preferred gearbox (Manual / Automatic): ",
       motorway: "Hi, I'd like to enquire about motorway and dual carriageway confidence lessons. Preferred gearbox (Manual / Automatic): ",
@@ -335,13 +335,13 @@ document.addEventListener('DOMContentLoaded', () => {
         offer_id: (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) ? matchedOffer.id : ''
       });
 
-      // B. Dedicated ADI / PDI Training subset metric
+      // B. Dedicated ADI / PDI Coaching subset metric
       if (typeParam === 'adi') {
         sendSiteMetric({
           category: 'lead',
           event: 'form_submit',
-          instructor: 'adi_training',
-          page: 'instructor-training.html',
+          instructor: 'instructor_coaching',
+          page: 'instructor-coaching.html',
           skip_page: true
         });
       }
@@ -421,7 +421,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // B. Subset metric if tapped directly on the ADI Training page
-    if (currentPageName === 'instructor-training.html' && instructor !== 'general') {
+    if (currentPageName === 'instructor-coaching.html' && instructor !== 'general') {
       sendSiteMetric({
         category: 'lead',
         event: channel,

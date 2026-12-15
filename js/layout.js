@@ -475,11 +475,11 @@
           <li class="dropdown">
             <button class="dropdown-toggle${isActive(['ian.html', 'martin.html'])}" aria-expanded="false">Instructors ▾</button>
             <ul class="dropdown-menu">
-              <li><a href="${withRoot('ian.html')}" class="${isActive(['ian.html']).trim()}">Ian (Manual Tuition &amp; ADI Training)</a></li>
+              <li><a href="${withRoot('ian.html')}" class="${isActive(['ian.html']).trim()}">Ian (Manual Tuition &amp; ADI Coaching)</a></li>
               <li><a href="${withRoot('martin.html')}" class="${isActive(['martin.html']).trim()}">Martin (Automatic Tuition)</a></li>
             </ul>
           </li>
-          <li><a href="${withRoot('instructor-training.html')}" class="nav-link${isActive(['instructor-training.html'])}">ADI Training</a></li>
+          <li><a href="${withRoot('instructor-coaching.html')}" class="nav-link${isActive(['instructor-coaching.html'])}">ADI Coaching</a></li>
           <li class="dropdown">
             <button class="dropdown-toggle${isActive(['show-me-tell-me.html', 'test-readiness.html', 'test-day.html', 'test-routes.html', 'resources.html'])}" aria-expanded="false">Resources ▾</button>
             <ul class="dropdown-menu">
@@ -536,7 +536,7 @@
             <li><a href="${withRoot('services.html')}">Lessons &amp; Services</a></li>
             <li><a href="${withRoot('ian.html')}">Ian — Instructor Profile</a></li>
             <li><a href="${withRoot('martin.html')}">Martin — Instructor Profile</a></li>
-            <li><a href="${withRoot('instructor-training.html')}">ADI Instructor Training</a></li>
+            <li><a href="${withRoot('instructor-coaching.html')}">ADI Instructor Coaching</a></li>
             <li><a href="${withRoot('show-me-tell-me.html')}">Show Me, Tell Me Trainer</a></li>
             <li><a href="${withRoot('test-day.html')}">Practical Test Day Guide</a></li>
             <li><a href="${withRoot('test-routes.html')}">Test Route Guidance</a></li>
@@ -1125,8 +1125,8 @@
         body: `<p>With no gears to change in the Renault Zoe, use your spare mental bandwidth to scan further ahead into bends and roundabouts. Easing off the accelerator early lets regenerative braking slow the car smoothly before you touch the brake pedal.</p><p>Practise your safety questions anytime with our <a href="${withRoot('show-me-tell-me.html')}">Show Me, Tell Me Trainer</a>.</p>`,
         active: true
       },
-      'instructor-training.html': {
-        id: 'page-instructor-training',
+      'instructor-coaching.html': {
+        id: 'page-instructor-coaching',
         heading: 'Client-Centred Coaching for Part 3 & Standards Checks',
         body: '<p>Examiners look for active risk management paired with genuine pupil ownership of learning goals. Instead of lecturing at the roadside, use open questions that help your learner spot the root cause of a fault themselves.</p>',
         active: true

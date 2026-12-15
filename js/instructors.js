@@ -3,7 +3,7 @@ window.PDS_INSTRUCTORS = [
     {
         "id": "ian",
         "name": "Ian Cross",
-        "role": "Manual Tuition & ADI Instructor Training",
+        "role": "Manual Tuition & Instructor Coaching",
         "gearbox": "Manual",
         "car": "Seat Ibiza (Midnight Black)",
         "phone": "07957 158379",

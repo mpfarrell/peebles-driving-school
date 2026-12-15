@@ -56,9 +56,9 @@
         "updated_at": ""
     },
     {
-        "id": "page-instructor-training",
+        "id": "page-instructor-coaching",
         "scope": "page",
-        "target": "instructor-training.html",
+        "target": "instructor-coaching.html",
         "title": "Client-Centred Coaching for Part 3 & Standards Checks",
         "body": "Examiners look for active risk management paired with genuine pupil ownership of learning goals. Instead of lecturing at the roadside, use open questions that help your learner spot the root cause of a fault themselves.",
         "ab_enabled": false,

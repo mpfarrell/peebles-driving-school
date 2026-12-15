@@ -15,7 +15,7 @@ You do not need to edit multiple HTML pages when changing prices, coverage towns
 ├── services.html                        # Lesson types, prices & Pass Plus
 ├── ian.html                             # Ian Cross profile (Manual & ADI Training)
 ├── martin.html                          # Martin Farrell profile (Automatic EV)
-├── instructor-training.html             # Become a Driving Instructor (ADI Part 1, 2 & 3)
+├── instructor-coaching.html             # Become a Driving Instructor (ADI Part 1, 2 & 3)
 ├── reviews.html                         # Pupil reviews page
 ├── resources.html                       # Learner links & Ian's book
 ├── show-me-tell-me.html                 # Interactive DVSA Show Me, Tell Me trainer

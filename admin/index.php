@@ -2834,7 +2834,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                 <option value="services.html">
                                 <option value="ian.html">
                                 <option value="martin.html">
-                                <option value="instructor-training.html">
+                                <option value="instructor-coaching.html">
                                 <option value="show-me-tell-me.html">
                                 <option value="test-readiness.html">
                                 <option value="test-routes.html">
