@@ -94,13 +94,43 @@
 .book-callout {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 1.5rem;
+  gap: 0.75rem;
   border-left: 5px solid var(--brand-secondary);
 }
 
+.book-callout-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+
+.book-callout-body .eyebrow {
+  align-self: flex-start;
+  white-space: nowrap;
+  margin-bottom: 0.5rem;
+}
+
+.book-callout-main {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.35rem;
+}
+
+.book-callout-copy {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.book-callout-copy .hero-actions .btn {
+  white-space: nowrap;
+}
+
 .book-cover-thumb {
-  width: 135px;
+  width: 104px;
   height: auto;
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-md);
@@ -115,7 +145,16 @@
     gap: 1.75rem;
   }
 
+  .book-callout-body {
+    flex: 1 1 0;
+  }
+
+  .book-callout-main {
+    display: contents;
+  }
+
   .book-cover-thumb {
     width: 145px;
+    order: 2;
   }
 }

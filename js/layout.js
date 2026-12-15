@@ -592,7 +592,7 @@
   updateHeaderHeightVar();
   window.addEventListener('resize', updateHeaderHeightVar);
 
-  // ========================================================================
+ // ========================================================================
   // 7. Persistent Mobile Quick-Action Bar (< 768px via CSS)
   // ========================================================================
   const hideBarPages = ['contact-us.html', '404.html'];
@@ -601,18 +601,25 @@
   })();
 
   if (!hideBarPages.includes(currentPage) && !barDismissed) {
+    const whatsappIconSVG = `
+      <svg width="16" height="16" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+        <path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.458 1.71 6.398L3.1 29l6.78-1.778a12.74 12.74 0 0 0 6.124 1.56h.005c7.058 0 12.796-5.74 12.796-12.8 0-3.42-1.332-6.635-3.75-9.054A12.716 12.716 0 0 0 16.004 3.2zm0 23.416h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-4.023 1.055 1.074-3.922-.252-.402a10.576 10.576 0 0 1-1.622-5.637c0-5.854 4.764-10.618 10.623-10.618 2.836 0 5.502 1.105 7.507 3.11a10.548 10.548 0 0 1 3.11 7.51c0 5.855-4.765 10.614-10.621 10.614zm5.826-7.953c-.32-.16-1.89-.933-2.182-1.04-.293-.106-.506-.16-.72.16-.213.32-.826 1.04-1.012 1.253-.186.213-.373.24-.693.08-.32-.16-1.35-.498-2.572-1.588-.95-.848-1.592-1.895-1.778-2.215-.187-.32-.02-.493.14-.652.144-.143.32-.373.48-.56.16-.186.213-.32.32-.533.106-.213.053-.4-.027-.56-.08-.16-.72-1.733-.986-2.373-.26-.623-.523-.539-.72-.549l-.613-.01c-.213 0-.56.08-.853.4-.293.32-1.12 1.093-1.12 2.666s1.146 3.093 1.306 3.306c.16.213 2.256 3.445 5.465 4.83.763.33 1.359.527 1.823.674.766.244 1.464.21 2.015.127.615-.092 1.89-.773 2.156-1.52.266-.746.266-1.386.186-1.52-.08-.133-.293-.213-.613-.373z"/>
+      </svg>`;
+
     const mobileBarHTML = `
     <aside class="mobile-quick-bar" id="mobileQuickBar" aria-label="Quick Contact Options">
       <a href="https://wa.me/447957158379?text=Hi%20Ian%2C%20I%27d%20like%20to%20enquire%20about%20manual%20driving%20lessons."
          target="_blank" rel="noopener noreferrer"
          class="mqb-btn mqb-whatsapp" aria-label="WhatsApp Ian for Manual Lessons">
-        <span><strong>WhatsApp Ian</strong> &bull; Manual</span>
+        ${whatsappIconSVG}
+        <span><strong>Ian</strong> &bull; Manual</span>
       </a>
 
       <a href="https://wa.me/447450461191?text=Hi%20Martin%2C%20I%27d%20like%20to%20enquire%20about%20automatic%20driving%20lessons."
          target="_blank" rel="noopener noreferrer"
          class="mqb-btn mqb-whatsapp" aria-label="WhatsApp Martin for Automatic Lessons">
-        <span><strong>WhatsApp Martin</strong> &bull; Auto</span>
+        ${whatsappIconSVG}
+        <span><strong>Martin</strong> &bull; Auto</span>
       </a>
 
       <button type="button" class="mqb-close" id="closeMobileQuickBar" aria-label="Dismiss quick contact bar" title="Hide bar">&times;</button>
@@ -632,7 +639,6 @@
       });
     }
   }
-
   // ========================================================================
   // 8. Site-Wide Instructor Tip Panel & Server votes.json Pull/Push Wiring
   // ========================================================================
