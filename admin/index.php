@@ -1397,7 +1397,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                     <span class="eyebrow">Content &amp; Social Proof</span>
                     <h3 style="margin-bottom:0.45rem;">Reviews, Offers &amp; Tips</h3>
                     <p class="text-muted" style="margin:0;">
-                        <strong style="color:var(--text-main);"><?= htmlspecialchars((string)$reviewsData['rating'], ENT_QUOTES, 'UTF-8') ?>&#9733;</strong> (<?= $displayRevTotal ?> reviews) &bull;
+                        <strong style="color:var(--text-main);"><?= htmlspecialchars((string)$reviewsData['rating'], ENT_QUOTES, 'UTF-8') ?><span class="pds-star-glyph">&#9733;</span></strong> (<?= $displayRevTotal ?> reviews) &bull;
                         <strong style="color:var(--text-main);"><?= count($offersList) ?></strong> offers &bull;
                         <strong style="color:var(--text-main);"><?= count($tipsList) ?></strong> tips
                     </p>
@@ -1447,7 +1447,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
         <div class="admin-section-head">
             <div>
                 <span class="eyebrow">Social Proof &amp; Google Rating</span>
-                <h1>Pupil Reviews (<?= $displayRevTotal ?> Total &bull; <?= htmlspecialchars((string)$reviewsData['rating'], ENT_QUOTES, 'UTF-8') ?>&#9733;)</h1>
+                <h1>Pupil Reviews (<?= $displayRevTotal ?> Total &bull; <?= htmlspecialchars((string)$reviewsData['rating'], ENT_QUOTES, 'UTF-8') ?><span class="pds-star-glyph">&#9733;</span>)</h1>
                 <p class="text-muted">Master data stored in <code>admin/data/reviews.json</code> and published safely to <code>js/reviews.js</code> (backs up to <code>admin/data/backups/</code> on every save; quotes and line breaks are escaped automatically).</p>
             </div>
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
@@ -1533,28 +1533,26 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                 </div>
             </div>
 
-            <!-- Row 2: Full-width "Leave a Review on Google" URL + Display Rating Badge Checkbox -->
-            <div style="display:flex; flex-wrap:wrap; gap:1.25rem; align-items:flex-end; margin-top:0.35rem;">
-                <div class="form-group" style="flex:1 1 540px; min-width:280px; margin-bottom:0;">
+           <!-- Row 2: "Leave a Review on Google" URL + Display Rating Badge Checkbox (Side-by-Side) -->
+            <div style="display:flex; flex-wrap:wrap; gap:1.25rem; align-items:flex-end; margin-top:0.35rem; width:100%;">
+                <div class="form-group" style="flex:0 1 420px; min-width:240px; max-width:420px; margin-bottom:0;">
                     <div class="admin-label-row">
                         <label for="rev_google_url">&ldquo;Leave a Review on Google&rdquo; URL</label>
                         <span class="admin-tip-badge" tabindex="0" data-tip="Destination link for the 'Leave a Review on Google' CTA button at the top of reviews.html.">?</span>
                     </div>
                     <input type="url" id="rev_google_url" name="googleProfileUrl" class="form-control"
-                        style="font-size:0.88rem;" required
+                        style="font-size:0.88rem; height:40px; width:100%; box-sizing:border-box;" required
                         value="<?= htmlspecialchars((string)$reviewsData['googleProfileUrl'], ENT_QUOTES, 'UTF-8') ?>">
                 </div>
 
-                <div class="form-group" style="flex:0 0 auto; margin-bottom:0; padding-bottom:0.5rem;">
-                    <div class="admin-label-row" style="margin-bottom:0;">
-                        <label for="rev_display_badge" style="display:inline-flex; align-items:center; gap:0.5rem; margin:0; cursor:pointer; font-weight:600; color:var(--text-main); white-space:nowrap;">
-                            <input type="checkbox" id="rev_display_badge" name="active" value="1"
-                                style="accent-color:var(--brand-sage, #3f7a4d); width:16px; height:16px; margin:0; cursor:pointer;"
-                                <?= !empty($reviewsData['active']) ? 'checked' : '' ?>>
-                            <span>Display Rating Badge</span>
-                        </label>
-                        <span class="admin-tip-badge" tabindex="0" data-tip="Toggles the floating Google rating card on index.html without deleting any reviews.">?</span>
-                    </div>
+                <div style="flex:0 0 auto; width:auto; height:40px; display:inline-flex; align-items:center; gap:0.45rem;">
+                    <label for="rev_display_badge" style="display:inline-flex; align-items:center; gap:0.5rem; margin:0; cursor:pointer; font-weight:600; color:var(--text-main); white-space:nowrap;">
+                        <input type="checkbox" id="rev_display_badge" name="active" value="1"
+                            style="accent-color:var(--brand-sage, #3f7a4d); width:16px; height:16px; margin:0; cursor:pointer;"
+                            <?= !empty($reviewsData['active']) ? 'checked' : '' ?>>
+                        <span>Display Rating Badge</span>
+                    </label>
+                    <span class="admin-tip-badge" tabindex="0" data-tip="Toggles the floating Google rating card on index.html without deleting any reviews.">?</span>
                 </div>
             </div>
 
@@ -1562,71 +1560,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                 <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Rating Settings</button>
             </div>
         </form>
-
-        <style>
-            .pds-star-picker {
-                position: relative;
-            }
-            .pds-star-native-select {
-                display: none !important;
-            }
-            .pds-star-custom {
-                position: relative;
-            }
-            .pds-star-trigger {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 0.5rem;
-                width: 100%;
-                text-align: left;
-                cursor: pointer;
-                color: var(--text-main, #2E261F);
-                background: var(--bg-surface, #FFFFFF);
-            }
-            .pds-star-text {
-                color: var(--text-main, #2E261F);
-                font-weight: 500;
-            }
-            .pds-star-glyphs {
-                color: #E5A900;
-                text-shadow: 0 0 1px rgba(146, 92, 0, 0.35);
-                letter-spacing: 0.04em;
-            }
-            .pds-star-caret {
-                color: var(--text-muted, #5C534B);
-                font-size: 0.85rem;
-                flex-shrink: 0;
-            }
-            .pds-star-menu {
-                position: absolute;
-                top: calc(100% + 4px);
-                left: 0;
-                right: 0;
-                z-index: 50;
-                margin: 0;
-                padding: 0.25rem 0;
-                list-style: none;
-                background: var(--bg-surface, #FFFFFF);
-                border: 1px solid var(--border-subtle, #D6CFC2);
-                border-radius: var(--radius-md, 8px);
-                box-shadow: 0 8px 20px rgba(46, 38, 31, 0.14);
-            }
-            .pds-star-option {
-                padding: 0.45rem 0.75rem;
-                cursor: pointer;
-                display: flex;
-                align-items: center;
-            }
-            .pds-star-option:hover,
-            .pds-star-option:focus-visible {
-                background: var(--bg-tint, #F3EFE6);
-                outline: none;
-            }
-            .pds-star-option.is-selected {
-                background: var(--brand-secondary-tint, #EBF0E6);
-            }
-        </style>
 
         <script>
             (function () {
@@ -1860,80 +1793,7 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                 </div>
                             </div>
 
-                            <style>
-                                .pds-star-picker {
-                                    position: relative;
-                                }
-
-                                .pds-star-native-select {
-                                    display: none;
-                                }
-
-                                .pds-star-custom {
-                                    position: relative;
-                                }
-
-                                .pds-star-trigger {
-                                    display: flex;
-                                    align-items: center;
-                                    justify-content: space-between;
-                                    gap: 0.5rem;
-                                    width: 100%;
-                                    text-align: left;
-                                    cursor: pointer;
-                                    color: var(--text-main, #2E261F);
-                                }
-
-                                .pds-star-text {
-                                    color: var(--text-main, #2E261F);
-                                    font-weight: 500;
-                                }
-
-                                .pds-star-glyphs {
-                                    color: #E5A900;
-                                    text-shadow: 0 0 1px rgba(146, 92, 0, 0.35);
-                                    letter-spacing: 0.04em;
-                                }
-
-                                .pds-star-caret {
-                                    color: var(--text-muted, #5C534B);
-                                    font-size: 0.85rem;
-                                    flex-shrink: 0;
-                                }
-
-                                .pds-star-menu {
-                                    position: absolute;
-                                    top: calc(100% + 4px);
-                                    left: 0;
-                                    right: 0;
-                                    z-index: 50;
-                                    margin: 0;
-                                    padding: 0.25rem 0;
-                                    list-style: none;
-                                    background: var(--bg-surface, #FFFFFF);
-                                    border: 1px solid var(--border-subtle, #D6CFC2);
-                                    border-radius: var(--radius-md, 8px);
-                                    box-shadow: 0 8px 20px rgba(46, 38, 31, 0.14);
-                                }
-
-                                .pds-star-option {
-                                    padding: 0.45rem 0.75rem;
-                                    cursor: pointer;
-                                    display: flex;
-                                    align-items: center;
-                                }
-
-                                .pds-star-option:hover,
-                                .pds-star-option:focus-visible {
-                                    background: var(--bg-tint, #F3EFE6);
-                                    outline: none;
-                                }
-
-                                .pds-star-option.is-selected {
-                                    background: var(--brand-secondary-tint, #EBF0E6);
-                                }
-                            </style>
-
+                            
                             <script>
                                 (function() {
                                     document.querySelectorAll('[data-star-picker]').forEach(function(picker) {

@@ -1,6 +1,6 @@
 // ==========================================================================
 // js/reviews.js — Single Source of Truth for Reviews (index.html & reviews.html)
-// Auto-published by Admin Portal (2026-12-15 08:03:21 UTC)
+// Auto-published by Admin Portal (2026-12-15 15:33:45 UTC)
 // Master source: admin/data/config/reviews-config.json
 // ==========================================================================
 
@@ -8,12 +8,19 @@ window.PDS_REVIEWS = {
   active: true,
   rating: "5.0",
   stars: 5,
-  reviewCountOverride: 19,
+  reviewCountOverride: 18,
   perPage: 6,
   googleProfileUrl: "https://www.google.com/search?q=Peebles+Driving+School",
   reviewsPageUrl: "reviews.html",
 
   items: [
+    {
+        "author": "Sarah Birks",
+        "date": "December 2026",
+        "category": "Manual",
+        "stars": 5,
+        "text": "Highly recommend learning to drive with Ian - he's a great guy with so much experience.Two first time passes here with no extra practice outside of the lessons and son no.3 is lined up to learn with Ian the spring."
+    },
     {
         "author": "Rita Wilsdon",
         "date": "December 2026",
@@ -41,27 +48,6 @@ window.PDS_REVIEWS = {
         "category": "Manual",
         "stars": 5,
         "text": "I can't recommend Ian highly enough! His calm, professional and reassuring approach, combined with clear and effective instruction, helped my son build his confidence and pass his driving test first time. I'm very grateful for Ian's excellent teaching."
-    },
-    {
-        "author": "Kerry D'Mello",
-        "date": "December 2026",
-        "category": "Manual",
-        "stars": 5,
-        "text": "I can’t recommend Ian highly enough! His calm, professional and reassuring approach, combined with clear and effective instruction, helped my son to build his confidence and pass his driving test first time. I’m very grateful for Ian’s excellent teaching."
-    },
-    {
-        "author": "Lauren Smith",
-        "date": "December 2026",
-        "category": "Manual",
-        "stars": 5,
-        "text": "Great price"
-    },
-    {
-        "author": "Gill Ross",
-        "date": "December 2026",
-        "category": "Manual",
-        "stars": 5,
-        "text": "Highly recommend Ian Cross"
     },
     {
         "author": "Ruhan Khan Sunny",
@@ -118,6 +104,20 @@ window.PDS_REVIEWS = {
         "category": "automatic",
         "stars": 5,
         "text": "Massive thank you to Martin at Peebles Driving School for helping me pass my test in Galashiels! He is a professional, knowledgeable, genuine and down-to-earth instructor.\n He has loads of patience and a brilliant sense of humour, which took all the stress out of learning and actually made lessons enjoyable.\n What I really liked is that he doesn't just teach you to pass the exam, he teaches you how to drive properly on real roads and be confident.\n He’s completely honest, never drags lessons out, and just wants to see you do well. Couldn't have asked for a better instructor! Highly recommended"
+    },
+    {
+        "author": "Lauren Smith",
+        "date": "December 2026",
+        "category": "Manual",
+        "stars": 5,
+        "text": "Great price"
+    },
+    {
+        "author": "Gill Ross",
+        "date": "December 2026",
+        "category": "Manual",
+        "stars": 5,
+        "text": "Highly recommend Ian Cross"
     }
 ],
 

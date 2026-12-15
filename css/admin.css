@@ -933,68 +933,77 @@
 .pds-order-bottom {
     background-color: var(--brand-umber, #8C583A);
 }
-/* 
+/* Custom Gold-Star Dropdown Picker & Inline Star Helper */
 .pds-star-picker {
-                position: relative;
-            }
-            .pds-star-native-select {
-                display: none !important;
-            }
-            .pds-star-custom {
-                position: relative;
-            }
-            .pds-star-trigger {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 0.5rem;
-                width: 100%;
-                text-align: left;
-                cursor: pointer;
-                color: var(--text-main, #2E261F);
-                background: var(--bg-surface, #FFFFFF);
-            }
-            .pds-star-text {
-                color: var(--text-main, #2E261F);
-                font-weight: 500;
-            }
-            .pds-star-glyphs {
-                color: #E5A900;
-                text-shadow: 0 0 1px rgba(146, 92, 0, 0.35);
-                letter-spacing: 0.04em;
-            }
-            .pds-star-caret {
-                color: var(--text-muted, #5C534B);
-                font-size: 0.85rem;
-                flex-shrink: 0;
-            }
-            .pds-star-menu {
-                position: absolute;
-                top: calc(100% + 4px);
-                left: 0;
-                right: 0;
-                z-index: 50;
-                margin: 0;
-                padding: 0.25rem 0;
-                list-style: none;
-                background: var(--bg-surface, #FFFFFF);
-                border: 1px solid var(--border-subtle, #D6CFC2);
-                border-radius: var(--radius-md, 8px);
-                box-shadow: 0 8px 20px rgba(46, 38, 31, 0.14);
-            }
-            .pds-star-option {
-                padding: 0.45rem 0.75rem;
-                cursor: pointer;
-                display: flex;
-                align-items: center;
-            }
-            .pds-star-option:hover,
-            .pds-star-option:focus-visible {
-                background: var(--bg-tint, #F3EFE6);
-                outline: none;
-            }
-            .pds-star-option.is-selected {
-                background: var(--brand-secondary-tint, #EBF0E6);
-            }
+    position: relative;
+}
 
-                                         */
+.pds-star-native-select {
+    display: none !important;
+}
+
+.pds-star-custom {
+    position: relative;
+}
+
+.pds-star-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    color: var(--text-main, #2E261F);
+    background: var(--bg-surface, #FFFFFF);
+}
+
+.pds-star-text {
+    color: var(--text-main, #2E261F);
+    font-weight: 500;
+}
+
+.pds-star-glyphs,
+.pds-star-glyph {
+    color: #E5A900;
+    text-shadow: 0 0 1px rgba(146, 92, 0, 0.35);
+    letter-spacing: 0.04em;
+}
+
+.pds-star-caret {
+    color: var(--text-muted, #5C534B);
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+.pds-star-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 50;
+    margin: 0;
+    padding: 0.25rem 0;
+    list-style: none;
+    background: var(--bg-surface, #FFFFFF);
+    border: 1px solid var(--border-subtle, #D6CFC2);
+    border-radius: var(--radius-md, 8px);
+    box-shadow: 0 8px 20px rgba(46, 38, 31, 0.14);
+}
+
+.pds-star-option {
+    padding: 0.45rem 0.75rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+}
+
+.pds-star-option:hover,
+.pds-star-option:focus-visible {
+    background: var(--bg-tint, #F3EFE6);
+    outline: none;
+}
+
+.pds-star-option.is-selected {
+    background: var(--brand-secondary-tint, #EBF0E6);
+}

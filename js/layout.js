@@ -316,17 +316,19 @@
       function initReviewToggles() {
         reviewsGridTarget.querySelectorAll('.review-card').forEach(function (card) {
           const wrap = card.querySelector('.review-quote-wrap');
-          const quote = card.querySelector('.review-quote');
           const toggle = card.querySelector('.review-more-toggle');
-          if (!wrap || !quote || !toggle) return;
+          if (!wrap || !toggle) return;
 
           if (toggle.getAttribute('aria-expanded') === 'true') return;
 
+          wrap.classList.remove('is-expanded');
           wrap.classList.add('is-clamped');
-          const isOverflowing = quote.scrollHeight > quote.clientHeight + 4;
+
+          const isOverflowing = wrap.scrollHeight > wrap.clientHeight + 2;
 
           if (isOverflowing) {
             toggle.hidden = false;
+            toggle.innerHTML = 'Read more &darr;';
           } else {
             wrap.classList.remove('is-clamped');
             toggle.hidden = true;
@@ -397,6 +399,7 @@
         }).join('');
 
         renderPaginationControls();
+        initReviewToggles(); 
         requestAnimationFrame(initReviewToggles);
 
         if (shouldScroll) {
@@ -408,16 +411,19 @@
         const toggle = e.target.closest('.review-more-toggle');
         if (!toggle) return;
         const wrap = toggle.previousElementSibling;
+        if (!wrap) return;
         const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
 
         if (isExpanded) {
+          wrap.classList.remove('is-expanded');
           wrap.classList.add('is-clamped');
           toggle.setAttribute('aria-expanded', 'false');
-          toggle.innerHTML = 'See more &darr;';
+          toggle.innerHTML = 'Read more &darr;';
         } else {
           wrap.classList.remove('is-clamped');
+          wrap.classList.add('is-expanded');
           toggle.setAttribute('aria-expanded', 'true');
-          toggle.innerHTML = 'See less &uarr;';
+          toggle.innerHTML = 'Read less &uarr;';
         }
       });
 

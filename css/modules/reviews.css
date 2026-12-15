@@ -35,28 +35,49 @@
   justify-content: space-between;
   align-items: stretch;
   gap: 1rem;
+  min-height: 230px;
+}
+
+@media (min-width: 768px) {
+  .review-card {
+    height: 235px;
+  }
+}
+
+.review-quote-wrap {
+  position: relative;
+}
+
+.review-quote-wrap.is-clamped {
+  max-height: 7.2rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+}
+
+.review-quote-wrap.is-expanded {
+  max-height: none;
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .review-quote {
   font-style: italic;
   color: var(--text-main);
-  margin: 0;
+  margin: 0 0 0.65rem 0;
   line-height: 1.65;
 }
 
-.review-quote-wrap.is-clamped .review-quote {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-clamp: 4;
-  overflow: hidden;
+.review-quote:last-child {
+  margin-bottom: 0;
 }
 
 .review-more-toggle {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  margin-top: 0.45rem;
+  margin-top: 0.5rem;
   padding: 0;
   background: none;
   border: none;
@@ -67,6 +88,10 @@
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.review-more-toggle[hidden] {
+  display: none !important;
 }
 
 .review-more-toggle:hover {
