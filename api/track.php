@@ -187,7 +187,7 @@ if ($category === 'instructor_tip') {
 // --------------------------------------------------------------------------
 // 4. General Lead, Offer & Funnel Telemetry
 // --------------------------------------------------------------------------
-$allowedCategories = ['lead', 'mock_funnel', 'readiness_funnel', 'offer', 'online_booking'];
+$allowedCategories = ['lead', 'mock_funnel', 'readiness_funnel', 'offer', 'online_booking', 'adi_coaching'];
 if (!in_array($category, $allowedCategories, true)) {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Unsupported category']);
@@ -216,6 +216,22 @@ if ($category === 'offer') {
     $siteMetrics['online_booking']['by_duration'][$durationKey]  = (int)($siteMetrics['online_booking']['by_duration'][$durationKey] ?? 0) + 1;
     $siteMetrics['online_booking']['by_instructor'][$instructor] = (int)($siteMetrics['online_booking']['by_instructor'][$instructor] ?? 0) + 1;
     $siteMetrics['online_booking']['daily'][$todayKey]           = (int)($siteMetrics['online_booking']['daily'][$todayKey] ?? 0) + 1;
+
+    pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
+} elseif ($category === 'adi_coaching') {
+    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
+    $step        = pds_clean_key((string)($data['step'] ?? ''), 32);
+    $competency  = pds_clean_key((string)($data['competency'] ?? ''), 48);
+
+    if ($event === 'funnel_step' && $step !== '') {
+        $siteMetrics['adi_coaching']['funnel'][$step] = (int)($siteMetrics['adi_coaching']['funnel'][$step] ?? 0) + 1;
+    } else {
+        $siteMetrics['adi_coaching']['toggles']['total'] = (int)($siteMetrics['adi_coaching']['toggles']['total'] ?? 0) + 1;
+        $siteMetrics['adi_coaching']['toggles']['by_event'][$event] = (int)($siteMetrics['adi_coaching']['toggles']['by_event'][$event] ?? 0) + 1;
+        if ($competency !== '') {
+            $siteMetrics['adi_coaching']['toggles']['by_competency'][$competency] = (int)($siteMetrics['adi_coaching']['toggles']['by_competency'][$competency] ?? 0) + 1;
+        }
+    }
 
     pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
 } else {

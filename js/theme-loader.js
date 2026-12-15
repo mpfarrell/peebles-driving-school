@@ -82,9 +82,13 @@
       modules: [],
       page: 'css/pages/instructors.css'
     },
+    'instructor-coaching': {
+      modules: [],
+      page: 'css/pages/instructor-coaching.css'
+    },
     'show-me-tell-me': {
       modules: [],
-      page: 'css/pages/resources/show-me-tell-me.css'
+      page: 'css/pages/show-me-tell-me.css'
     },
     'test-day': {
       modules: [],

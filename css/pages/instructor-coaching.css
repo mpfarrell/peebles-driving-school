@@ -1,0 +1,438 @@
+/* ==========================================================================
+   css/pages/instructor-training.css — ADI Part 3 & Standards Check Coaching
+   ========================================================================== */
+
+.coaching-scope-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 1.5rem 2rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 5px solid var(--brand-accent);
+  border-radius: var(--radius-md);
+  padding: 1.5rem 1.75rem;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 2.75rem;
+}
+
+.coaching-scope-copy {
+  min-width: 0;
+}
+
+.coaching-scope-copy p:last-child {
+  margin-bottom: 0;
+}
+
+.coaching-scope-aside {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 220px;
+  align-self: center;
+}
+
+@media (min-width: 768px) {
+  .coaching-scope-card {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .coaching-scope-copy {
+    flex: 1 1 auto;
+  }
+
+  .coaching-scope-aside {
+    flex: 0 0 210px;
+    width: 210px;
+    max-width: 210px;
+    align-self: stretch;
+  }
+}
+
+.coaching-headshot {
+  width: 160px;
+  height: 160px;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 50%;
+  border: 3px solid var(--brand-secondary);
+  box-shadow: var(--shadow-sm);
+  background: var(--bg-tint);
+}
+
+.coaching-scope-stat {
+  width: 100%;
+  background: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.95rem 1.2rem;
+  text-align: center;
+}
+
+.coaching-scope-stat strong {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+  line-height: 1.15;
+}
+
+.coaching-scope-stat span {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--brand-secondary-dark);
+  margin-top: 0.25rem;
+}
+
+.competency-card {
+  justify-content: flex-start;
+  gap: 0.75rem;
+}
+
+.competency-card h3 {
+  margin-bottom: 0.15rem;
+}
+
+.competency-body-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.competency-body-wrap.is-clamped {
+  max-height: 9.25rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+}
+
+.competency-body-wrap.is-expanded {
+  max-height: none;
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.competency-subtitle {
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--brand-accent);
+  margin: 0.15rem 0 0.45rem;
+}
+
+.competency-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.95rem;
+  color: var(--text-main);
+}
+
+.competency-list li {
+  position: relative;
+  padding-left: 1.15rem;
+}
+
+.competency-list li::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  color: var(--brand-accent);
+  font-weight: 900;
+}
+
+.competency-help {
+  margin: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.94rem;
+  color: var(--text-main);
+}
+
+.competency-help strong {
+  color: var(--brand-secondary-dark);
+}
+
+.competency-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: auto;
+  padding: 0.25rem 0 0;
+  background: none;
+  border: none;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--brand-accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.competency-toggle[hidden] {
+  display: none !important;
+}
+
+.competency-toggle:hover {
+  color: var(--brand-accent-dark);
+}
+
+.audience-card {
+  justify-content: flex-start;
+}
+
+.coaching-offer-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .coaching-offer-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+    align-items: stretch;
+  }
+
+  .coaching-offer-grid > .card:first-child {
+    grid-column: span 2;
+  }
+
+  .coaching-offer-grid > .card {
+    height: 100%;
+    min-width: 0;
+  }
+}
+
+.coaching-offer-grid h3 {
+  margin-bottom: 0.45rem;
+}
+
+.coaching-offer-grid h3 + p,
+.coaching-offer-grid h3 + .spec-list {
+  margin-top: 0.35rem;
+}
+
+.coaching-offer-grid p {
+  margin-top: 0;
+  margin-bottom: 0.65rem;
+  line-height: 1.55;
+}
+
+.coaching-offer-grid p:last-child {
+  margin-bottom: 0;
+}
+
+.coaching-offer-grid .spec-list {
+  margin: 0.65rem 0 1.25rem;
+  gap: 0.45rem;
+}
+
+.coaching-offer-grid .spec-list li {
+  line-height: 1.45;
+}
+
+.coaching-closing-quote {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  align-self: stretch;
+  min-height: 5.75rem;
+  margin: auto 0 0;
+  padding: 1.15rem 1.35rem;
+  background: linear-gradient(155deg, var(--bg-surface) 0%, var(--bg-tint) 100%);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--brand-accent);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  color: var(--brand-primary);
+}
+
+.coaching-closing-emblem {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(74, 55, 40, 0.14));
+}
+
+.coaching-closing-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.coaching-closing-statement {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+  line-height: 1.3;
+}
+
+/* Audience Stage Sub-Cards (DVSA Pink PDI vs. Green ADI Badge Tints) */
+.audience-stage-stack {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+  width: 100%;
+  margin: 0.75rem 0 1rem;
+}
+
+.audience-stage-card {
+  width: 100%;
+  border-radius: var(--radius-md);
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.audience-stage-card h4 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.audience-stage-card p {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--text-main);
+}
+
+.audience-badge-pill {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.18rem 0.55rem;
+  border-radius: var(--radius-pill);
+}
+
+/* Part 3 Candidates — Subtle DVSA Pink Badge Gradient */
+.audience-stage-pdi {
+  background: linear-gradient(155deg, #FFF7F9 0%, #FBE8EE 100%);
+  border-color: #ECC8D3;
+  border-left: 4px solid #C85A7C;
+}
+
+.audience-stage-pdi h4 {
+  color: #6E273D;
+}
+
+.audience-stage-pdi .audience-badge-pill {
+  background-color: #F7D8E2;
+  color: #7D2944;
+}
+
+/* Qualified ADIs — Subtle DVSA Green Badge / Brand Sage Gradient */
+.audience-stage-adi {
+  background: linear-gradient(155deg, #F6FAF5 0%, var(--brand-secondary-tint, #EBF0E6) 100%);
+  border-color: #C7D7BE;
+  border-left: 4px solid var(--brand-secondary, #6B8453);
+}
+
+.audience-stage-adi h4 {
+  color: var(--brand-secondary-dark, #4E663B);
+}
+
+.audience-stage-adi .audience-badge-pill {
+  background-color: #DCE8D5;
+  color: var(--brand-secondary-dark, #4E663B);
+}
+
+/* Stacked Full-Width Action Buttons & Floating Response-Delay Card */
+.audience-card .hero-actions.audience-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+  width: 100%;
+  margin-top: 1.35rem;
+}
+
+.audience-actions .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.coaching-delay-wrap {
+  position: relative;
+  width: 100%;
+  margin-top: 0.85rem;
+}
+
+.coaching-delay-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0;
+  background: none;
+  border: none;
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.coaching-delay-trigger:hover,
+.coaching-delay-trigger[aria-expanded="true"] {
+  color: var(--brand-primary);
+}
+
+.coaching-delay-popover {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 0.55rem);
+  z-index: 30;
+  background: linear-gradient(155deg, var(--bg-surface) 0%, var(--bg-tint) 100%);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--brand-secondary);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1rem;
+  box-shadow: var(--shadow-md);
+  color: var(--text-main);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.coaching-delay-wrap:hover .coaching-delay-popover,
+.coaching-delay-wrap:focus-within .coaching-delay-popover,
+.coaching-delay-popover.is-open {
+  display: block;
+}
+
+.coaching-delay-popover strong {
+  display: block;
+  color: var(--brand-primary);
+  font-weight: 800;
+  margin-bottom: 0.2rem;
+}
+
+.coaching-delay-popover p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}

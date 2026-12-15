@@ -44,6 +44,9 @@ $leadsByInst    = $siteMetrics['leads']['by_instructor'] ?? [];
 $leadsByPage    = $siteMetrics['leads']['by_page'] ?? [];
 $tipEvents      = $siteMetrics['instructor_tip'] ?? [];
 $onlineBookings = $siteMetrics['online_booking'] ?? [];
+$adiCoaching    = $siteMetrics['adi_coaching'] ?? [];
+$adiFunnel      = $adiCoaching['funnel'] ?? [];
+$adiToggles     = $adiCoaching['toggles'] ?? [];
 
 pds_render_admin_header('Conversion & Funnel Stats', 'stats');
 ?>
@@ -355,6 +358,49 @@ pds_render_admin_header('Conversion & Funnel Stats', 'stats');
         </tbody>
       </table>
     </div>
+  </div>
+  <div class="card" style="margin-top:1.5rem;">
+    <span class="eyebrow">ADI Coaching Funnel</span>
+    <h3>Part 3 &amp; Standards Check Coaching Metrics</h3>
+    <div class="grid-2" style="margin-top:0.75rem; margin-bottom:1rem;">
+      <div>
+        <div class="text-muted" style="font-size:0.85rem;">Enquiry Form CTA Clicks</div>
+        <strong style="font-size:1.35rem; color:var(--text-main);"><?= (int)($adiFunnel['cta_enquiry'] ?? 0) ?></strong>
+      </div>
+      <div>
+        <div class="text-muted" style="font-size:0.85rem;">WhatsApp CTA Clicks</div>
+        <strong style="font-size:1.35rem; color:var(--text-main);"><?= (int)($adiFunnel['cta_whatsapp'] ?? 0) ?></strong>
+      </div>
+      <div>
+        <div class="text-muted" style="font-size:0.85rem;">Messages Sent</div>
+        <strong style="font-size:1.35rem; color:var(--text-main);"><?= (int)($adiFunnel['send_message'] ?? 0) ?></strong>
+      </div>
+      <div>
+        <div class="text-muted" style="font-size:0.85rem;">Competency Toggles</div>
+        <strong style="font-size:1.35rem; color:var(--text-main);"><?= (int)($adiToggles['total'] ?? 0) ?></strong>
+      </div>
+    </div>
+
+    <?php if (!empty($adiToggles['by_competency'])): ?>
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Competency</th>
+            <th>Toggles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($adiToggles['by_competency'] as $compKey => $compCnt): ?>
+            <tr>
+              <td><code><?= htmlspecialchars((string)$compKey, ENT_QUOTES, 'UTF-8') ?></code></td>
+              <td><?= (int)$compCnt ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    <?php else: ?>
+      <p class="text-muted" style="margin-bottom:0;">No ADI coaching toggle or funnel events recorded yet.</p>
+    <?php endif; ?>
   </div>
 </section>
 

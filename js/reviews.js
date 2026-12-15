@@ -1,6 +1,6 @@
 // ==========================================================================
 // js/reviews.js — Single Source of Truth for Reviews (index.html & reviews.html)
-// Auto-published by Admin Portal (2026-12-15 15:33:45 UTC)
+// Auto-published by Admin Portal (2026-12-15 21:03:54 UTC)
 // Master source: admin/data/config/reviews-config.json
 // ==========================================================================
 
@@ -8,12 +8,26 @@ window.PDS_REVIEWS = {
   active: true,
   rating: "5.0",
   stars: 5,
-  reviewCountOverride: 18,
+  reviewCountOverride: 20,
   perPage: 6,
   googleProfileUrl: "https://www.google.com/search?q=Peebles+Driving+School",
   reviewsPageUrl: "reviews.html",
 
   items: [
+    {
+        "author": "Jenny Thomson",
+        "date": "December 2026",
+        "category": "Manual",
+        "stars": 5,
+        "text": "Ian was a great driving instructor from start to finish! He made learning the manoeuvres very simple, and the mock driving tests help set you up for the real test. I passed first time thanks to Ian 🚗"
+    },
+    {
+        "author": "Steph",
+        "date": "December 2026",
+        "category": "Automatic",
+        "stars": 5,
+        "text": "Cannot stress enough how fantastic Martin was at finally helping me learn to drive. As someone who had tried to learn a couple times in the past and had just hated every minute, I never thought it would stick but Martin was so patient and kind, it was an absolute breeze. Thank you so much!"
+    },
     {
         "author": "Sarah Birks",
         "date": "December 2026",
