@@ -1440,53 +1440,74 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             </div>
         </div>
 
-        <form method="post" class="card card-accent-top" style="margin-bottom:1.5rem;">
+        <form method="post" class="card card-accent-top" id="siteReviewManagementForm" style="margin-bottom:1.5rem;">
             <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
             <input type="hidden" name="tab" value="reviews">
             <input type="hidden" name="action" value="save_reviews_settings">
 
-            <h3 style="margin-bottom:0.85rem;">1. Overall Rating &amp; Hero Badge Settings</h3>
+            <h3 style="margin-bottom:0.9rem;">Site Review Management</h3>
 
-            <div class="grid-2">
-                <div class="form-group">
+            <!-- Row 1: Google Score + Google Star Rating + Count Override + Reviews Per Page (Horizontal) -->
+            <div style="display:flex; flex-wrap:wrap; gap:1rem; align-items:flex-start;">
+                <div class="form-group" style="flex:0 0 135px; min-width:125px; margin-bottom:0.75rem;">
                     <div class="admin-label-row">
-                        <label for="rev_rating">Average Rating Score *</label>
+                        <label for="rev_rating">Google Score</label>
                         <span class="admin-tip-badge" tabindex="0" data-tip="Displayed on the Home page floating hero badge and the reviews.html top banner (e.g. 5.0 or 4.9).">?</span>
                     </div>
                     <input type="number" id="rev_rating" name="rating" class="form-control" step="0.1" min="1.0" max="5.0" required
                         value="<?= htmlspecialchars((string)$reviewsData['rating'], ENT_QUOTES, 'UTF-8') ?>">
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" style="flex:0 0 220px; min-width:205px; margin-bottom:0.75rem;">
                     <div class="admin-label-row">
-                        <label for="rev_stars">Filled Stars Shown (1&ndash;5) *</label>
+                        <label for="rev_stars">Google Star Rating *</label>
                         <span class="admin-tip-badge" tabindex="0" data-tip="Number of solid ★ icons rendered next to the overall rating score on index.html and reviews.html.">?</span>
                     </div>
-                    <select id="rev_stars" name="stars" class="form-control">
-                        <?php for ($s = 5; $s >= 1; $s--): ?>
-                            <option value="<?= $s ?>" <?= (int)$reviewsData['stars'] === $s ? 'selected' : '' ?>>
-                                <?= $s ?> <?= $s === 1 ? 'Star' : 'Stars' ?> (<?= str_repeat('★', $s) . str_repeat('☆', 5 - $s) ?>)
-                            </option>
-                        <?php endfor; ?>
-                    </select>
-                </div>
-            </div>
+                    <div class="pds-star-picker" data-star-picker>
+                        <select id="rev_stars" name="stars" class="form-control pds-star-native-select" aria-label="Google Star Rating">
+                            <?php for ($s = 5; $s >= 1; $s--): ?>
+                                <option value="<?= $s ?>" <?= (int)$reviewsData['stars'] === $s ? 'selected' : '' ?>>
+                                    <?= $s ?> <?= $s === 1 ? 'Star' : 'Stars' ?> (<?= str_repeat('★', $s) . str_repeat('☆', 5 - $s) ?>)
+                                </option>
+                            <?php endfor; ?>
+                        </select>
 
-            <div class="grid-2">
-                <div class="form-group">
+                        <div class="pds-star-custom" data-star-custom>
+                            <button type="button" class="form-control pds-star-trigger" aria-haspopup="listbox" aria-expanded="false">
+                                <span class="pds-star-label" data-star-trigger-label></span>
+                                <span class="pds-star-caret" aria-hidden="true">▾</span>
+                            </button>
+                            <ul class="pds-star-menu" role="listbox" hidden>
+                                <?php for ($s = 5; $s >= 1; $s--):
+                                    $selected = (int)$reviewsData['stars'] === $s;
+                                    $word = $s === 1 ? 'Star' : 'Stars';
+                                ?>
+                                    <li class="pds-star-option<?= $selected ? ' is-selected' : '' ?>"
+                                        role="option"
+                                        data-value="<?= $s ?>"
+                                        aria-selected="<?= $selected ? 'true' : 'false' ?>">
+                                        <span class="pds-star-text"><?= $s ?> <?= $word ?> (</span><span class="pds-star-glyphs"><?= str_repeat('★', $s) . str_repeat('☆', 5 - $s) ?></span><span class="pds-star-text">)</span>
+                                    </li>
+                                <?php endfor; ?>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group" style="flex:0 0 175px; min-width:160px; margin-bottom:0.75rem;">
                     <div class="admin-label-row">
-                        <label for="rev_count_override">Total Google Review Count Override</label>
-                        <span class="admin-tip-badge" tabindex="0" data-tip="Set a custom total (e.g. 11) if some Google reviews have no written text, or leave blank to automatically count the written review cards below.">?</span>
+                        <label for="rev_count_override">Count Override</label>
+                        <span class="admin-tip-badge" tabindex="0" data-tip="Set a custom total (e.g. 11) if some Google reviews have no written text, or leave blank to auto-count the written review cards below.">?</span>
                     </div>
                     <input type="number" id="rev_count_override" name="reviewCountOverride" class="form-control" min="0"
                         value="<?= $reviewsData['reviewCountOverride'] !== null ? (int)$reviewsData['reviewCountOverride'] : '' ?>"
-                        placeholder="Leave blank to auto-count (<?= count($reviewsData['items']) ?>)">
-                    <small class="text-muted">Currently showing <strong><?= $displayRevTotal ?> reviews on Google</strong> (<?= count($reviewsData['items']) ?> written cards saved below).</small>
+                        placeholder="Auto (<?= count($reviewsData['items']) ?>)">
+                    <small class="text-muted" style="display:block; margin-top:0.25rem; white-space:nowrap;">Showing <strong><?= $displayRevTotal ?></strong> (<?= count($reviewsData['items']) ?> cards)</small>
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" style="flex:0 0 185px; min-width:185px; margin-bottom:0.75rem;">
                     <div class="admin-label-row">
-                        <label for="rev_per_page">Reviews Per Page (<code>reviews.html</code>)</label>
+                        <label for="rev_per_page" style="white-space:nowrap;">Reviews Per Page</label>
                         <span class="admin-tip-badge" tabindex="0" data-tip="Controls how many review cards appear before pagination buttons appear on reviews.html (default: 6).">?</span>
                     </div>
                     <input type="number" id="rev_per_page" name="perPage" class="form-control" min="1" max="50" required
@@ -1494,29 +1515,170 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                 </div>
             </div>
 
-            <div class="grid-2">
-                <div class="form-group">
+            <!-- Row 2: Full-width "Leave a Review on Google" URL + Display Rating Badge Checkbox -->
+            <div style="display:flex; flex-wrap:wrap; gap:1.25rem; align-items:flex-end; margin-top:0.35rem;">
+                <div class="form-group" style="flex:1 1 540px; min-width:280px; margin-bottom:0;">
                     <div class="admin-label-row">
                         <label for="rev_google_url">&ldquo;Leave a Review on Google&rdquo; URL</label>
                         <span class="admin-tip-badge" tabindex="0" data-tip="Destination link for the 'Leave a Review on Google' CTA button at the top of reviews.html.">?</span>
                     </div>
-                    <input type="url" id="rev_google_url" name="googleProfileUrl" class="form-control" required
+                    <input type="url" id="rev_google_url" name="googleProfileUrl" class="form-control"
+                        style="font-size:0.88rem;" required
                         value="<?= htmlspecialchars((string)$reviewsData['googleProfileUrl'], ENT_QUOTES, 'UTF-8') ?>">
                 </div>
 
-                <div class="form-group">
-                    <div class="admin-label-row">
-                        <label style="display:inline-flex; align-items:center; gap:0.5rem; margin-top:1.75rem; cursor:pointer;">
-                            <input type="checkbox" name="active" value="1" <?= !empty($reviewsData['active']) ? 'checked' : '' ?>>
-                            Show Floating Rating Badge on Home Hero
+                <div class="form-group" style="flex:0 0 auto; margin-bottom:0; padding-bottom:0.5rem;">
+                    <div class="admin-label-row" style="margin-bottom:0;">
+                        <label for="rev_display_badge" style="display:inline-flex; align-items:center; gap:0.5rem; margin:0; cursor:pointer; font-weight:600; color:var(--text-main); white-space:nowrap;">
+                            <input type="checkbox" id="rev_display_badge" name="active" value="1"
+                                style="accent-color:var(--brand-sage, #3f7a4d); width:16px; height:16px; margin:0; cursor:pointer;"
+                                <?= !empty($reviewsData['active']) ? 'checked' : '' ?>>
+                            <span>Display Rating Badge</span>
                         </label>
-                        <span class="admin-tip-badge" style="margin-top:1.75rem;" tabindex="0" data-tip="Toggles the floating Google rating card on index.html without deleting any reviews.">?</span>
+                        <span class="admin-tip-badge" tabindex="0" data-tip="Toggles the floating Google rating card on index.html without deleting any reviews.">?</span>
                     </div>
                 </div>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Rating Settings</button>
+            <div style="margin-top:1.15rem;">
+                <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Rating Settings</button>
+            </div>
         </form>
+
+        <style>
+            .pds-star-picker {
+                position: relative;
+            }
+            .pds-star-native-select {
+                display: none !important;
+            }
+            .pds-star-custom {
+                position: relative;
+            }
+            .pds-star-trigger {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.5rem;
+                width: 100%;
+                text-align: left;
+                cursor: pointer;
+                color: var(--text-main, #2E261F);
+                background: var(--bg-surface, #FFFFFF);
+            }
+            .pds-star-text {
+                color: var(--text-main, #2E261F);
+                font-weight: 500;
+            }
+            .pds-star-glyphs {
+                color: #E5A900;
+                text-shadow: 0 0 1px rgba(146, 92, 0, 0.35);
+                letter-spacing: 0.04em;
+            }
+            .pds-star-caret {
+                color: var(--text-muted, #5C534B);
+                font-size: 0.85rem;
+                flex-shrink: 0;
+            }
+            .pds-star-menu {
+                position: absolute;
+                top: calc(100% + 4px);
+                left: 0;
+                right: 0;
+                z-index: 50;
+                margin: 0;
+                padding: 0.25rem 0;
+                list-style: none;
+                background: var(--bg-surface, #FFFFFF);
+                border: 1px solid var(--border-subtle, #D6CFC2);
+                border-radius: var(--radius-md, 8px);
+                box-shadow: 0 8px 20px rgba(46, 38, 31, 0.14);
+            }
+            .pds-star-option {
+                padding: 0.45rem 0.75rem;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+            }
+            .pds-star-option:hover,
+            .pds-star-option:focus-visible {
+                background: var(--bg-tint, #F3EFE6);
+                outline: none;
+            }
+            .pds-star-option.is-selected {
+                background: var(--brand-secondary-tint, #EBF0E6);
+            }
+        </style>
+
+        <script>
+            (function () {
+                document.querySelectorAll('[data-star-picker]').forEach(function (picker) {
+                    if (picker.dataset.starBound === '1') return;
+                    picker.dataset.starBound = '1';
+
+                    var select = picker.querySelector('select');
+                    var custom = picker.querySelector('[data-star-custom]');
+                    if (!select || !custom) return;
+
+                    var trigger = custom.querySelector('.pds-star-trigger');
+                    var triggerLabel = custom.querySelector('[data-star-trigger-label]');
+                    var menu = custom.querySelector('.pds-star-menu');
+                    var options = Array.from(menu.querySelectorAll('.pds-star-option'));
+
+                    function syncFromSelect() {
+                        var val = select.value;
+                        var match = options.find(function (opt) { return opt.dataset.value === val; }) || options[0];
+                        options.forEach(function (opt) {
+                            var isSel = opt === match;
+                            opt.classList.toggle('is-selected', isSel);
+                            opt.setAttribute('aria-selected', isSel ? 'true' : 'false');
+                        });
+                        if (match && triggerLabel) {
+                            triggerLabel.innerHTML = match.innerHTML;
+                        }
+                    }
+
+                    function setOpen(open) {
+                        menu.hidden = !open;
+                        if (trigger) {
+                            trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+                        }
+                    }
+
+                    if (trigger) {
+                        trigger.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            setOpen(menu.hidden);
+                        });
+                    }
+
+                    options.forEach(function (opt) {
+                        opt.addEventListener('click', function () {
+                            select.value = opt.dataset.value;
+                            select.dispatchEvent(new Event('change', { bubbles: true }));
+                            syncFromSelect();
+                            setOpen(false);
+                            if (trigger) trigger.focus();
+                        });
+                    });
+
+                    document.addEventListener('click', function (e) {
+                        if (!picker.contains(e.target)) {
+                            setOpen(false);
+                        }
+                    });
+
+                    picker.addEventListener('keydown', function (e) {
+                        if (e.key === 'Escape') {
+                            setOpen(false);
+                            if (trigger) trigger.focus();
+                        }
+                    });
+
+                    syncFromSelect();
+                });
+            })();
+        </script>
 
         <?php if ($editReview !== null || $showNewReviewForm):
             $formRev = $editReview ?? [
@@ -1650,13 +1812,174 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                                 <label for="rev_item_stars">Individual Star Rating *</label>
                                 <span class="admin-tip-badge" tabindex="0" data-tip="Star rating shown on this specific review card (1 to 5 stars).">?</span>
                             </div>
-                            <select id="rev_item_stars" name="stars" class="form-control">
-                                <?php for ($s = 5; $s >= 1; $s--): ?>
-                                    <option value="<?= $s ?>" <?= (int)($formRev['stars'] ?? 5) === $s ? 'selected' : '' ?>>
-                                        <?= $s ?> <?= $s === 1 ? 'Star' : 'Stars' ?> (<?= str_repeat('★', $s) . str_repeat('☆', 5 - $s) ?>)
-                                    </option>
-                                <?php endfor; ?>
-                            </select>
+                            <div class="pds-star-picker" data-star-picker>
+                                <select id="rev_item_stars" name="stars" class="form-control pds-star-native-select" aria-label="Individual Star Rating">
+                                    <?php for ($s = 5; $s >= 1; $s--): ?>
+                                        <option value="<?= $s ?>" <?= (int)($formRev['stars'] ?? 5) === $s ? 'selected' : '' ?>>
+                                            <?= $s ?> <?= $s === 1 ? 'Star' : 'Stars' ?> (<?= str_repeat('★', $s) . str_repeat('☆', 5 - $s) ?>)
+                                        </option>
+                                    <?php endfor; ?>
+                                </select>
+
+                                <div class="pds-star-custom" data-star-custom>
+                                    <button type="button" class="form-control pds-star-trigger" aria-haspopup="listbox" aria-expanded="false">
+                                        <span class="pds-star-label" data-star-trigger-label></span>
+                                        <span class="pds-star-caret" aria-hidden="true">▾</span>
+                                    </button>
+                                    <ul class="pds-star-menu" role="listbox" hidden>
+                                        <?php for ($s = 5; $s >= 1; $s--):
+                                            $selected = (int)($formRev['stars'] ?? 5) === $s;
+                                            $word = $s === 1 ? 'Star' : 'Stars';
+                                        ?>
+                                            <li class="pds-star-option<?= $selected ? ' is-selected' : '' ?>"
+                                                role="option"
+                                                data-value="<?= $s ?>"
+                                                aria-selected="<?= $selected ? 'true' : 'false' ?>">
+                                                <span class="pds-star-text"><?= $s ?> <?= $word ?> (</span><span class="pds-star-glyphs"><?= str_repeat('★', $s) . str_repeat('☆', 5 - $s) ?></span><span class="pds-star-text">)</span>
+                                            </li>
+                                        <?php endfor; ?>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <style>
+                                .pds-star-picker {
+                                    position: relative;
+                                }
+
+                                .pds-star-native-select {
+                                    display: none;
+                                }
+
+                                .pds-star-custom {
+                                    position: relative;
+                                }
+
+                                .pds-star-trigger {
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: space-between;
+                                    gap: 0.5rem;
+                                    width: 100%;
+                                    text-align: left;
+                                    cursor: pointer;
+                                    color: var(--text-main, #2E261F);
+                                }
+
+                                .pds-star-text {
+                                    color: var(--text-main, #2E261F);
+                                    font-weight: 500;
+                                }
+
+                                .pds-star-glyphs {
+                                    color: #E5A900;
+                                    text-shadow: 0 0 1px rgba(146, 92, 0, 0.35);
+                                    letter-spacing: 0.04em;
+                                }
+
+                                .pds-star-caret {
+                                    color: var(--text-muted, #5C534B);
+                                    font-size: 0.85rem;
+                                    flex-shrink: 0;
+                                }
+
+                                .pds-star-menu {
+                                    position: absolute;
+                                    top: calc(100% + 4px);
+                                    left: 0;
+                                    right: 0;
+                                    z-index: 50;
+                                    margin: 0;
+                                    padding: 0.25rem 0;
+                                    list-style: none;
+                                    background: var(--bg-surface, #FFFFFF);
+                                    border: 1px solid var(--border-subtle, #D6CFC2);
+                                    border-radius: var(--radius-md, 8px);
+                                    box-shadow: 0 8px 20px rgba(46, 38, 31, 0.14);
+                                }
+
+                                .pds-star-option {
+                                    padding: 0.45rem 0.75rem;
+                                    cursor: pointer;
+                                    display: flex;
+                                    align-items: center;
+                                }
+
+                                .pds-star-option:hover,
+                                .pds-star-option:focus-visible {
+                                    background: var(--bg-tint, #F3EFE6);
+                                    outline: none;
+                                }
+
+                                .pds-star-option.is-selected {
+                                    background: var(--brand-secondary-tint, #EBF0E6);
+                                }
+                            </style>
+
+                            <script>
+                                (function() {
+                                    document.querySelectorAll('[data-star-picker]').forEach(function(picker) {
+                                        const select = picker.querySelector('select');
+                                        const custom = picker.querySelector('[data-star-custom]');
+                                        const trigger = custom.querySelector('.pds-star-trigger');
+                                        const triggerLabel = custom.querySelector('[data-star-trigger-label]');
+                                        const menu = custom.querySelector('.pds-star-menu');
+                                        const options = Array.from(menu.querySelectorAll('.pds-star-option'));
+
+                                        function syncFromSelect() {
+                                            const val = select.value;
+                                            const match = options.find(function(opt) {
+                                                return opt.dataset.value === val;
+                                            }) || options[0];
+                                            options.forEach(function(opt) {
+                                                const isSel = opt === match;
+                                                opt.classList.toggle('is-selected', isSel);
+                                                opt.setAttribute('aria-selected', isSel ? 'true' : 'false');
+                                            });
+                                            if (match) {
+                                                triggerLabel.innerHTML = match.innerHTML;
+                                            }
+                                        }
+
+                                        function setOpen(open) {
+                                            menu.hidden = !open;
+                                            trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+                                        }
+
+                                        trigger.addEventListener('click', function(e) {
+                                            e.preventDefault();
+                                            setOpen(menu.hidden);
+                                        });
+
+                                        options.forEach(function(opt) {
+                                            opt.addEventListener('click', function() {
+                                                select.value = opt.dataset.value;
+                                                select.dispatchEvent(new Event('change', {
+                                                    bubbles: true
+                                                }));
+                                                syncFromSelect();
+                                                setOpen(false);
+                                                trigger.focus();
+                                            });
+                                        });
+
+                                        document.addEventListener('click', function(e) {
+                                            if (!picker.contains(e.target)) {
+                                                setOpen(false);
+                                            }
+                                        });
+
+                                        picker.addEventListener('keydown', function(e) {
+                                            if (e.key === 'Escape') {
+                                                setOpen(false);
+                                                trigger.focus();
+                                            }
+                                        });
+
+                                        syncFromSelect();
+                                    });
+                                })();
+                            </script>
                         </div>
                     </div>
 
@@ -1770,7 +2093,9 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
             if (monthSel && yearSel && hiddenDate) {
                 function syncReviewDate() {
                     hiddenDate.value = monthSel.value + ' ' + yearSel.value;
-                    hiddenDate.dispatchEvent(new Event('change', { bubbles: true }));
+                    hiddenDate.dispatchEvent(new Event('change', {
+                        bubbles: true
+                    }));
                 }
                 monthSel.addEventListener('change', syncReviewDate);
                 yearSel.addEventListener('change', syncReviewDate);
@@ -1787,7 +2112,9 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
                 var isOther = sel.value === '__other__';
                 customInput.style.setProperty('display', isOther ? 'block' : 'none', 'important');
                 hiddenCat.value = isOther ? customInput.value.trim() : sel.value;
-                hiddenCat.dispatchEvent(new Event('change', { bubbles: true }));
+                hiddenCat.dispatchEvent(new Event('change', {
+                    bubbles: true
+                }));
             }
 
             sel.addEventListener('change', function() {
