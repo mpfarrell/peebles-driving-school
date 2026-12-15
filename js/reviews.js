@@ -1,6 +1,6 @@
 // ==========================================================================
 // js/reviews.js — Single Source of Truth for Reviews (index.html & reviews.html)
-// Auto-published by Admin Portal (2026-12-14 22:05:02 UTC)
+// Auto-published by Admin Portal (2026-12-15 08:03:21 UTC)
 // Master source: admin/data/config/reviews-config.json
 // ==========================================================================
 
@@ -8,7 +8,7 @@ window.PDS_REVIEWS = {
   active: true,
   rating: "5.0",
   stars: 5,
-  reviewCountOverride: 18,
+  reviewCountOverride: 19,
   perPage: 6,
   googleProfileUrl: "https://www.google.com/search?q=Peebles+Driving+School",
   reviewsPageUrl: "reviews.html",

@@ -1762,6 +1762,45 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
         </div>
     </section>
 
+    <script>
+        (function() {
+            var monthSel = document.getElementById('rev_date_month');
+            var yearSel = document.getElementById('rev_date_year');
+            var hiddenDate = document.getElementById('rev_date');
+            if (monthSel && yearSel && hiddenDate) {
+                function syncReviewDate() {
+                    hiddenDate.value = monthSel.value + ' ' + yearSel.value;
+                    hiddenDate.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                monthSel.addEventListener('change', syncReviewDate);
+                yearSel.addEventListener('change', syncReviewDate);
+                syncReviewDate();
+            }
+
+            /* Generates a free text field when "Other / Custom" review category is selected to allow for ad-hoc review types */
+            var sel = document.getElementById('rev_category_select');
+            var customInput = document.getElementById('rev_category_custom');
+            var hiddenCat = document.getElementById('rev_category');
+            if (!sel || !customInput || !hiddenCat) return;
+
+            function syncCategory() {
+                var isOther = sel.value === '__other__';
+                customInput.style.setProperty('display', isOther ? 'block' : 'none', 'important');
+                hiddenCat.value = isOther ? customInput.value.trim() : sel.value;
+                hiddenCat.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+
+            sel.addEventListener('change', function() {
+                syncCategory();
+                if (sel.value === '__other__') {
+                    customInput.focus();
+                }
+            });
+            customInput.addEventListener('input', syncCategory);
+            syncCategory();
+        })();
+    </script>
+
 <?php elseif ($activeTab === 'theme'): ?>
     <?php
     $activeThemeId = $themesManifest['activeTheme'];
@@ -4121,46 +4160,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 
     <script>
         (function() {
-            var monthSel = document.getElementById('rev_date_month');
-            var yearSel = document.getElementById('rev_date_year');
-            var hiddenDate = document.getElementById('rev_date');
-            if (!monthSel || !yearSel || !hiddenDate) return;
-
-            function syncReviewDate() {
-                hiddenDate.value = monthSel.value + ' ' + yearSel.value;
-            }
-            monthSel.addEventListener('change', syncReviewDate);
-            yearSel.addEventListener('change', syncReviewDate);
-            syncReviewDate();
-        })();
-
-        /* Generates a free text field when "Other / Custom" review category is selected to allow for ad-hoc review types */
-        (function() {
-            var sel = document.getElementById('rev_category_select');
-            var customInput = document.getElementById('rev_category_custom');
-            var hiddenCat = document.getElementById('rev_category');
-            if (!sel || !customInput || !hiddenCat) return;
-
-            function syncCategory() {
-                var isOther = sel.value === '__other__';
-                customInput.style.setProperty('display', isOther ? 'block' : 'none', 'important');
-                hiddenCat.value = isOther ? customInput.value.trim() : sel.value;
-                hiddenCat.dispatchEvent(new Event('change', {
-                    bubbles: true
-                }));
-            }
-
-            sel.addEventListener('change', function() {
-                syncCategory();
-                if (sel.value === '__other__') {
-                    customInput.focus();
-                }
-            });
-            customInput.addEventListener('input', syncCategory);
-            syncCategory();
-        })();
-
-        (function() {
             const perHourChk = document.getElementById('srv_per_hour');
             const suffixWrap = document.getElementById('srvSuffixWrap');
             if (perHourChk && suffixWrap) {
@@ -4314,21 +4313,6 @@ pds_render_admin_header('Admin Hub', $activeTab === 'hub' ? 'hub' : '', $activeT
 <?php
 $unsavedGuardHtml = <<<'HTML'
 <script>
-
-(function () {
-  var monthSel = document.getElementById('rev_date_month');
-  var yearSel  = document.getElementById('rev_date_year');
-  var hiddenDate = document.getElementById('rev_date');
-  if (!monthSel || !yearSel || !hiddenDate) return;
-
-  function syncReviewDate() {
-                hiddenDate.value = monthSel.value + ' ' + yearSel.value;
-                hiddenDate.dispatchEvent(new Event('change', { bubbles: true }));
-  }  
-  monthSel.addEventListener('change', syncReviewDate);
-  yearSel.addEventListener('change', syncReviewDate);
-  syncReviewDate();
-})();
 (function () {
     const forms = Array.from(document.querySelectorAll('main.admin-main form')).filter(function (form) {
         const act = form.querySelector('input[name="action"]');
