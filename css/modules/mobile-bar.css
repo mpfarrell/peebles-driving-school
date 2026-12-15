@@ -17,14 +17,23 @@
     bottom: 0;
     z-index: 950;
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 0.5rem;
-    padding: 0.65rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom));
+    padding: 0.65rem max(0.75rem, env(safe-area-inset-left)) calc(0.65rem + env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-right));
     background-color: var(--bg-page);
     border-top: 1px solid var(--border-subtle);
     box-shadow: 0 -4px 18px rgba(46, 38, 31, 0.12);
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     transition: transform 0.24s ease, opacity 0.24s ease;
+  }
+
+  .mobile-quick-bar::-webkit-scrollbar {
+    display: none;
   }
 
   .mobile-quick-bar.is-dismissed {
@@ -34,15 +43,15 @@
   }
 
   .mqb-btn {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
     min-height: 44px;
-    padding: 0.55rem 0.95rem;
+    padding: 0.55rem 0.8rem;
     font-family: var(--font-sans);
-    font-size: 0.92rem;
+    font-size: 0.86rem;
     font-weight: 800;
     border-radius: var(--radius-sm);
     text-decoration: none;
@@ -64,6 +73,7 @@
     flex: 0 0 36px;
     width: 36px;
     height: 44px;
+    margin-left: auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
