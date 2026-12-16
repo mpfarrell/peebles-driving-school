@@ -191,9 +191,12 @@ $allowedCategories = [
     'lead',
     'mock_funnel',
     'readiness_funnel',
+    'test_day_funnel',
+    'resources_funnel',
     'offer',
     'online_booking',
     'adi_coaching',
+    'smtm_funnel',
     'transmission_selector',
 ];
 if (!in_array($category, $allowedCategories, true)) {
@@ -233,6 +236,24 @@ if ($category === 'offer') {
     $offerMetrics[$offerId][$event] = (int)($offerMetrics[$offerId][$event] ?? 0) + 1;
     $offerMetrics[$offerId]['daily'][$todayKey] = (int)($offerMetrics[$offerId]['daily'][$todayKey] ?? 0) + 1;
     pds_write_json_atomic(PDS_PRIVATE_OFFER_METRICS_FILE, $offerMetrics);
+} elseif ($category === 'resources_funnel') {
+    $targetKey   = $instructor !== '' ? $instructor : 'unknown';
+    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
+
+    $siteMetrics['resources_funnel'][$event]['total']                 = (int)($siteMetrics['resources_funnel'][$event]['total'] ?? 0) + 1;
+    $siteMetrics['resources_funnel'][$event]['by_target'][$targetKey] = (int)($siteMetrics['resources_funnel'][$event]['by_target'][$targetKey] ?? 0) + 1;
+    $siteMetrics['resources_funnel']['daily'][$todayKey]              = (int)($siteMetrics['resources_funnel']['daily'][$todayKey] ?? 0) + 1;
+
+    pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
+} elseif ($category === 'smtm_funnel') {
+    $choiceKey   = pds_clean_key((string)($data['choice'] ?? 'general'), 48);
+    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
+
+    $siteMetrics['smtm_funnel'][$event]['total']                 = (int)($siteMetrics['smtm_funnel'][$event]['total'] ?? 0) + 1;
+    $siteMetrics['smtm_funnel'][$event]['by_choice'][$choiceKey] = (int)($siteMetrics['smtm_funnel'][$event]['by_choice'][$choiceKey] ?? 0) + 1;
+    $siteMetrics['smtm_funnel']['daily'][$todayKey]              = (int)($siteMetrics['smtm_funnel']['daily'][$todayKey] ?? 0) + 1;
+
+    pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
 } elseif ($category === 'online_booking') {
     $durationKey = pds_clean_key((string)($data['duration'] ?? '60'), 16);
     $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
@@ -289,14 +310,75 @@ if ($category === 'offer') {
     $siteMetrics['mock_funnel']['daily'][$todayKey] = (int)($siteMetrics['mock_funnel']['daily'][$todayKey] ?? 0) + 1;
     pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
 } elseif ($category === 'readiness_funnel') {
-    $tierKey     = $instructor !== '' ? $instructor : 'general';
-    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
+    $tierKey        = pds_clean_key((string)($data['tier'] ?? $instructor), 32);
+    if ($tierKey === '') {
+        $tierKey = 'general';
+    }
+    $typeKey        = pds_clean_key((string)($data['type'] ?? ''), 32);
+    $destinationKey = pds_clean_key((string)($data['destination'] ?? ''), 48);
+    $instKey        = $instructor !== '' ? $instructor : 'general';
 
+    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
     $siteMetrics['readiness_funnel'][$event]['total']             = (int)($siteMetrics['readiness_funnel'][$event]['total'] ?? 0) + 1;
     $siteMetrics['readiness_funnel'][$event][$tierKey]            = (int)($siteMetrics['readiness_funnel'][$event][$tierKey] ?? 0) + 1;
     $siteMetrics['readiness_funnel']['by_tier'][$event][$tierKey] = (int)($siteMetrics['readiness_funnel']['by_tier'][$event][$tierKey] ?? 0) + 1;
-    $siteMetrics['readiness_funnel']['daily'][$todayKey]          = (int)($siteMetrics['readiness_funnel']['daily'][$todayKey] ?? 0) + 1;
 
+    if ($typeKey !== '') {
+        $siteMetrics['readiness_funnel']['by_type'][$event][$typeKey] =
+            (int)($siteMetrics['readiness_funnel']['by_type'][$event][$typeKey] ?? 0) + 1;
+    }
+
+    if ($destinationKey !== '') {
+        $siteMetrics['readiness_funnel']['by_destination'][$event][$destinationKey] =
+            (int)($siteMetrics['readiness_funnel']['by_destination'][$event][$destinationKey] ?? 0) + 1;
+    }
+
+    if ($event === 'form_submit') {
+        $siteMetrics['readiness_funnel']['by_instructor'][$event][$instKey] =
+            (int)($siteMetrics['readiness_funnel']['by_instructor'][$event][$instKey] ?? 0) + 1;
+        $siteMetrics['readiness_funnel']['by_tier_instructor'][$event][$tierKey][$instKey] =
+            (int)($siteMetrics['readiness_funnel']['by_tier_instructor'][$event][$tierKey][$instKey] ?? 0) + 1;
+    }
+
+    $siteMetrics['readiness_funnel']['daily'][$todayKey] = (int)($siteMetrics['readiness_funnel']['daily'][$todayKey] ?? 0) + 1;
+    pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
+} elseif ($category === 'test_day_funnel') {
+    $stageKey       = pds_clean_key((string)($data['stage'] ?? ''), 32);
+    $modeKey        = pds_clean_key((string)($data['mode'] ?? ''), 24);
+    $itemKey        = pds_clean_key((string)($data['item'] ?? ''), 32);
+    $destinationKey = pds_clean_key((string)($data['destination'] ?? ''), 48);
+    $typeKey        = pds_clean_key((string)($data['type'] ?? ''), 32);
+    $instKey        = $instructor !== '' ? $instructor : 'general';
+
+    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
+    $siteMetrics['test_day_funnel'][$event]['total'] = (int)($siteMetrics['test_day_funnel'][$event]['total'] ?? 0) + 1;
+
+    if ($stageKey !== '') {
+        $siteMetrics['test_day_funnel']['by_stage'][$event][$stageKey] =
+            (int)($siteMetrics['test_day_funnel']['by_stage'][$event][$stageKey] ?? 0) + 1;
+    }
+    if ($modeKey !== '') {
+        $siteMetrics['test_day_funnel']['by_mode'][$event][$modeKey] =
+            (int)($siteMetrics['test_day_funnel']['by_mode'][$event][$modeKey] ?? 0) + 1;
+    }
+    if ($itemKey !== '') {
+        $siteMetrics['test_day_funnel']['by_item'][$event][$itemKey] =
+            (int)($siteMetrics['test_day_funnel']['by_item'][$event][$itemKey] ?? 0) + 1;
+    }
+    if ($destinationKey !== '') {
+        $siteMetrics['test_day_funnel']['by_destination'][$event][$destinationKey] =
+            (int)($siteMetrics['test_day_funnel']['by_destination'][$event][$destinationKey] ?? 0) + 1;
+    }
+    if ($typeKey !== '') {
+        $siteMetrics['test_day_funnel']['by_type'][$event][$typeKey] =
+            (int)($siteMetrics['test_day_funnel']['by_type'][$event][$typeKey] ?? 0) + 1;
+    }
+    if ($event === 'form_submit') {
+        $siteMetrics['test_day_funnel']['by_instructor'][$event][$instKey] =
+            (int)($siteMetrics['test_day_funnel']['by_instructor'][$event][$instKey] ?? 0) + 1;
+    }
+
+    $siteMetrics['test_day_funnel']['daily'][$todayKey] = (int)($siteMetrics['test_day_funnel']['daily'][$todayKey] ?? 0) + 1;
     pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
 } else {
     $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);

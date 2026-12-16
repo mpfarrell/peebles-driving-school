@@ -13,6 +13,9 @@
 //   9. Footer Copyright Year Fallback
 //  10. Interactive "Show Me, Tell Me" DVSA Exam Trainer (show-me-tell-me.html)
 //  11. Interactive 6-Point Test Readiness Checklist (test-readiness.html)
+//  12. Useful Links & Guides Click Tracking (resources.html)
+//  13. Practical Test Day Guide Telemetry (test-day.html)
+//  14. Home Page Book Spotlight Click Tracking (index.html)
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -114,7 +117,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ? `Recommended: Manual Driving Lessons with ${leadInst.name}`
         : skillKey === 'unsure'
           ? `Recommended: Switch Smoothly to Automatic with ${leadInst.name}`
-          : `Recommended: Automatic Lessons with ${leadInst.name}`;
+          : `Recommended: Automatic Driving Lessons with ${leadInst.name}`;
 
       const copy = isManual
         ? `Passing in a manual gives you a full Category B licence to drive both manual and automatic cars. ${leadInst.name} teaches in a ${leadInst.car} across Peebles and Galashiels test routes.`
@@ -268,6 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
       automatic: `${autoGreeting}, I'd like to enquire about automatic driving lessons. I live in [Town/Village] and my general availability is...`,
       switch: `${autoGreeting}, I've had some manual lessons previously and am interested in switching to automatic. I live in [Town/Village] and my availability is...`,
       adi: `${adiGreeting}, I'd like to enquire about ADI / PDI driving instructor coaching (Part 3 or Standards Check). I'm based in [Town/Village] and my current stage is...`,
+      assessment: `Hi, I'd like to book an assessment lesson to check my driving standard and next steps. Preferred gearbox (Manual / Automatic): `,
       mock: `Hi, I'd like to book a mock driving test ahead of my practical test at ${centreLabel}. Preferred gearbox (Manual / Automatic): `,
       refresher: "Hi, I'm a full licence holder looking to book refresher driving lessons. Preferred gearbox (Manual / Automatic): ",
       motorway: "Hi, I'd like to enquire about motorway and dual carriageway confidence lessons. Preferred gearbox (Manual / Automatic): ",
@@ -338,6 +342,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  window.PDS_TRACK_METRIC = sendSiteMetric;
+
   if (contactForm) {
     contactForm.addEventListener('submit', (e) => {
       const isLocal = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
@@ -349,7 +355,7 @@ document.addEventListener('DOMContentLoaded', () => {
         formStatus.classList.add('is-visible');
       }
 
-      const selectedInst = instructorSelect ? instructorSelect.value : 'unknown';
+      const selectedInst = (instructorSelect && instructorSelect.value) ? instructorSelect.value : 'unknown';
 
       // A. Primary site-wide lead metric
       sendSiteMetric({
@@ -387,7 +393,6 @@ document.addEventListener('DOMContentLoaded', () => {
           event: 'form_submit',
           centre: mockCentre,
           instructor: selectedInst || 'general',
-          instructor: mockCentre,
           page: currentPageName,
           skip_page: true
         });
@@ -400,10 +405,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // E. Step 3 of the Test Readiness Checklist funnel
       if (sourceParam === 'readiness') {
+        const readinessType = typeParam || 'general';
         sendSiteMetric({
           category: 'readiness_funnel',
           event: 'form_submit',
-          instructor: typeParam || 'general',
+          tier: readinessType,
+          type: readinessType,
+          instructor: selectedInst,
+          page: 'contact-us.html',
+          skip_page: true
+        });
+      }
+
+      // F. Downstream submission from the Practical Test Day Guide funnel
+      if (sourceParam === 'test-day') {
+        sendSiteMetric({
+          category: 'test_day_funnel',
+          event: 'form_submit',
+          type: typeParam || 'mock',
+          instructor: selectedInst,
           page: 'contact-us.html',
           skip_page: true
         });
@@ -621,6 +641,19 @@ document.addEventListener('DOMContentLoaded', () => {
     let activeFilter = 'all';
     let mockSubset = null;
 
+    const trackMetric = window.PDS_TRACK_METRIC;
+    function emitSmtmEvent(eventName, choiceVal) {
+      if (typeof trackMetric !== 'function') return;
+      trackMetric({
+        category: 'smtm_funnel',
+        event: eventName,
+        choice: choiceVal || 'general',
+        instructor: 'general',
+        page: 'show-me-tell-me.html',
+        skip_page: true
+      });
+    }
+
     function saveConfident() {
       try {
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(confidentSet)));
@@ -710,24 +743,30 @@ document.addEventListener('DOMContentLoaded', () => {
     smtmGrid.addEventListener('click', (e) => {
       const revealBtn = e.target.closest('[data-smtm-reveal]');
       if (revealBtn) {
-        const target = document.getElementById(revealBtn.getAttribute('data-smtm-reveal'));
+        const answerId = revealBtn.getAttribute('data-smtm-reveal');
+        const target = document.getElementById(answerId);
         if (!target) return;
         const isOpen = revealBtn.getAttribute('aria-expanded') === 'true';
         target.hidden = isOpen;
         revealBtn.setAttribute('aria-expanded', String(!isOpen));
         revealBtn.innerHTML = isOpen ? 'Reveal Model Answer &darr;' : 'Hide Answer &uarr;';
+        if (!isOpen) {
+          emitSmtmEvent('reveal_answer', answerId.replace(/^smtm-ans-/, ''));
+        }
         return;
       }
 
       const masterBtn = e.target.closest('[data-smtm-master]');
       if (masterBtn) {
         const qId = masterBtn.getAttribute('data-smtm-master');
-        if (confidentSet.has(qId)) {
-          confidentSet.delete(qId);
-        } else {
+        const nowMastered = !confidentSet.has(qId);
+        if (nowMastered) {
           confidentSet.add(qId);
+        } else {
+          confidentSet.delete(qId);
         }
         saveConfident();
+        emitSmtmEvent(nowMastered ? 'mark_confident' : 'unmark_confident', qId);
         renderSmtmCards();
       }
     });
@@ -750,6 +789,7 @@ document.addEventListener('DOMContentLoaded', () => {
           b.classList.toggle('btn-secondary', !isMatch);
           b.setAttribute('aria-pressed', String(isMatch));
         });
+        emitSmtmEvent('filter_select', activeFilter);
         renderSmtmCards();
       });
     });
@@ -768,6 +808,7 @@ document.addEventListener('DOMContentLoaded', () => {
           b.setAttribute('aria-pressed', 'false');
         });
         if (resetBtn) resetBtn.hidden = false;
+        emitSmtmEvent('simulate_pair', 'random_pair');
         renderSmtmCards();
       });
     }
@@ -784,9 +825,16 @@ document.addEventListener('DOMContentLoaded', () => {
           b.classList.toggle('btn-secondary', !isAll);
           b.setAttribute('aria-pressed', String(isAll));
         });
+        emitSmtmEvent('reset_list', 'all');
         renderSmtmCards();
       });
     }
+
+    document.querySelectorAll('[data-smtm-nav]').forEach((navLink) => {
+      navLink.addEventListener('click', () => {
+        emitSmtmEvent(navLink.getAttribute('data-smtm-nav') || 'nav_link', 'callout');
+      });
+    });
 
     filterButtons.forEach((b) => {
       if (b.getAttribute('data-smtm-filter') === 'all') {
@@ -833,6 +881,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sendSiteMetric({
         category: 'readiness_funnel',
         event: 'checklist_engaged',
+        tier: tierName,
         instructor: tierName,
         page: 'test-readiness.html',
         skip_page: true
@@ -861,8 +910,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (verdictCopy) verdictCopy.textContent = 'Select each statement above that applies to your recent drives to see where you stand and which preparation step will give you the biggest boost before test day.';
         if (actionsBox) {
           actionsBox.innerHTML = `
-            <a href="test-routes.html" class="btn btn-sage">Explore Test Route Guidance &rarr;</a>
-            <a href="show-me-tell-me.html" class="btn btn-secondary">Practise &ldquo;Show Me, Tell Me&rdquo; &rarr;</a>
+            <a href="test-routes.html" class="btn btn-sage" data-readiness-nav="test-routes">Explore Test Route Guidance &rarr;</a>
+            <a href="show-me-tell-me.html" class="btn btn-secondary" data-readiness-nav="show-me-tell-me">Practise &ldquo;Show Me, Tell Me&rdquo; &rarr;</a>
           `;
         }
       } else if (count <= 3) {
@@ -872,8 +921,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (verdictCopy) verdictCopy.textContent = 'You have solid foundations in place, but booking a test before all 6 skills feel automatic risks unnecessary test-day stress. Focus on structured lessons and polish your vehicle safety checks first.';
         if (actionsBox) {
           actionsBox.innerHTML = `
-            <a href="contact-us.html?source=readiness#enquiry-form" class="btn btn-primary" data-readiness-cta="building">Book an Assessment Lesson &rarr;</a>
-            <a href="show-me-tell-me.html" class="btn btn-secondary">Practise &ldquo;Show Me, Tell Me&rdquo; &rarr;</a>
+            <a href="contact-us.html?type=assessment&source=readiness#enquiry-form" class="btn btn-primary" data-readiness-cta="building" data-readiness-type="assessment">Book an Assessment Lesson &rarr;</a>
+            <a href="show-me-tell-me.html" class="btn btn-secondary" data-readiness-nav="show-me-tell-me">Practise &ldquo;Show Me, Tell Me&rdquo; &rarr;</a>
           `;
         }
       } else if (count <= 5) {
@@ -883,8 +932,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (verdictCopy) verdictCopy.textContent = 'You are close to test standard! A full 40-minute mock test around Peebles or Galashiels will highlight any remaining habits under realistic examiner conditions.';
         if (actionsBox) {
           actionsBox.innerHTML = `
-            <a href="contact-us.html?type=mock&source=readiness#enquiry-form" class="btn btn-primary" data-readiness-cta="almost_ready">Book a Mock Driving Test &rarr;</a>
-            <a href="test-routes.html" class="btn btn-sage">Review Peebles &amp; Galashiels Routes &rarr;</a>
+            <a href="contact-us.html?type=mock&source=readiness#enquiry-form" class="btn btn-primary" data-readiness-cta="almost_ready" data-readiness-type="mock">Book a Mock Driving Test &rarr;</a>
+            <a href="test-routes.html" class="btn btn-sage" data-readiness-nav="test-routes">Review Peebles &amp; Galashiels Routes &rarr;</a>
           `;
         }
       } else {
@@ -894,25 +943,61 @@ document.addEventListener('DOMContentLoaded', () => {
         if (verdictCopy) verdictCopy.textContent = 'You have ticked all 6 DVSA readiness standards. Keep your driving sharp with a final pre-test warm-up or arrange Test Day Car Hire with your instructor.';
         if (actionsBox) {
           actionsBox.innerHTML = `
-            <a href="contact-us.html?type=testhire&source=readiness#enquiry-form" class="btn btn-primary" data-readiness-cta="test_ready">Enquire About Test Day Car Hire &rarr;</a>
-            <a href="services.html" class="btn btn-secondary">View Test Day Packages &rarr;</a>
+            <a href="contact-us.html?type=testhire&source=readiness#enquiry-form" class="btn btn-primary" data-readiness-cta="test_ready" data-readiness-type="testhire">Enquire About Test Day Car Hire &rarr;</a>
+            <a href="services.html" class="btn btn-secondary" data-readiness-nav="services">View Test Day Packages &rarr;</a>
           `;
         }
       }
     }
 
+    // Track inline links inside checklist cards without double-toggling the <label>
+    readinessRoot.addEventListener('click', (e) => {
+      const cardLink = e.target.closest('[data-readiness-card-link]');
+      if (!cardLink) return;
+
+      e.stopPropagation();
+      const dest = cardLink.getAttribute('data-readiness-card-link') || 'unknown';
+      sendSiteMetric({
+        category: 'readiness_funnel',
+        event: 'card_link_click',
+        tier: currentTier,
+        instructor: currentTier,
+        destination: dest,
+        page: 'test-readiness.html',
+        skip_page: true
+      });
+    });
+
     if (actionsBox) {
       actionsBox.addEventListener('click', (e) => {
         const ctaBtn = e.target.closest('[data-readiness-cta]');
-        if (!ctaBtn) return;
+        if (ctaBtn) {
+          const readinessType = ctaBtn.getAttribute('data-readiness-type') || 'general';
+          sendSiteMetric({
+            category: 'readiness_funnel',
+            event: 'cta_click',
+            tier: ctaBtn.getAttribute('data-readiness-cta') || currentTier,
+            type: readinessType,
+            instructor: ctaBtn.getAttribute('data-readiness-cta') || currentTier,
+            page: 'test-readiness.html',
+            skip_page: true
+          });
+          return;
+        }
 
-        sendSiteMetric({
-          category: 'readiness_funnel',
-          event: 'cta_click',
-          instructor: ctaBtn.getAttribute('data-readiness-cta') || currentTier,
-          page: 'test-readiness.html',
-          skip_page: true
-        });
+        const navLink = e.target.closest('[data-readiness-nav]');
+        if (navLink) {
+          const dest = navLink.getAttribute('data-readiness-nav') || 'unknown';
+          sendSiteMetric({
+            category: 'readiness_funnel',
+            event: 'cta_nav',
+            tier: currentTier,
+            instructor: currentTier,
+            destination: dest,
+            page: 'test-readiness.html',
+            skip_page: true
+          });
+        }
       });
     }
 
@@ -926,6 +1011,144 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     updateReadinessUI(false);
+  }
+
+  // ========================================================================
+  // 12. Useful Links & Guides Click Tracking (resources.html)
+  // ========================================================================
+  if (currentPageName === 'resources.html') {
+    document.querySelectorAll('[data-res-track]').forEach((link) => {
+      link.addEventListener('click', () => {
+        const eventName = link.getAttribute('data-res-track') || 'resource_click';
+        const targetKey = link.getAttribute('data-res-target') || 'unknown';
+        sendSiteMetric({
+          category: 'resources_funnel',
+          event: eventName,
+          instructor: targetKey,
+          page: 'resources.html',
+          skip_page: true
+        });
+      });
+    });
+  }
+
+  // ========================================================================
+  // 13. Practical Test Day Guide Telemetry (test-day.html)
+  // ========================================================================
+  if (currentPageName === 'test-day.html') {
+    let activeStage = 1;
+    const ENGAGED_KEY = 'pds_test_day_checklist_engaged';
+    const tdgCheckboxes = document.querySelectorAll('.tdg-check-input');
+    const tdgResetBtn = document.getElementById('btn-reset-checklist');
+
+    function emitTestDayMetric(eventName, extraProps) {
+      sendSiteMetric(Object.assign({
+        category: 'test_day_funnel',
+        event: eventName,
+        page: 'test-day.html',
+        skip_page: true
+      }, extraProps || {}));
+    }
+
+    window.addEventListener('pds:test-day-stage-changed', (e) => {
+      const detail = (e && e.detail) || {};
+      const nextStage = parseInt(detail.stage, 10) || activeStage;
+      const method = detail.method || '';
+
+      if (method === 'mode_step' || method === 'mode_all') {
+        const mode = method === 'mode_all' ? 'all' : 'step';
+        emitTestDayMetric('mode_switch', {
+          mode,
+          stage: mode === 'all' ? 'all_stages' : `stage_${nextStage}`
+        });
+        return;
+      }
+
+      if (method === 'next_finish') {
+        emitTestDayMetric('cta_click', {
+          destination: 'mock-pitch',
+          stage: `stage_${nextStage}`,
+          method: 'next_finish'
+        });
+        return;
+      }
+
+      activeStage = nextStage;
+      if (method) {
+        emitTestDayMetric('stage_view', {
+          stage: `stage_${activeStage}`,
+          method,
+          instructor: `stage_${activeStage}`
+        });
+      }
+    });
+
+    tdgCheckboxes.forEach((box) => {
+      box.addEventListener('change', () => {
+        try {
+          if (!sessionStorage.getItem(ENGAGED_KEY)) {
+            sessionStorage.setItem(ENGAGED_KEY, '1');
+            emitTestDayMetric('checklist_engage', {
+              stage: `stage_${activeStage}`
+            });
+          }
+        } catch (e) { }
+
+        const total = tdgCheckboxes.length;
+        const checkedCount = Array.from(tdgCheckboxes).filter((cb) => cb.checked).length;
+        const itemKey = box.getAttribute('data-item') || 'unknown';
+
+        emitTestDayMetric('checklist_item', {
+          item: itemKey,
+          state: box.checked ? 'checked' : 'unchecked',
+          progress: `${checkedCount}_of_${total}`
+        });
+
+        if (total > 0 && checkedCount === total) {
+          emitTestDayMetric('checklist_complete', {
+            completed_count: checkedCount,
+            total_count: total
+          });
+        }
+      });
+    });
+
+    if (tdgResetBtn) {
+      tdgResetBtn.addEventListener('click', () => {
+        emitTestDayMetric('checklist_reset', {
+          stage: `stage_${activeStage}`
+        });
+      });
+    }
+
+    document.querySelectorAll('[data-tdg-cta]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const dest = el.getAttribute('data-tdg-cta') || 'unknown';
+        emitTestDayMetric('cta_click', {
+          destination: dest,
+          stage: `stage_${activeStage}`
+        });
+      });
+    });
+  }
+
+// ========================================================================
+  // 14. Practice Makes Perfect Book Spotlight Click Tracking (index.html & ian.html)
+  // ========================================================================
+  if (currentPageName === 'index.html' || currentPageName === 'ian.html') {
+    document.querySelectorAll('[data-book-track]').forEach((link) => {
+      link.addEventListener('click', () => {
+        const targetKey = link.getAttribute('data-book-track') || 'book_link';
+        sendSiteMetric({
+          category: 'resources_funnel',
+          event: 'book_click',
+          instructor: targetKey,
+          source_page: currentPageName,
+          page: currentPageName,
+          skip_page: true
+        });
+      });
+    });
   }
 
   // everything must be written above this line to avoid errors in the console when the DOM is not fully loaded yet

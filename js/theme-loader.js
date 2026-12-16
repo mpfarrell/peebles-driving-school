@@ -88,7 +88,7 @@
     },
     'show-me-tell-me': {
       modules: [],
-      page: 'css/pages/show-me-tell-me.css'
+      page: 'css/pages/resources/show-me-tell-me.css'
     },
     'test-day': {
       modules: [],

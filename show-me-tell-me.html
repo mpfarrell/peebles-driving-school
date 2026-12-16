@@ -78,7 +78,7 @@
     <section class="section">
       <div class="container">
         <!-- Interactive Controls & Random 2-Question Test-Day Simulator -->
-        <div class="card card-accent-top" style="margin-bottom: 2rem;">
+        <div class="card card-accent-top smtm-control-card">
           <div class="smtm-toolbar">
             <div class="smtm-filters" role="group" aria-label="Filter questions by type">
               <button type="button" class="btn btn-sm smtm-filter-btn is-active" data-smtm-filter="all" aria-pressed="true">All 21 Questions</button>
@@ -98,7 +98,7 @@
         </div>
 
         <!-- Question Cards Grid (Populated via js/main.js from js/show-me-tell-me.js) -->
-        <div id="smtmGrid" class="grid-2" aria-live="polite"></div>
+        <div id="smtmGrid" class="grid-2 smtm-grid" aria-live="polite"></div>
 
         <!-- Practical Test Coaching Callout -->
         <div class="card mock-pitch-card">
@@ -109,8 +109,8 @@
               <p>Answering one or both questions incorrectly only records <strong>1 driving fault (minor)</strong>—unless you lose control of the car while trying to operate a switch on the move. Want to practise both the questions and local Peebles or Galashiels routes under real test conditions?</p>
             </div>
             <div class="mock-pitch-cta">
-              <a href="test-routes.html" class="btn btn-sage">Explore Test Route Guidance &rarr;</a>
-              <a href="test-readiness.html" class="btn btn-secondary">6-Point Test Readiness Check &rarr;</a>
+              <a href="test-routes.html" class="btn btn-sage" data-smtm-nav="nav_test_routes">Explore Test Route Guidance &rarr;</a>
+              <a href="test-readiness.html" class="btn btn-secondary" data-smtm-nav="nav_readiness">6-Point Test Readiness Check &rarr;</a>
             </div>
           </div>
         </div>
@@ -123,7 +123,7 @@
   <script src="js/instructors.js"></script>
   <script src="js/show-me-tell-me.js"></script>
   <script src="js/services-config.js"></script>
-<script src="js/layout.js"></script>
+  <script src="js/layout.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

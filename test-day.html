@@ -75,7 +75,7 @@
             "@type": "HowToStep",
             "position": 3,
             "name": "General Driving & Independent Driving",
-            "text": "Drive for around 40 minutes across varied road and traffic conditions, including 20 minutes of independent driving following a sat-nav or road signs."
+            "text": "Drive for 35 to 40 minutes across varied road and traffic conditions, some of which will consist of independent driving following a sat-nav or road signs."
           },
           {
             "@type": "HowToStep",
@@ -260,7 +260,7 @@
               </div>
 
               <!-- Link to Interactive Show Me, Tell Me Trainer -->
-              <a id="link-show-me-tell-me" href="show-me-tell-me.html" class="tdg-trainer-link">
+              <a id="link-show-me-tell-me" href="show-me-tell-me.html" class="tdg-trainer-link" data-tdg-cta="show-me-tell-me">
                 <span class="tdg-trainer-main">
                   <span class="tdg-crest-badge" aria-hidden="true">
                     <img src="images/pds-emblem.webp" alt="Peebles Driving School Emblem" width="240" height="240">
@@ -316,9 +316,9 @@
               <div class="tdg-emergency-box">
                 <div class="tdg-emergency-header">
                   <h3>The Emergency Stop</h3>
-                  <span class="tdg-emergency-badge">1 in 3 Tests</span>
+                  <span class="tdg-emergency-badge">1 in 7 Tests</span>
                 </div>
-                <p>Roughly <strong>1 in 3 tests</strong> include a controlled emergency stop. Here is the exact
+                <p>Roughly <strong>1 in 7 tests</strong> include a controlled emergency stop. Here is the exact
                   tell-tale sign that it&rsquo;s about to happen:</p>
                 <p><strong>How to spot it coming:</strong> The examiner will ask you to pull up on the left on a quiet,
                   straight road with clear visibility and no parked cars narrowing the lane. They will give you a
@@ -342,12 +342,12 @@
                 <span class="eyebrow">Stage 5 of 6 &bull; Navigation</span>
                 <span class="tdg-stage-timing">~20 Minutes of Drive</span>
               </div>
-              <h2>Independent Driving (20 Minutes)</h2>
+              <h2>Independent Driving</h2>
 
               <div class="tdg-subblock">
                 <h3>Sat Nav or Traffic Signs</h3>
-                <p>Around <strong>20 minutes</strong> of your drive (Practical Test Duration 35&ndash;40 mins) will be
-                  independent driving. In roughly <strong>4 out of 5 tests</strong>, you&rsquo;ll follow directions from
+                <p>At least <strong>20 minutes</strong> of your drive (Practical Test Duration 35&ndash;40 mins) will be
+                  independent driving although it can longer. In roughly <strong>4 out of 5 tests</strong>, you&rsquo;ll follow directions from
                   a <strong>sat nav</strong> (provided and set up by the examiner&mdash;you never touch the screen); in
                   the remaining 1 in 5, you&rsquo;ll follow <strong>traffic signs</strong> toward a named destination.
                 </p>
@@ -384,16 +384,19 @@
                   style="margin-top: 0; background-color: var(--brand-sage-light); border-color: var(--brand-sage);">
                   <h3>If You Pass</h3>
                   <p>Passing means <strong>0 serious or dangerous faults</strong> and <strong>15 or fewer driving
-                      faults</strong> (minors). The examiner will run through any minor faults, hand you your pass
+                      faults</strong> (minors).<p>The examiner will run through any minor faults, hand you your pass
                     certificate, and offer to send your details straight to DVLA so your full licence arrives
-                    automatically in the post.</p>
+                    automatically in the post. <p>They will keep your provisional license for secure destruction once 
+                    they have submitted the request for your full driving license.</p>
                 </div>
 
                 <div class="tdg-subblock" style="margin-top: 0;">
                   <h3>If It&rsquo;s Not Quite This Time</h3>
                   <p>The examiner will give a calm, constructive debrief explaining the exact fault(s) that prevented a
-                    pass, and you&rsquo;ll receive an emailed feedback sheet. Having your instructor listen in makes it
-                    straightforward to turn that feedback into a targeted plan for your next test.</p>
+                    pass, and you&rsquo;ll receive an emailed feedback sheet. <p>Using this as a checklist, you and your 
+                    instructor can focus your upcoming lessons on those exact areas, and head into your next test fully 
+                    prepared. <p>It&rsquo;s completely normal to feel disappointed, but try not to be hard on yourself
+                    &mdash;around half of learners don&rsquo;t pass on their first attempt.
                 </div>
               </div>
 
@@ -427,6 +430,18 @@
               </div>
 
               <ul id="readiness-checklist" class="tdg-checklist-list">
+                <li>
+                  <label class="tdg-check-label">
+                    <input type="checkbox" data-item="mocktest" class="tdg-check-input">
+                    <span>Completed a full-route Mock Test with instructor</span>
+                  </label>
+                </li>
+                <li>
+                  <label class="tdg-check-label">
+                    <input type="checkbox" data-item="smtm" class="tdg-check-input">
+                    <span>Reviewed DVSA &lsquo;Show Me, Tell Me&rsquo; safety questions</span>
+                  </label>
+                </li>
                 <li>
                   <label class="tdg-check-label">
                     <input type="checkbox" data-item="licence" class="tdg-check-input">
@@ -463,22 +478,14 @@
                     <span>Arrive 10&ndash;15 mins early &amp; use test centre facilities</span>
                   </label>
                 </li>
-                <li>
-                  <label class="tdg-check-label">
-                    <input type="checkbox" data-item="smtm" class="tdg-check-input">
-                    <span>Reviewed DVSA &lsquo;Show Me, Tell Me&rsquo; safety questions</span>
-                  </label>
-                </li>
-                <li>
-                  <label class="tdg-check-label">
-                    <input type="checkbox" data-item="mocktest" class="tdg-check-input">
-                    <span>Completed a full-route Mock Test with instructor</span>
-                  </label>
-                </li>
               </ul>
 
-              <div id="checklist-complete-msg" class="tdg-checklist-complete" hidden>
-                All set! You&rsquo;re well prepared for test day.
+              <div id="checklist-complete-msg" class="tdg-checklist-complete" role="status" aria-live="polite" hidden>
+                <span class="tdg-complete-badge">8 / 8 Complete</span>
+                <div>
+                  <strong>All set! You&rsquo;re well prepared for test day.</strong>
+                  <span>Every pre-test check is ticked off&mdash;drive calm, steady, and safe.</span>
+                </div>
               </div>
 
               <button id="btn-reset-checklist" type="button" class="tdg-reset-btn">Reset Checklist</button>
@@ -489,7 +496,7 @@
               <h3>Peebles &amp; Galashiels Routes</h3>
               <p>Practical Test Duration 35&ndash;40 mins across rural A-roads, town-centre roundabouts, and hill-start
                 spots in both Scottish Borders test areas.</p>
-              <a href="#mock-test-pitch">Try a realistic Mock Test &darr;</a>
+              <a href="#mock-test-pitch" data-tdg-cta="mock-pitch">Try a realistic Mock Test &darr;</a>
             </div>
           </aside>
 
@@ -501,13 +508,15 @@
     <section id="mock-test-pitch" class="section section-alt">
       <div class="container">
         <div class="tdg-pitch-panel">
-          <div>
-            <span class="eyebrow">Practical Test Duration 35&ndash;40 Mins</span>
-            <h2>Take the Unknown Out of Test Day with a Realistic Mock Test</h2>
-            <p>Experience the full format beforehand. Book a full-length <strong>Peebles Driving School Mock
-                Test</strong> across local Peebles or Galashiels test routes&mdash;complete with examiner-style
-              instructions, 20 minutes of independent sat-nav driving, a randomised reversing manoeuvre, and a full
-              DVSA-style marking sheet debrief.</p>
+          <div class="tdg-pitch-left">
+            <div class="tdg-pitch-copy">
+              <span class="eyebrow">Practical Test Duration 35&ndash;40 Mins</span>
+              <h2>Take the Unknown Out of Test Day with a Realistic Mock Test</h2>
+              <p>Experience the full format beforehand. Book a full-length <strong>Peebles Driving School Mock
+                  Test</strong> across local Peebles or Galashiels test routes&mdash;complete with examiner-style
+                instructions, 20 minutes of independent sat-nav driving, a randomised reversing manoeuvre, and a full
+                DVSA-style marking sheet debrief.</p>
+            </div>
             <ul class="tdg-pitch-features">
               <li>Real Peebles &amp; Galashiels routes</li>
               <li>Eyesight &amp; &lsquo;Show Me, Tell Me&rsquo; included</li>
@@ -517,14 +526,18 @@
           </div>
 
           <div class="tdg-pitch-cta-box">
-            <h3>Ready to test your readiness?</h3>
-            <p>Ideal 2 to 4 weeks before your practical test date&mdash;whether you&rsquo;re learning with us or looking
-              for an independent pre-test assessment.</p>
-            <a id="cta-readiness-test" href="test-readiness.html" class="btn btn-sage">Take the Readiness Test</a>
-            <a id="cta-book-mock-test" href="contact-us.html?subject=Mock+Test+Enquiry" class="btn btn-primary">Book A
-              Mock Test &rarr;</a>
-            <a id="cta-test-route-guidance" href="test-routes.html" class="btn btn-secondary">Test Route
-              Guidance</a>
+            <div>
+              <h3>Ready to test your readiness?</h3>
+              <p>Ideal 2 to 4 weeks before your practical test date&mdash;whether you&rsquo;re learning with us or looking
+                for an independent pre-test assessment.</p>
+            </div>
+            <div class="tdg-pitch-cta-actions">
+              <a id="cta-readiness-test" href="test-readiness.html" class="btn btn-sage" data-tdg-cta="test-readiness">Take the Readiness Test</a>
+              <a id="cta-book-mock-test" href="contact-us.html?type=mock&source=test-day#enquiry-form" class="btn btn-primary" data-tdg-cta="book-mock-test">Book A
+                Mock Test &rarr;</a>
+              <a id="cta-test-route-guidance" href="test-routes.html" class="btn btn-secondary" data-tdg-cta="test-routes">Test Route
+                Guidance</a>
+            </div>
           </div>
         </div>
       </div>
@@ -672,6 +685,16 @@
       const stepNavControls = document.getElementById('step-nav-controls');
       const stepIndicatorText = document.getElementById('step-indicator-text');
 
+      function dispatchStageStateChanged(method) {
+        window.dispatchEvent(new CustomEvent('pds:test-day-stage-changed', {
+          detail: {
+            stage: currentStage,
+            mode: viewMode,
+            method: method || null
+          }
+        }));
+      }
+
       function renderStages(shouldScroll) {
         stepPills.forEach(function (pill) {
           const stepNum = parseInt(pill.getAttribute('data-step'), 10);
@@ -727,12 +750,16 @@
         }
       }
 
-      function goToStage(stageNum, shouldScroll) {
+      function goToStage(stageNum, shouldScroll, method) {
         currentStage = Math.max(1, Math.min(totalStages, stageNum));
         if (viewMode !== 'step') {
           viewMode = 'step';
         }
         renderStages(shouldScroll);
+
+        if (method) {
+          dispatchStageStateChanged(method);
+        }
 
         const activePill = document.querySelector('.tdg-step-pill[data-step="' + currentStage + '"]');
         if (activePill && activePill.scrollIntoView) {
@@ -742,7 +769,7 @@
 
       stepPills.forEach(function (pill) {
         pill.addEventListener('click', function () {
-          goToStage(parseInt(this.getAttribute('data-step'), 10), true);
+          goToStage(parseInt(this.getAttribute('data-step'), 10), true, 'stepper');
         });
       });
 
@@ -750,6 +777,7 @@
         btnModeStep.addEventListener('click', function () {
           viewMode = 'step';
           renderStages(false);
+          dispatchStageStateChanged('mode_step');
         });
       }
 
@@ -757,13 +785,14 @@
         btnModeAll.addEventListener('click', function () {
           viewMode = 'all';
           renderStages(false);
+          dispatchStageStateChanged('mode_all');
         });
       }
 
       if (btnPrevStage) {
         btnPrevStage.addEventListener('click', function () {
           if (currentStage > 1) {
-            goToStage(currentStage - 1, true);
+            goToStage(currentStage - 1, true, 'prev');
           }
         });
       }
@@ -771,8 +800,9 @@
       if (btnNextStage) {
         btnNextStage.addEventListener('click', function () {
           if (currentStage < totalStages) {
-            goToStage(currentStage + 1, true);
+            goToStage(currentStage + 1, true, 'next');
           } else {
+            dispatchStageStateChanged('next_finish');
             const pitchSection = document.getElementById('mock-test-pitch');
             if (pitchSection) {
               pitchSection.scrollIntoView({ behavior: 'smooth' });
@@ -833,6 +863,7 @@
         });
 
         const pct = total > 0 ? Math.round((checked / total) * 100) : 0;
+        const isComplete = total > 0 && checked === total;
 
         if (progressTrack) {
           progressTrack.setAttribute('aria-valuenow', String(pct));
@@ -844,7 +875,7 @@
           checklistProgressBar.style.width = pct + '%';
         }
         if (checklistCompleteMsg) {
-          checklistCompleteMsg.hidden = total === 0 || checked !== total;
+          checklistCompleteMsg.hidden = !isComplete;
         }
       }
 
