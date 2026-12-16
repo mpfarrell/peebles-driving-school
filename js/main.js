@@ -84,25 +84,25 @@ document.addEventListener('DOMContentLoaded', () => {
     if (matching.length === 0) {
       return isManual
         ? {
-            title: 'Recommended: Manual Driving Lessons with Ian',
-            copy: 'Passing in a manual gives you a full Category B licence to drive both manual and automatic cars. Ian brings 20+ years of Borders instruction experience to help you master clutch control and hill starts.',
-            actions: [
-              { href: 'contact-us.html?instructor=ian&type=manual#enquiry-form', label: 'Enquire About Manual Lessons', primary: true },
-              { href: 'ian.html', label: 'Meet Ian', primary: false }
-            ]
-          }
+          title: 'Recommended: Manual Driving Lessons with Ian',
+          copy: 'Passing in a manual gives you a full Category B licence to drive both manual and automatic cars. Ian brings 20+ years of Borders instruction experience to help you master clutch control and hill starts.',
+          actions: [
+            { href: 'contact-us.html?instructor=ian&type=manual#enquiry-form', label: 'Enquire About Manual Lessons', primary: true },
+            { href: 'ian.html', label: 'Meet Ian', primary: false }
+          ]
+        }
         : {
-            title: skillKey === 'unsure'
-              ? 'Recommended: Switch Smoothly to Electric Automatic with Martin'
-              : 'Recommended: Electric Automatic Lessons with Martin',
-            copy: skillKey === 'unsure'
-              ? 'Many learners who struggled with gears in a manual pass quickly once they switch to electric automatic. You keep all your existing road knowledge while enjoying smooth, clutch-free driving.'
-              : 'Learning in Martin’s Renault Zoe electric automatic removes gear changes and stalling completely — letting you focus 100% on road awareness, roundabouts, and Peebles/Galashiels test routes.',
-            actions: [
-              { href: 'contact-us.html?instructor=martin&type=' + (skillKey === 'unsure' ? 'switch' : 'automatic') + '#enquiry-form', label: skillKey === 'unsure' ? 'Chat with Martin About Switching' : 'Enquire About Automatic Lessons', primary: true },
-              { href: 'martin.html', label: 'Meet Martin', primary: false }
-            ]
-          };
+          title: skillKey === 'unsure'
+            ? 'Recommended: Switch Smoothly to Electric Automatic with Martin'
+            : 'Recommended: Electric Automatic Lessons with Martin',
+          copy: skillKey === 'unsure'
+            ? 'Many learners who struggled with gears in a manual pass quickly once they switch to electric automatic. You keep all your existing road knowledge while enjoying smooth, clutch-free driving.'
+            : 'Learning in Martin’s Renault Zoe electric automatic removes gear changes and stalling completely — letting you focus 100% on road awareness, roundabouts, and Peebles/Galashiels test routes.',
+          actions: [
+            { href: 'contact-us.html?instructor=martin&type=' + (skillKey === 'unsure' ? 'switch' : 'automatic') + '#enquiry-form', label: skillKey === 'unsure' ? 'Chat with Martin About Switching' : 'Enquire About Automatic Lessons', primary: true },
+            { href: 'martin.html', label: 'Meet Martin', primary: false }
+          ]
+        };
     }
 
     const namesList = matching.map(i => i.name).join(' or ');
@@ -166,6 +166,16 @@ document.addEventListener('DOMContentLoaded', () => {
         ).join('\n            ');
 
         resultBox.hidden = false;
+
+        // capture metrics for this action for engagement tracking
+        sendSiteMetric({
+          category: 'transmission_selector',
+          event: 'choice_select',
+          choice: key || 'unknown',
+          instructor: key === 'manual' ? 'ian' : 'martin',
+          page: currentPageName,
+          skip_page: true
+        });
         resultBox.innerHTML = `
           <h3>${rec.title}</h3>
           <p>${rec.copy}</p>
@@ -174,6 +184,21 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         `;
         resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        // delegated listeners for CTA events following transmission selection
+        resultBox.addEventListener('click', (e) => {
+          const ctaLink = e.target.closest('a.btn');
+          if (!ctaLink) return;
+          const selectedBtn = selectorRoot.querySelector('.selector-choice.is-selected');
+          const choiceKey = selectedBtn ? (selectedBtn.getAttribute('data-choice') || 'unknown') : 'unknown';
+          sendSiteMetric({
+            category: 'transmission_selector',
+            event: 'cta_click',
+            choice: choiceKey,
+            instructor: choiceKey === 'manual' ? 'ian' : 'martin',
+            page: currentPageName,
+            skip_page: true
+          });
+        });
       });
     });
   }
@@ -309,7 +334,7 @@ document.addEventListener('DOMContentLoaded', () => {
         headers: { 'Content-Type': 'application/json' },
         body,
         keepalive: true
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }
 
@@ -360,6 +385,8 @@ document.addEventListener('DOMContentLoaded', () => {
         sendSiteMetric({
           category: 'mock_funnel',
           event: 'form_submit',
+          centre: mockCentre,
+          instructor: selectedInst || 'general',
           instructor: mockCentre,
           page: currentPageName,
           skip_page: true
@@ -410,7 +437,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       if (sessionStorage.getItem(sessionKey)) return;
       sessionStorage.setItem(sessionKey, '1');
-    } catch (err) {}
+    } catch (err) { }
 
     // A. Primary instructor & page lead metric
     sendSiteMetric({
@@ -457,42 +484,71 @@ document.addEventListener('DOMContentLoaded', () => {
   // ========================================================================
   // 7. Test Route Spotlight Gated Funnel (test-routes.html)
   // ========================================================================
+  function setSpotlightActionLocked(actionBox, locked) {
+    if (!actionBox) return;
+    actionBox.hidden = false;
+    actionBox.classList.toggle('is-locked', locked);
+    actionBox.querySelectorAll('a.btn, button.btn').forEach((el) => {
+      el.setAttribute('aria-disabled', locked ? 'true' : 'false');
+      if (locked) {
+        el.setAttribute('tabindex', '-1');
+      } else {
+        el.removeAttribute('tabindex');
+      }
+    });
+  }
+
   const spotlightDetails = document.querySelectorAll('.spotlight-details[data-spotlight-centre]');
   if (spotlightDetails.length > 0) {
     const openedSpotlights = new Set();
 
     spotlightDetails.forEach((detailsEl) => {
-      detailsEl.addEventListener('toggle', () => {
-        const centre = detailsEl.getAttribute('data-spotlight-centre') || 'general';
-        const card = detailsEl.closest('[data-spotlight-card]');
-        const actionBox = card ? card.querySelector('.spotlight-action') : null;
+      const centre = detailsEl.getAttribute('data-spotlight-centre') || 'general';
+      const card = detailsEl.closest('[data-spotlight-card]');
+      const actionBox = card ? card.querySelector('.spotlight-action') : null;
 
+      // Start with centre CTA peek-locked until guidance accordion is expanded
+      setSpotlightActionLocked(actionBox, !detailsEl.open);
+
+      detailsEl.addEventListener('toggle', () => {
         if (detailsEl.open) {
-          if (actionBox) actionBox.hidden = false;
+          setSpotlightActionLocked(actionBox, false);
 
           if (!openedSpotlights.has(centre)) {
             openedSpotlights.add(centre);
             sendSiteMetric({
               category: 'mock_funnel',
               event: 'spotlight_open',
+              centre,
               instructor: centre,
               page: 'test-routes.html',
               skip_page: true
             });
           }
-        } else if (actionBox) {
-          actionBox.hidden = true;
+        } else {
+          setSpotlightActionLocked(actionBox, true);
         }
       });
     });
   }
 
   document.querySelectorAll('[data-mock-cta]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      const actionBox = btn.closest('.spotlight-action');
+      const isLocked = (actionBox && actionBox.classList.contains('is-locked'))
+        || btn.getAttribute('aria-disabled') === 'true';
+
+      if (isLocked) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
       const centre = btn.getAttribute('data-mock-cta') || 'general';
       sendSiteMetric({
         category: 'mock_funnel',
         event: 'cta_click',
+        centre,
         instructor: centre,
         page: 'test-routes.html',
         skip_page: true
@@ -560,7 +616,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
       if (Array.isArray(saved)) confidentSet = new Set(saved);
-    } catch (e) {}
+    } catch (e) { }
 
     let activeFilter = 'all';
     let mockSubset = null;
@@ -568,7 +624,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function saveConfident() {
       try {
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(confidentSet)));
-      } catch (e) {}
+      } catch (e) { }
       if (confidenceBadge) {
         confidenceBadge.textContent = `${confidentSet.size} / ${smtmQuestions.length} Marked Confident`;
       }
@@ -766,13 +822,13 @@ document.addEventListener('DOMContentLoaded', () => {
           if (saved.includes(cb.value)) cb.checked = true;
         });
       }
-    } catch (e) {}
+    } catch (e) { }
 
     function recordReadinessStep1(tierName) {
       try {
         if (sessionStorage.getItem(ENGAGED_KEY)) return;
         sessionStorage.setItem(ENGAGED_KEY, '1');
-      } catch (e) {}
+      } catch (e) { }
 
       sendSiteMetric({
         category: 'readiness_funnel',
@@ -789,7 +845,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       try {
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(checkedValues));
-      } catch (e) {}
+      } catch (e) { }
 
       checkboxes.forEach((cb) => {
         const card = cb.closest('.readiness-item');
@@ -872,5 +928,5 @@ document.addEventListener('DOMContentLoaded', () => {
     updateReadinessUI(false);
   }
 
-// everything must be written above this line to avoid errors in the console when the DOM is not fully loaded yet
+  // everything must be written above this line to avoid errors in the console when the DOM is not fully loaded yet
 });

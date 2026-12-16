@@ -84,6 +84,17 @@ window.PDS_OFFER_HELPERS = {
 
     return true;
   },
+
+  // tracks if a visitor has claimed an offer so we can disregard the offer being dismissed from the screen later within the session - avoid false-negative in enagement tracking. 
+  hasClaimed(offerId) {
+    if (!offerId) return false;
+    try {
+      return sessionStorage.getItem(`pds_offer_claimed_${offerId}`) === '1';
+    } catch (e) {
+      return false;
+    }
+  },
+  
   getLiveOffers() {
     return (window.PDS_OFFERS || []).filter(o => this.isLive(o));
   },
@@ -129,15 +140,38 @@ window.PDS_OFFER_HELPERS = {
       })
       .catch(() => window.PDS_OFFERS);
   },
+  // tracks engagement with the offer (expand > claim > contact-form. 
+  // if the offer has been previously claimed, dismissing the offer from the screen does not record an event
   trackEvent(offerId, eventName, meta) {
     if (!this.trackingEndpoint || !offerId) return;
-    const sessionKey = `pds_tracked_${offerId}_${eventName}_${meta || ''}`;
+
+    if (eventName === 'claim' || eventName === 'form_submit') {
+      try {
+        sessionStorage.setItem(`pds_offer_claimed_${offerId}`, '1');
+      } catch (e) {}
+    }
+
+    if (eventName === 'dismiss' && this.hasClaimed(offerId)) {
+      return;
+    }
+
+    const metaStr = meta ? String(meta) : '';
+    const sessionKey = `pds_tracked_${offerId}_${eventName}_${metaStr}`;
     try {
       if (sessionStorage.getItem(sessionKey)) return;
       sessionStorage.setItem(sessionKey, '1');
     } catch (e) {}
 
-    const payload = JSON.stringify({ offer_id: offerId, event: eventName, meta: meta || '' });
+    const currentPage = window.location.pathname.split('/').pop() || 'index.html';
+    const payload = JSON.stringify({
+      category: 'offer',
+      offer_id: offerId,
+      event: eventName,
+      instructor: metaStr || 'general',
+      meta: metaStr,
+      page: currentPage
+    });
+
     if (navigator.sendBeacon) {
       navigator.sendBeacon(this.trackingEndpoint, new Blob([payload], { type: 'application/json' }));
     } else {

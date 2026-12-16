@@ -58,6 +58,48 @@
   gap: 0.65rem;
 }
 
+/* Locked / Faded CTA State Prior to Expanding Offer Details */
+.promo-card .hero-actions.is-locked {
+  position: relative;
+  max-height: 68px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.72) 45%,
+    rgba(0, 0, 0, 0.25) 75%,
+    rgba(0, 0, 0, 0) 90%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.72) 45%,
+    rgba(0, 0, 0, 0.25) 75%,
+    rgba(0, 0, 0, 0) 90%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  transition: max-height 0.25s ease;
+}
+
+.promo-card .hero-actions.is-locked .btn {
+  pointer-events: none;
+}
+
+.promo-card .hero-actions.is-locked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 0%, var(--card-bg) 90%);
+  pointer-events: none;
+}
+
+.promo-card .hero-actions.is-locked .btn {
+  pointer-events: none;
+}
+
 /* Header Utility Controls (Info Popover + Refresh-Reset Dismiss) */
 .promo-card-actions {
   display: inline-flex;
