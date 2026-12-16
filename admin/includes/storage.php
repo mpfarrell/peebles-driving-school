@@ -13,6 +13,7 @@
 //      - pds_publish_public_instructors() -> /js/instructors.js
 //      - pds_publish_public_site_config() -> /js/services-config.js
 //   4. Modular Theme Engine (Presets, Custom Themes & themes-manifest.json)
+//   5. Private RBAC User Registry & One-Time Password Reset Token Helpers
 // ==========================================================================
 
 declare(strict_types=1);
@@ -32,9 +33,9 @@ if (!defined('PDS_CSS_DIR'))          define('PDS_CSS_DIR', PDS_ROOT_DIR . '/css
 if (!defined('PDS_JS_DIR'))           define('PDS_JS_DIR', PDS_ROOT_DIR . '/js');
 
 // Theme Engine Directories & Files
-if (!defined('PDS_THEME_PRESETS_DIR'))        define('PDS_THEME_PRESETS_DIR', PDS_CSS_DIR . '/themes/presets');
-if (!defined('PDS_THEME_CUSTOM_DIR'))         define('PDS_THEME_CUSTOM_DIR', PDS_CSS_DIR . '/themes/custom');
-if (!defined('PDS_PUBLIC_THEMES_MANIFEST'))   define('PDS_PUBLIC_THEMES_MANIFEST', PDS_PUBLIC_DATA_DIR . '/themes-manifest.json');
+if (!defined('PDS_THEME_PRESETS_DIR'))          define('PDS_THEME_PRESETS_DIR', PDS_CSS_DIR . '/themes/presets');
+if (!defined('PDS_THEME_CUSTOM_DIR'))           define('PDS_THEME_CUSTOM_DIR', PDS_CSS_DIR . '/themes/custom');
+if (!defined('PDS_PUBLIC_THEMES_MANIFEST'))     define('PDS_PUBLIC_THEMES_MANIFEST', PDS_PUBLIC_DATA_DIR . '/themes-manifest.json');
 if (!defined('PDS_PRIVATE_CUSTOM_THEMES_FILE')) define('PDS_PRIVATE_CUSTOM_THEMES_FILE', PDS_CONFIG_DATA_DIR . '/custom-themes.json');
 
 // Secret Config (protected in /api/)
@@ -46,12 +47,14 @@ if (!defined('PDS_PRIVATE_TIPS_FILE'))        define('PDS_PRIVATE_TIPS_FILE', PD
 if (!defined('PDS_PRIVATE_OFFERS_FILE'))      define('PDS_PRIVATE_OFFERS_FILE', PDS_CONFIG_DATA_DIR . '/offers-config.json');
 if (!defined('PDS_PRIVATE_INSTRUCTORS_FILE')) define('PDS_PRIVATE_INSTRUCTORS_FILE', PDS_CONFIG_DATA_DIR . '/instructors-config.json');
 if (!defined('PDS_PRIVATE_THEME_FILE'))       define('PDS_PRIVATE_THEME_FILE', PDS_CONFIG_DATA_DIR . '/theme-config.json');
+if (!defined('PDS_PRIVATE_RBAC_USERS_FILE'))  define('PDS_PRIVATE_RBAC_USERS_FILE', PDS_CONFIG_DATA_DIR . '/rbac-users.json');
+if (!defined('PDS_PRIVATE_RESET_TOKENS_FILE'))define('PDS_PRIVATE_RESET_TOKENS_FILE', PDS_CONFIG_DATA_DIR . '/password-reset-tokens.json');
 
 // Module Metrics Files: <module>-metrics.json
-if (!defined('PDS_PRIVATE_SITE_METRICS_FILE'))   define('PDS_PRIVATE_SITE_METRICS_FILE', PDS_METRICS_DATA_DIR . '/site-metrics.json');
-if (!defined('PDS_PRIVATE_VOTES_FILE'))          define('PDS_PRIVATE_VOTES_FILE', PDS_METRICS_DATA_DIR . '/tips-metrics.json');
-if (!defined('PDS_PRIVATE_OFFER_METRICS_FILE'))  define('PDS_PRIVATE_OFFER_METRICS_FILE', PDS_METRICS_DATA_DIR . '/offers-metrics.json');
-if (!defined('PDS_PRIVATE_REVIEWS_FILE'))        define('PDS_PRIVATE_REVIEWS_FILE', PDS_METRICS_DATA_DIR . '/reviews-metrics.json');
+if (!defined('PDS_PRIVATE_SITE_METRICS_FILE'))  define('PDS_PRIVATE_SITE_METRICS_FILE', PDS_METRICS_DATA_DIR . '/site-metrics.json');
+if (!defined('PDS_PRIVATE_VOTES_FILE'))         define('PDS_PRIVATE_VOTES_FILE', PDS_METRICS_DATA_DIR . '/tips-metrics.json');
+if (!defined('PDS_PRIVATE_OFFER_METRICS_FILE')) define('PDS_PRIVATE_OFFER_METRICS_FILE', PDS_METRICS_DATA_DIR . '/offers-metrics.json');
+if (!defined('PDS_PRIVATE_REVIEWS_FILE'))       define('PDS_PRIVATE_REVIEWS_FILE', PDS_METRICS_DATA_DIR . '/reviews-metrics.json');
 
 // Published Public Read-Only Artifacts
 if (!defined('PDS_PUBLIC_OFFERS_FILE'))      define('PDS_PUBLIC_OFFERS_FILE', PDS_PUBLIC_DATA_DIR . '/public-offers.json');
@@ -277,19 +280,37 @@ function pds_publish_public_reviews(array $reviewsData): bool
     return pds_write_text_atomic(PDS_PUBLIC_REVIEWS_JS_FILE, $js);
 }
 
+/**
+ * Strip sensitive RBAC fields (password hashes, permissions, reset metadata)
+ * before publishing public instructor metadata to /js/instructors.js.
+ */
 function pds_publish_public_instructors(array $cleanInstructors): bool
 {
     pds_ensure_directories();
     pds_create_module_backup('instructors', PDS_PUBLIC_INSTRUCTORS_FILE);
 
-    $okPrivate  = pds_write_json_atomic(PDS_PRIVATE_INSTRUCTORS_FILE, $cleanInstructors);
-    $jsonPretty = json_encode($cleanInstructors, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $okPrivate = pds_write_json_atomic(PDS_PRIVATE_INSTRUCTORS_FILE, $cleanInstructors);
+
+    $publicRoster = array_map(static function (array $inst): array {
+        return [
+            'id'       => (string)($inst['id'] ?? ''),
+            'name'     => (string)($inst['name'] ?? ''),
+            'role'     => (string)($inst['role'] ?? ''),
+            'gearbox'  => (string)($inst['gearbox'] ?? ''),
+            'car'      => (string)($inst['car'] ?? ''),
+            'phone'    => (string)($inst['phone'] ?? ''),
+            'whatsapp' => (string)($inst['whatsapp'] ?? ''),
+            'active'   => !empty($inst['active']),
+        ];
+    }, $cleanInstructors);
+
+    $jsonPretty = json_encode($publicRoster, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($jsonPretty === false) {
         return false;
     }
 
     $jsContent = "// Auto-generated by Peebles Driving School Admin Portal\n"
-        . "// Master source: admin/data/config/instructors-config.json\n"
+        . "// Master source: admin/data/config/instructors-config.json (RBAC fields stripped)\n"
         . "window.PDS_INSTRUCTORS = " . $jsonPretty . ";\n";
 
     return $okPrivate && pds_write_text_atomic(PDS_PUBLIC_INSTRUCTORS_FILE, $jsContent);
@@ -832,12 +853,10 @@ function pds_delete_custom_theme(string $slug): array
         pds_create_module_backup('theme-' . basename($slug), $diskFile);
     }
 
-    // 1. Switch manifest back to 'base' & update private registry BEFORE removing the CSS file
     unset($customs[$slug]);
     pds_write_json_atomic(PDS_PRIVATE_CUSTOM_THEMES_FILE, $customs);
     $manifest = pds_publish_themes_manifest($nextActive);
 
-    // 2. Unlink custom CSS file from disk
     if (is_file($diskFile)) {
         @unlink($diskFile);
     }
@@ -846,5 +865,269 @@ function pds_delete_custom_theme(string $slug): array
         'ok'           => true,
         'fellBackBase' => $wasActive,
         'manifest'     => $manifest,
+    ];
+}
+
+// --------------------------------------------------------------------------
+// 5. Private RBAC User Registry & One-Time Password Reset Token Helpers
+// --------------------------------------------------------------------------
+function pds_all_rbac_permissions(): array
+{
+    return [
+        'hub'          => 'Command Centre Overview',
+        'stats'        => 'Conversion & Funnel Stats',
+        'reviews'      => 'Pupil Reviews',
+        'tips'         => 'Instructor Tips',
+        'offers'       => 'Special Offers',
+        'pricing'      => 'Pricing & Coverage Areas',
+        'instructors'  => 'Instructors & RBAC Access',
+        'theme'        => 'Brand & Theme Swatch',
+        'reset_metrics'=> 'Reset Analytics Counters',
+    ];
+}
+
+function pds_default_instructor_permissions(): array
+{
+    // Instructors default to limited permissions (stats & reviews)
+    return ['stats', 'reviews'];
+}
+
+function pds_admin_permissions(): array
+{
+    return array_keys(pds_all_rbac_permissions());
+}
+
+function pds_normalise_permissions(mixed $perms, string $role): array
+{
+    if ($role === 'admin') {
+        return pds_admin_permissions();
+    }
+    $validKeys = array_keys(pds_all_rbac_permissions());
+    if (!is_array($perms)) {
+        return pds_default_instructor_permissions();
+    }
+    $clean = [];
+    foreach ($perms as $p) {
+        $key = trim((string)$p);
+        if (in_array($key, $validKeys, true) && !in_array($key, $clean, true)) {
+            $clean[] = $key;
+        }
+    }
+    return $clean;
+}
+
+function pds_load_rbac_users(array $instructorsList = []): array
+{
+    pds_ensure_directories();
+    $raw = pds_read_json(PDS_PRIVATE_RBAC_USERS_FILE, null);
+    $users = is_array($raw) ? $raw : [];
+
+    // Ensure primary 'admin' account entry exists in private registry
+    if (!isset($users['admin']) || !is_array($users['admin'])) {
+        $users['admin'] = [
+            'id'            => 'admin',
+            'name'          => 'Site Administrator',
+            'role'          => 'admin',
+            'permissions'   => pds_admin_permissions(),
+            'password_hash' => '',
+            'active'        => true,
+            'updated_at'    => gmdate('c'),
+        ];
+    } else {
+        $users['admin']['id']          = 'admin';
+        $users['admin']['role']        = 'admin';
+        $users['admin']['permissions'] = pds_admin_permissions();
+        $users['admin']['active']      = true;
+    }
+
+    // Ensure every known instructor has an RBAC record with default limited permissions
+    foreach ($instructorsList as $inst) {
+        $iid = preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($inst['id'] ?? '')));
+        if ($iid === '' || $iid === 'admin') {
+            continue;
+        }
+        $instActive = array_key_exists('active', $inst) ? (bool)$inst['active'] : true;
+        if (!isset($users[$iid]) || !is_array($users[$iid])) {
+            $users[$iid] = [
+                'id'            => $iid,
+                'name'          => (string)($inst['name'] ?? ucfirst($iid)),
+                'role'          => 'instructor',
+                'permissions'   => pds_default_instructor_permissions(),
+                'password_hash' => '',
+                'active'        => $instActive,
+                'updated_at'    => gmdate('c'),
+            ];
+        } else {
+            $users[$iid]['id'] = $iid;
+            if (!empty($inst['name'])) {
+                $users[$iid]['name'] = (string)$inst['name'];
+            }
+            $role = (($users[$iid]['role'] ?? 'instructor') === 'admin') ? 'admin' : 'instructor';
+            $users[$iid]['role'] = $role;
+            $users[$iid]['permissions'] = pds_normalise_permissions($users[$iid]['permissions'] ?? null, $role);
+            $users[$iid]['active'] = $instActive && (!array_key_exists('active', $users[$iid]) || !empty($users[$iid]['active']));
+        }
+    }
+
+    if (!is_array($raw)) {
+        pds_write_json_atomic(PDS_PRIVATE_RBAC_USERS_FILE, $users);
+    }
+
+    return $users;
+}
+
+function pds_save_rbac_users(array $users): bool
+{
+    pds_ensure_directories();
+    return pds_write_json_atomic(PDS_PRIVATE_RBAC_USERS_FILE, $users);
+}
+
+function pds_set_user_password(string $userId, string $plainPassword): bool
+{
+    $uid = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim($userId)));
+    if ($uid === '' || strlen($plainPassword) < 8) {
+        return false;
+    }
+    $users = pds_load_rbac_users();
+    if (!isset($users[$uid]) || !is_array($users[$uid])) {
+        return false;
+    }
+    $hash = password_hash($plainPassword, PASSWORD_DEFAULT);
+    if (!is_string($hash) || $hash === '') {
+        return false;
+    }
+    $users[$uid]['password_hash'] = $hash;
+    $users[$uid]['updated_at']    = gmdate('c');
+    return pds_save_rbac_users($users);
+}
+
+function pds_generate_password_reset_token(string $userId, int $ttlSeconds = 86400): array
+{
+    pds_ensure_directories();
+    $uid = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim($userId)));
+    $users = pds_load_rbac_users();
+    if ($uid === '' || !isset($users[$uid])) {
+        return ['ok' => false, 'error' => 'Selected account does not exist in RBAC registry.'];
+    }
+
+    $plainToken = bin2hex(random_bytes(24));
+    $tokenHash  = hash('sha256', $plainToken);
+    $now        = time();
+    $expiresAt  = $now + max(300, $ttlSeconds);
+
+    $tokens = pds_read_json(PDS_PRIVATE_RESET_TOKENS_FILE, []);
+    if (!is_array($tokens)) {
+        $tokens = [];
+    }
+
+    // Prune expired or already-used tokens older than 7 days
+    $tokens = array_values(array_filter($tokens, static function ($entry) use ($now): bool {
+        if (!is_array($entry)) return false;
+        $exp = (int)($entry['expires_at'] ?? 0);
+        return ($exp + (7 * 86400)) > $now;
+    }));
+
+    $tokens[] = [
+        'token_hash' => $tokenHash,
+        'user_id'    => $uid,
+        'created_at' => $now,
+        'expires_at' => $expiresAt,
+        'used_at'    => null,
+    ];
+
+    if (!pds_write_json_atomic(PDS_PRIVATE_RESET_TOKENS_FILE, $tokens)) {
+        return ['ok' => false, 'error' => 'Failed to persist one-time reset token.'];
+    }
+
+    return [
+        'ok'         => true,
+        'user_id'    => $uid,
+        'token'      => $plainToken,
+        'expires_at' => $expiresAt,
+        'expires_iso'=> gmdate('Y-m-d H:i \U\T\C', $expiresAt),
+    ];
+}
+
+function pds_validate_password_reset_token(string $plainToken): ?array
+{
+    $clean = preg_replace('/[^a-f0-9]/', '', strtolower(trim($plainToken)));
+    if ($clean === '' || strlen($clean) < 16) {
+        return null;
+    }
+    $hash = hash('sha256', $clean);
+    $now  = time();
+
+    $tokens = pds_read_json(PDS_PRIVATE_RESET_TOKENS_FILE, []);
+    if (!is_array($tokens)) {
+        return null;
+    }
+
+    foreach ($tokens as $entry) {
+        if (!is_array($entry)) continue;
+        if (!empty($entry['used_at'])) continue;
+        if ((int)($entry['expires_at'] ?? 0) <= $now) continue;
+        if (hash_equals((string)($entry['token_hash'] ?? ''), $hash)) {
+            $uid = (string)($entry['user_id'] ?? '');
+            $users = pds_load_rbac_users();
+            if ($uid !== '' && isset($users[$uid]) && !empty($users[$uid]['active'])) {
+                return [
+                    'user_id'    => $uid,
+                    'user'       => $users[$uid],
+                    'expires_at' => (int)$entry['expires_at'],
+                ];
+            }
+        }
+    }
+    return null;
+}
+
+function pds_consume_password_reset_token(string $plainToken, string $newPassword): array
+{
+    if (strlen($newPassword) < 8) {
+        return ['ok' => false, 'error' => 'New password must be at least 8 characters long.'];
+    }
+
+    $clean = preg_replace('/[^a-f0-9]/', '', strtolower(trim($plainToken)));
+    if ($clean === '') {
+        return ['ok' => false, 'error' => 'Invalid one-time reset token.'];
+    }
+    $hash = hash('sha256', $clean);
+    $now  = time();
+
+    $tokens = pds_read_json(PDS_PRIVATE_RESET_TOKENS_FILE, []);
+    if (!is_array($tokens)) {
+        return ['ok' => false, 'error' => 'Reset token not found.'];
+    }
+
+    $matchedIdx = null;
+    $targetUid  = '';
+    foreach ($tokens as $idx => $entry) {
+        if (!is_array($entry)) continue;
+        if (!empty($entry['used_at'])) continue;
+        if ((int)($entry['expires_at'] ?? 0) <= $now) continue;
+        if (hash_equals((string)($entry['token_hash'] ?? ''), $hash)) {
+            $matchedIdx = $idx;
+            $targetUid  = (string)($entry['user_id'] ?? '');
+            break;
+        }
+    }
+
+    if ($matchedIdx === null || $targetUid === '') {
+        return ['ok' => false, 'error' => 'This one-time reset link is invalid, expired, or has already been used.'];
+    }
+
+    if (!pds_set_user_password($targetUid, $newPassword)) {
+        return ['ok' => false, 'error' => 'Could not update password for the target account.'];
+    }
+
+    // Mark token consumed (one-time use)
+    $tokens[$matchedIdx]['used_at'] = $now;
+    pds_write_json_atomic(PDS_PRIVATE_RESET_TOKENS_FILE, $tokens);
+
+    $users = pds_load_rbac_users();
+    return [
+        'ok'      => true,
+        'user_id' => $targetUid,
+        'user'    => $users[$targetUid] ?? null,
     ];
 }
