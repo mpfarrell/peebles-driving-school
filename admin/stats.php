@@ -1,9 +1,9 @@
 <?php
 // ==========================================================================
-// admin/stats.php — Conversion & Funnel Analytics Dashboard
+// admin/stats.php — Conversion & Funnel Analytics Dashboard (RBAC-Protected)
 // ==========================================================================
 // CONTENTS & SECTIONS:
-//   1. Auth Gate, Directory Bootstrap & Counter Reset Handler
+//   1. Auth Gate, RBAC Permission Check & Counter Reset Handler
 //   2. Private Ledger Aggregation (site-metrics.json, offers-metrics.json, tips-metrics.json, tips-config.json)
 //   3. KPI Summary Cards (Form Submissions, WhatsApp Taps, Phone Call Taps)
 //   4. Breakdown Tables (Leads by Instructor/Funnel & Sortable Tip Helpfulness + A/B Split Votes)
@@ -13,12 +13,18 @@
 require_once __DIR__ . '/includes/auth-layout.php';
 pds_ensure_directories();
 
+$statsPermissionError = '';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reset_metrics') {
   if (pds_verify_csrf($_POST['csrf_token'] ?? '')) {
-    pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, []);
-    pds_write_json_atomic(PDS_PRIVATE_OFFER_METRICS_FILE, []);
-    header('Location: stats.php?reset=1');
-    exit;
+    if (!pds_can('reset_metrics')) {
+      $statsPermissionError = pds_permission_warning_html('reset_metrics', 'reset conversion counters');
+    } else {
+      pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, []);
+      pds_write_json_atomic(PDS_PRIVATE_OFFER_METRICS_FILE, []);
+      header('Location: stats.php?reset=1');
+      exit;
+    }
   }
 }
 
@@ -27,7 +33,6 @@ $offerMetrics = pds_read_json(PDS_PRIVATE_OFFER_METRICS_FILE, []);
 $votes        = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
 $managedTips  = pds_read_json(PDS_PRIVATE_TIPS_FILE, []);
 
-// Index managed tips by ID so retired, paused & A/B tips resolve their metadata
 $tipsById = [];
 if (is_array($managedTips)) {
   foreach ($managedTips as $k => $t) {
@@ -50,6 +55,17 @@ $adiToggles     = $adiCoaching['toggles'] ?? [];
 
 pds_render_admin_header('Conversion & Funnel Stats', 'stats');
 ?>
+
+<?php if (!pds_can('stats')): ?>
+  <section class="admin-section">
+    <div class="card card-accent-top" style="border-top-color:#a63232;">
+      <span class="eyebrow">Role-Based Access Control</span>
+      <h2>Permission Required</h2>
+      <p><?= pds_permission_warning_html('stats', 'view Conversion & Funnel Analytics') ?></p>
+    </div>
+  </section>
+  <?php pds_render_admin_footer(); exit; ?>
+<?php endif; ?>
 
 <style>
   .stats-sort-btn {
@@ -110,12 +126,18 @@ pds_render_admin_header('Conversion & Funnel Stats', 'stats');
       <h1>Conversion &amp; Funnel Analytics</h1>
       <p class="text-muted">Reads exclusively from locked <code>admin/data/metrics/</code> and <code>admin/data/config/tips-config.json</code>.</p>
     </div>
-    <form method="post" onsubmit="return confirm('Reset all recorded site & offer conversion counters?');">
-      <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
-      <input type="hidden" name="action" value="reset_metrics">
-      <button type="submit" class="btn btn-sm btn-secondary">Reset Counters</button>
-    </form>
+    <?php if (pds_can('reset_metrics')): ?>
+      <form method="post" onsubmit="return confirm('Reset all recorded site & offer conversion counters?');">
+        <input type="hidden" name="csrf_token" value="<?= pds_csrf_token() ?>">
+        <input type="hidden" name="action" value="reset_metrics">
+        <button type="submit" class="btn btn-sm btn-secondary">Reset Counters</button>
+      </form>
+    <?php endif; ?>
   </div>
+
+  <?php if ($statsPermissionError !== ''): ?>
+    <div class="admin-alert admin-alert-error"><?= $statsPermissionError ?></div>
+  <?php endif; ?>
 
   <?php if (isset($_GET['reset'])): ?>
     <div class="admin-alert admin-alert-success">Metrics counters cleared.</div>
@@ -180,7 +202,9 @@ pds_render_admin_header('Conversion & Funnel Stats', 'stats');
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
         <h3 style="margin:0;">Instructor Tip Helpfulness Votes</h3>
-        <a href="index.php?tab=tips" class="btn btn-sm btn-secondary">Manage Tips &rarr;</a>
+        <?php if (pds_can('tips')): ?>
+          <a href="index.php?tab=tips" class="btn btn-sm btn-secondary">Manage Tips &rarr;</a>
+        <?php endif; ?>
       </div>
       <table class="admin-table" id="tipVotesTable">
         <thead>
