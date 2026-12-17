@@ -138,6 +138,7 @@
         if (srv.id) params.set('service', srv.id);
         if (srv.instructorId) params.set('instructor', srv.instructorId);
         if (srv.whatsappText) params.set('message', srv.whatsappText);
+        params.set('source_page', 'services.html');
         const ctaHref = 'contact-us.html?' + params.toString() + '#enquiry-form';
 
         const btnClass = idx < 2 ? 'btn btn-primary' : 'btn btn-secondary';
@@ -166,7 +167,10 @@
 
         const linkEl = article.querySelector('a');
         linkEl.href = ctaHref;
-        linkEl.textContent = srv.ctaText || 'Enquire Now →';
+        linkEl.textContent = srv.ctaText || 'Enquire Now \u2192';
+        linkEl.setAttribute('data-service-cta', '1');
+        linkEl.setAttribute('data-service-id', srv.id || 'general');
+        linkEl.setAttribute('data-instructor-id', srv.instructorId || 'general');
 
         grid.appendChild(article);
 
@@ -205,6 +209,44 @@
           // Ignore malformed JSON-LD placeholder
         }
       }
+
+      function sendServiceFunnelMetric(payload) {
+        const enriched = Object.assign({
+          target: 'site-metrics.json',
+          category: 'services_funnel',
+          page: 'services.html',
+          source_page: 'services.html',
+          ts: Date.now()
+        }, payload);
+
+        try {
+          const body = JSON.stringify(enriched);
+          if (navigator.sendBeacon) {
+            const blob = new Blob([body], { type: 'application/json' });
+            if (navigator.sendBeacon('api/track.php', blob)) {
+              return;
+            }
+          }
+          fetch('api/track.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: body,
+            keepalive: true
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
+      grid.addEventListener('click', function (e) {
+        const cta = e.target.closest('[data-service-cta]');
+        if (!cta || !grid.contains(cta)) return;
+        sendServiceFunnelMetric({
+          event: 'cta_click',
+          step: 'service_cta',
+          service: cta.getAttribute('data-service-id') || 'general',
+          instructor: cta.getAttribute('data-instructor-id') || 'general',
+          href: cta.getAttribute('href') || ''
+        });
+      });
     })();
   </script>
 </body>

@@ -243,16 +243,165 @@
   <script src="js/main.js"></script>
   <script>
     (function () {
+      const FUNNEL_STORAGE_KEY = 'pds_funnel_context';
       const params = new URLSearchParams(window.location.search);
       const serviceId = params.get('service') || params.get('type') || '';
+      const topicParam = (params.get('topic') || '').toLowerCase();
+      const funnelParam = (params.get('funnel') || '').toLowerCase();
+      const offerParam = params.get('offer') || '';
       const instructorParam = params.get('instructor') || '';
       const customMsgParam = params.get('message') || '';
+      const sourcePageParam = params.get('source_page') || '';
+
+      function detectContextFromParams() {
+        // Offer query param takes priority when arriving from an offer CTA
+        if (offerParam) {
+          return {
+            category: 'offer',
+            sourcePage: sourcePageParam || '',
+            defaultInstructor: '',
+            stepPrefix: 'contact',
+            extra: {
+              offer_id: offerParam
+            }
+          };
+        }
+
+        // Services funnel takes priority whenever ?service=... is passed
+        if (params.get('service')) {
+          return {
+            category: 'services_funnel',
+            sourcePage: sourcePageParam || 'services.html',
+            defaultInstructor: '',
+            stepPrefix: 'contact',
+            extra: {
+              service: params.get('service')
+            }
+          };
+        }
+
+        const rawKind = topicParam || funnelParam || serviceId.toLowerCase();
+
+        if (rawKind === 'adi-coaching' || rawKind === 'adi_coaching') {
+          return {
+            category: 'adi_coaching',
+            sourcePage: sourcePageParam || 'instructor-coaching.html',
+            defaultInstructor: 'ian',
+            stepPrefix: 'contact',
+            extra: {}
+          };
+        }
+
+        if (rawKind === 'mock-test' || rawKind === 'mock_funnel' || rawKind === 'mock') {
+          const centre = (params.get('centre') || 'general').toLowerCase();
+          return {
+            category: 'mock_funnel',
+            sourcePage: sourcePageParam || 'mock-test.html',
+            defaultInstructor: '',
+            stepPrefix: 'contact',
+            extra: { centre: centre }
+          };
+        }
+
+        if (rawKind === 'test-day' || rawKind === 'test_day_funnel' || rawKind === 'test_day') {
+          return {
+            category: 'test_day_funnel',
+            sourcePage: sourcePageParam || 'test-day.html',
+            defaultInstructor: '',
+            stepPrefix: 'contact',
+            extra: {
+              stage: params.get('stage') || '',
+              mode: params.get('mode') || '',
+              item: params.get('item') || '',
+              destination: params.get('destination') || '',
+              type: params.get('td_type') || ''
+            }
+          };
+        }
+
+        if (rawKind === 'test-readiness' || rawKind === 'readiness_funnel' || rawKind === 'readiness') {
+          return {
+            category: 'readiness_funnel',
+            sourcePage: sourcePageParam || 'test-readiness.html',
+            defaultInstructor: '',
+            stepPrefix: 'contact',
+            extra: {
+              tier: params.get('tier') || 'general',
+              type: params.get('r_type') || '',
+              destination: params.get('destination') || ''
+            }
+          };
+        }
+
+        if (rawKind === 'smtm' || rawKind === 'smtm_funnel') {
+          return {
+            category: 'smtm_funnel',
+            sourcePage: sourcePageParam || 'show-me-tell-me.html',
+            defaultInstructor: '',
+            stepPrefix: 'contact',
+            extra: {
+              choice: params.get('choice') || 'general'
+            }
+          };
+        }
+
+        if (rawKind === 'resources' || rawKind === 'resources_funnel') {
+          return {
+            category: 'resources_funnel',
+            sourcePage: sourcePageParam || 'resources.html',
+            defaultInstructor: '',
+            stepPrefix: 'contact',
+            extra: {
+              target: params.get('target') || 'unknown'
+            }
+          };
+        }
+
+      if (rawKind === 'manual' || rawKind === 'automatic' || rawKind === 'switch') {
+          return {
+            category: 'transmission_selector',
+            sourcePage: sourcePageParam || 'services.html',
+            defaultInstructor: instructorParam || (rawKind === 'manual' ? 'ian' : 'martin'),
+            stepPrefix: 'contact',
+            extra: {
+              choice: rawKind === 'switch' ? 'unsure' : rawKind,
+              type: rawKind
+            }
+          };
+        }
+
+        return null;
+      }
+
+      let activeFunnelCtx = null;
+      const incomingCtx = detectContextFromParams();
+      const hasAnyQueryParam = Array.from(params.keys()).length > 0;
+
+      try {
+        if (incomingCtx) {
+          sessionStorage.setItem(FUNNEL_STORAGE_KEY, JSON.stringify(incomingCtx));
+          activeFunnelCtx = incomingCtx;
+        } else if (hasAnyQueryParam) {
+          sessionStorage.removeItem(FUNNEL_STORAGE_KEY);
+          activeFunnelCtx = null;
+        } else {
+          // Clean visit with no query string (e.g. global nav): start fresh so general enquiries stay raw leads
+          sessionStorage.removeItem(FUNNEL_STORAGE_KEY);
+          activeFunnelCtx = null;
+        }
+      } catch (e) {
+        activeFunnelCtx = incomingCtx;
+      }
 
       const matchedService = Array.isArray(window.PDS_SERVICES)
         ? window.PDS_SERVICES.find(function (s) { return s.id === serviceId; })
         : null;
 
-      const resolvedInstructor = instructorParam || (matchedService && matchedService.instructorId) || '';
+      const resolvedInstructor =
+        instructorParam ||
+        (matchedService && matchedService.instructorId) ||
+        (activeFunnelCtx && activeFunnelCtx.defaultInstructor) ||
+        '';
       const resolvedMessage = customMsgParam || (matchedService && matchedService.whatsappText) || '';
 
       const instructorSelect = document.getElementById('instructor');

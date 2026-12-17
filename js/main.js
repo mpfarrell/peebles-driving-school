@@ -356,15 +356,19 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const selectedInst = (instructorSelect && instructorSelect.value) ? instructorSelect.value : 'unknown';
+      const hasActiveOffer = Boolean(matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer));
+      const isTransmissionSelectorSubmit = ['manual', 'automatic', 'switch'].includes(typeParam || '');
 
-      // A. Primary site-wide lead metric
-      sendSiteMetric({
-        category: 'lead',
-        event: 'form_submit',
-        instructor: selectedInst,
-        page: currentPageName,
-        offer_id: (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) ? matchedOffer.id : ''
-      });
+      // A. Primary site-wide lead metric (skip when attributed to an active offer or transmission selector)
+      if (!hasActiveOffer && !isTransmissionSelectorSubmit) {
+        sendSiteMetric({
+          category: 'lead',
+          event: 'form_submit',
+          instructor: selectedInst,
+          page: currentPageName,
+          offer_id: ''
+        });
+      }
 
       // B. Dedicated ADI / PDI Coaching subset metric
       if (typeParam === 'adi') {
@@ -399,7 +403,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       // D. Step 3 of the Special Offer funnel
-      if (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) {
+      if (hasActiveOffer) {
         offerHelpers.trackEvent(matchedOffer.id, 'form_submit', selectedInst);
       }
 
@@ -441,12 +445,46 @@ document.addEventListener('DOMContentLoaded', () => {
           skip_page: true
         });
       }
+
+      // H. Downstream submission from the Transmission Selector funnel
+      if (typeParam === 'manual' || typeParam === 'automatic' || typeParam === 'switch') {
+        const selectorChoice = typeParam === 'switch' ? 'unsure' : typeParam;
+        sendSiteMetric({
+          category: 'transmission_selector',
+          event: 'form_submit',
+          choice: selectorChoice,
+          instructor: selectedInst,
+          page: 'contact-us.html',
+          skip_page: true
+        });
+      }
     });
   }
 
   // ========================================================================
   // 5. Delegated Click Tracking (WhatsApp & Phone Taps via js/instructors.js)
   // ========================================================================
+  function readStoredFunnelContext() {
+    if (currentPageName !== 'contact-us.html') return null;
+    try {
+      const raw = sessionStorage.getItem('pds_funnel_context');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function oncePerClickTarget(guardKey) {
+    if (!guardKey) return true;
+    try {
+      if (sessionStorage.getItem(guardKey) === '1') return false;
+      sessionStorage.setItem(guardKey, '1');
+    } catch (err) { }
+    return true;
+  }
+
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[href^="https://wa.me/"], a[href^="tel:"]');
     if (!link) return;
@@ -455,80 +493,209 @@ document.addEventListener('DOMContentLoaded', () => {
     const isWhatsApp = href.startsWith('https://wa.me/');
     const channel = isWhatsApp ? 'whatsapp' : 'phone';
 
-    // Look up instructor ID dynamically from js/instructors.js (works for active & historical numbers)
-    let instructor = 'general';
+    // Target instructor represented by the clicked link itself
+    let linkInstructor = 'general';
     const matchedInst = instHelpers ? instHelpers.findByPhone(href) : null;
     if (matchedInst) {
-      instructor = matchedInst.id;
+      linkInstructor = matchedInst.id;
     } else if (href.includes('447957158379') || href.includes('07957')) {
-      instructor = 'ian';
+      linkInstructor = 'ian';
     } else if (href.includes('447450461191') || href.includes('07450')) {
-      instructor = 'martin';
+      linkInstructor = 'martin';
     }
 
+    const storedCtx = readStoredFunnelContext();
+    const storedExtra = (storedCtx && storedCtx.extra && typeof storedCtx.extra === 'object') ? storedCtx.extra : {};
     const selectedFormInst = (instructorSelect && instructorSelect.value) ? instructorSelect.value : '';
-    const resolvedInstructor = (instructor !== 'general')
-      ? instructor
-      : (selectedFormInst || instructorParam || 'general');
 
-    // Funnel attribution on contact-us.html when arriving from an offer/guide/funnel
+    // Instructor to report: prefer specific link target, else form selection, URL param, or stored default
+    const resolvedInstructor = (linkInstructor !== 'general')
+      ? linkInstructor
+      : (selectedFormInst || instructorParam || (storedCtx && storedCtx.defaultInstructor) || 'general');
+
+    // Guard key includes linkInstructor so switching from WhatsApp Ian to WhatsApp Martin still records both
+    const targetGuardPart = (linkInstructor !== 'general') ? linkInstructor : resolvedInstructor;
+
+    // Resolve active offer ID from URL (?offer=...) or stored contact-us funnel context
+    let activeOfferId = '';
+    if (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) {
+      activeOfferId = matchedOffer.id;
+    } else if (offerParam) {
+      activeOfferId = offerParam;
+    } else if (storedCtx && storedCtx.category === 'offer' && storedExtra.offer_id) {
+      activeOfferId = storedExtra.offer_id;
+    }
+
+    let funnelHandled = false;
+
     if (currentPageName === 'contact-us.html') {
-      if (sourceParam === 'test-day') {
-        sendSiteMetric({
-          category: 'test_day_funnel',
-          event: channel,
-          type: typeParam || 'mock',
-          instructor: resolvedInstructor,
-          page: 'contact-us.html',
-          skip_page: true
-        });
-      }
-
-      if (sourceParam === 'readiness') {
-        const readinessType = typeParam || 'general';
-        sendSiteMetric({
-          category: 'readiness_funnel',
-          event: channel,
-          tier: readinessType,
-          type: readinessType,
-          instructor: resolvedInstructor,
-          page: 'contact-us.html',
-          skip_page: true
-        });
-      }
-
-      if (typeParam === 'mock') {
-        const mockCentre = (centreParam === 'peebles' || centreParam === 'galashiels') ? centreParam : 'general';
-        sendSiteMetric({
-          category: 'mock_funnel',
-          event: channel,
-          centre: mockCentre,
-          instructor: resolvedInstructor,
-          page: 'contact-us.html',
-          skip_page: true
-        });
-      }
-
-      if (sourceParam && ['resources', 'smtm', 'test-routes', 'book'].includes(sourceParam)) {
-        sendSiteMetric({
-          category: 'resources_funnel',
-          event: channel,
-          target: sourceParam,
-          source_page: sourceParam,
-          instructor: resolvedInstructor,
-          page: 'contact-us.html',
-          skip_page: true
-        });
-      }
-
-      if (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) {
-        if (typeof offerHelpers.trackEvent === 'function') {
-          offerHelpers.trackEvent(matchedOffer.id, channel, resolvedInstructor);
+      // 1. Offer contact click
+      if (activeOfferId) {
+        funnelHandled = true;
+        if (offerHelpers && typeof offerHelpers.trackEvent === 'function') {
+          offerHelpers.trackEvent(activeOfferId, channel, resolvedInstructor);
         } else {
+          const offerGuard = `pds_click_offer_${activeOfferId}_${channel}_${targetGuardPart}`;
+          if (oncePerClickTarget(offerGuard)) {
+            sendSiteMetric({
+              category: 'offer',
+              event: channel,
+              offer_id: activeOfferId,
+              instructor: resolvedInstructor,
+              page: 'contact-us.html',
+              skip_page: true
+            });
+          }
+        }
+      }
+
+      // 2. Services funnel (?service=...)
+      const serviceKey = urlParams.get('service') || storedExtra.service || '';
+      if (serviceKey || (storedCtx && storedCtx.category === 'services_funnel')) {
+        funnelHandled = true;
+        const guard = `pds_click_services_${serviceKey || 'general'}_${channel}_${targetGuardPart}`;
+        if (oncePerClickTarget(guard)) {
           sendSiteMetric({
-            category: 'offer',
+            category: 'services_funnel',
             event: channel,
-            offer_id: matchedOffer.id,
+            service: serviceKey || 'general',
+            instructor: resolvedInstructor,
+            source_page: (storedCtx && storedCtx.sourcePage) || urlParams.get('source_page') || 'services.html',
+            page: 'contact-us.html',
+            skip_page: true
+          });
+        }
+      }
+
+      // 3. ADI Coaching funnel
+      const rawKind = (urlParams.get('topic') || urlParams.get('funnel') || '').toLowerCase();
+      if (typeParam === 'adi' || rawKind === 'adi-coaching' || rawKind === 'adi_coaching' || (storedCtx && storedCtx.category === 'adi_coaching')) {
+        funnelHandled = true;
+        const guard = `pds_click_adi_${channel}_${targetGuardPart}`;
+        if (oncePerClickTarget(guard)) {
+          sendSiteMetric({
+            category: 'adi_coaching',
+            event: channel,
+            instructor: resolvedInstructor !== 'general' ? resolvedInstructor : 'ian',
+            source_page: (storedCtx && storedCtx.sourcePage) || 'instructor-coaching.html',
+            page: 'contact-us.html',
+            skip_page: true
+          });
+        }
+      }
+
+      // 4. Test Day funnel
+      if (sourceParam === 'test-day' || rawKind === 'test-day' || rawKind === 'test_day_funnel' || (storedCtx && storedCtx.category === 'test_day_funnel')) {
+        funnelHandled = true;
+        const tdType = typeParam || storedExtra.type || 'mock';
+        const guard = `pds_click_test_day_${tdType}_${channel}_${targetGuardPart}`;
+        if (oncePerClickTarget(guard)) {
+          sendSiteMetric({
+            category: 'test_day_funnel',
+            event: channel,
+            type: tdType,
+            stage: storedExtra.stage || urlParams.get('stage') || '',
+            instructor: resolvedInstructor,
+            source_page: (storedCtx && storedCtx.sourcePage) || 'test-day.html',
+            page: 'contact-us.html',
+            skip_page: true
+          });
+        }
+      }
+
+      // 5. Readiness funnel
+      if (sourceParam === 'readiness' || rawKind === 'test-readiness' || rawKind === 'readiness_funnel' || (storedCtx && storedCtx.category === 'readiness_funnel')) {
+        funnelHandled = true;
+        const readinessType = typeParam || storedExtra.type || 'general';
+        const readinessTier = urlParams.get('tier') || storedExtra.tier || readinessType;
+        const guard = `pds_click_readiness_${readinessTier}_${channel}_${targetGuardPart}`;
+        if (oncePerClickTarget(guard)) {
+          sendSiteMetric({
+            category: 'readiness_funnel',
+            event: channel,
+            tier: readinessTier,
+            type: readinessType,
+            instructor: resolvedInstructor,
+            source_page: (storedCtx && storedCtx.sourcePage) || 'test-readiness.html',
+            page: 'contact-us.html',
+            skip_page: true
+          });
+        }
+      }
+
+      // 6. Mock test funnel
+      if (typeParam === 'mock' || rawKind === 'mock-test' || rawKind === 'mock_funnel' || rawKind === 'mock' || (storedCtx && storedCtx.category === 'mock_funnel')) {
+        funnelHandled = true;
+        const rawCentre = (centreParam || storedExtra.centre || 'general').toLowerCase();
+        const mockCentre = (rawCentre === 'peebles' || rawCentre === 'galashiels') ? rawCentre : 'general';
+        const guard = `pds_click_mock_${mockCentre}_${channel}_${targetGuardPart}`;
+        if (oncePerClickTarget(guard)) {
+          sendSiteMetric({
+            category: 'mock_funnel',
+            event: channel,
+            centre: mockCentre,
+            instructor: resolvedInstructor,
+            source_page: (storedCtx && storedCtx.sourcePage) || 'test-routes.html',
+            page: 'contact-us.html',
+            skip_page: true
+          });
+        }
+      }
+
+      // 7. SMTM funnel
+      if (rawKind === 'smtm' || rawKind === 'smtm_funnel' || (storedCtx && storedCtx.category === 'smtm_funnel')) {
+        funnelHandled = true;
+        const smtmChoice = urlParams.get('choice') || storedExtra.choice || 'general';
+        const guard = `pds_click_smtm_${smtmChoice}_${channel}_${targetGuardPart}`;
+        if (oncePerClickTarget(guard)) {
+          sendSiteMetric({
+            category: 'smtm_funnel',
+            event: channel,
+            choice: smtmChoice,
+            instructor: resolvedInstructor,
+            source_page: (storedCtx && storedCtx.sourcePage) || 'show-me-tell-me.html',
+            page: 'contact-us.html',
+            skip_page: true
+          });
+        }
+      }
+
+      // 8. Resources funnel
+      if (
+        (sourceParam && ['resources', 'smtm', 'test-routes', 'book'].includes(sourceParam)) ||
+        rawKind === 'resources' ||
+        rawKind === 'resources_funnel' ||
+        (storedCtx && storedCtx.category === 'resources_funnel')
+      ) {
+        funnelHandled = true;
+        const resTarget = urlParams.get('target') || storedExtra.target || sourceParam || 'unknown';
+        const guard = `pds_click_resources_${resTarget}_${channel}_${targetGuardPart}`;
+        if (oncePerClickTarget(guard)) {
+          sendSiteMetric({
+            category: 'resources_funnel',
+            event: channel,
+            target: resTarget,
+            source_page: (storedCtx && storedCtx.sourcePage) || sourceParam || 'resources.html',
+            instructor: resolvedInstructor,
+            page: 'contact-us.html',
+            skip_page: true
+          });
+        }
+      }
+
+      // 9. Transmission Selector funnel (manual, automatic, switch)
+      if (
+        (typeParam && ['manual', 'automatic', 'switch'].includes(typeParam)) ||
+        (storedCtx && storedCtx.category === 'transmission_selector')
+      ) {
+        funnelHandled = true;
+        const tsChoice = storedExtra.choice || (typeParam === 'switch' ? 'unsure' : (typeParam || 'unknown'));
+        const guard = `pds_click_ts_${tsChoice}_${channel}_${targetGuardPart}`;
+        if (oncePerClickTarget(guard)) {
+          sendSiteMetric({
+            category: 'transmission_selector',
+            event: channel,
+            choice: tsChoice,
             instructor: resolvedInstructor,
             page: 'contact-us.html',
             skip_page: true
@@ -537,19 +704,19 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    const sessionKey = `pds_lead_${channel}_${resolvedInstructor}_${currentPageName}`;
-    try {
-      if (sessionStorage.getItem(sessionKey)) return;
-      sessionStorage.setItem(sessionKey, '1');
-    } catch (err) { }
+    // Standard lead tracking (keyed by targetGuardPart so Ian vs Martin clicks both count)
+    const sessionKey = `pds_lead_${channel}_${targetGuardPart}_${currentPageName}`;
+    if (!oncePerClickTarget(sessionKey)) return;
 
-    // A. Primary instructor & page lead metric
-    sendSiteMetric({
-      category: 'lead',
-      event: channel,
-      instructor: resolvedInstructor,
-      page: currentPageName
-    });
+    // A. Primary instructor & page lead metric when not handled by a contact-us funnel
+    if (!funnelHandled) {
+      sendSiteMetric({
+        category: 'lead',
+        event: channel,
+        instructor: resolvedInstructor,
+        page: currentPageName
+      });
+    }
 
     // B. Subset metric if tapped directly on the ADI Training page
     if (currentPageName === 'instructor-coaching.html' && resolvedInstructor !== 'general') {
@@ -578,6 +745,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // 6. Special Offer Popover Outside-Click Dismiss
   // ========================================================================
   document.addEventListener('click', (e) => {
+    const customToggle = e.target.closest('[data-offer-expand]');
+    if (customToggle && offerHelpers && typeof offerHelpers.trackEvent === 'function') {
+      const offerId = customToggle.getAttribute('data-offer-id') || offerParam || '';
+      if (offerId) {
+        offerHelpers.trackEvent(offerId, 'read_more');
+      }
+    }
+
     document.querySelectorAll('.promo-rules[open]').forEach((details) => {
       if (!details.contains(e.target)) {
         details.removeAttribute('open');
