@@ -15,7 +15,7 @@
 //  11. Interactive 6-Point Test Readiness Checklist (test-readiness.html)
 //  12. Useful Links & Guides Click Tracking (resources.html)
 //  13. Practical Test Day Guide Telemetry (test-day.html)
-//  14. Home Page Book Spotlight Click Tracking (index.html)
+//  14. Practice Makes Perfect Book Spotlight Click Tracking (index.html & ian.html)
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -428,6 +428,19 @@ document.addEventListener('DOMContentLoaded', () => {
           skip_page: true
         });
       }
+
+      // G. Downstream submission from Resources / Guides / Book links
+      if (sourceParam && ['resources', 'smtm', 'test-routes', 'book'].includes(sourceParam)) {
+        sendSiteMetric({
+          category: 'resources_funnel',
+          event: 'form_submit',
+          target: sourceParam,
+          source_page: sourceParam,
+          instructor: selectedInst,
+          page: 'contact-us.html',
+          skip_page: true
+        });
+      }
     });
   }
 
@@ -453,7 +466,78 @@ document.addEventListener('DOMContentLoaded', () => {
       instructor = 'martin';
     }
 
-    const sessionKey = `pds_lead_${channel}_${instructor}_${currentPageName}`;
+    const selectedFormInst = (instructorSelect && instructorSelect.value) ? instructorSelect.value : '';
+    const resolvedInstructor = (instructor !== 'general')
+      ? instructor
+      : (selectedFormInst || instructorParam || 'general');
+
+    // Funnel attribution on contact-us.html when arriving from an offer/guide/funnel
+    if (currentPageName === 'contact-us.html') {
+      if (sourceParam === 'test-day') {
+        sendSiteMetric({
+          category: 'test_day_funnel',
+          event: channel,
+          type: typeParam || 'mock',
+          instructor: resolvedInstructor,
+          page: 'contact-us.html',
+          skip_page: true
+        });
+      }
+
+      if (sourceParam === 'readiness') {
+        const readinessType = typeParam || 'general';
+        sendSiteMetric({
+          category: 'readiness_funnel',
+          event: channel,
+          tier: readinessType,
+          type: readinessType,
+          instructor: resolvedInstructor,
+          page: 'contact-us.html',
+          skip_page: true
+        });
+      }
+
+      if (typeParam === 'mock') {
+        const mockCentre = (centreParam === 'peebles' || centreParam === 'galashiels') ? centreParam : 'general';
+        sendSiteMetric({
+          category: 'mock_funnel',
+          event: channel,
+          centre: mockCentre,
+          instructor: resolvedInstructor,
+          page: 'contact-us.html',
+          skip_page: true
+        });
+      }
+
+      if (sourceParam && ['resources', 'smtm', 'test-routes', 'book'].includes(sourceParam)) {
+        sendSiteMetric({
+          category: 'resources_funnel',
+          event: channel,
+          target: sourceParam,
+          source_page: sourceParam,
+          instructor: resolvedInstructor,
+          page: 'contact-us.html',
+          skip_page: true
+        });
+      }
+
+      if (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) {
+        if (typeof offerHelpers.trackEvent === 'function') {
+          offerHelpers.trackEvent(matchedOffer.id, channel, resolvedInstructor);
+        } else {
+          sendSiteMetric({
+            category: 'offer',
+            event: channel,
+            offer_id: matchedOffer.id,
+            instructor: resolvedInstructor,
+            page: 'contact-us.html',
+            skip_page: true
+          });
+        }
+      }
+    }
+
+    const sessionKey = `pds_lead_${channel}_${resolvedInstructor}_${currentPageName}`;
     try {
       if (sessionStorage.getItem(sessionKey)) return;
       sessionStorage.setItem(sessionKey, '1');
@@ -463,12 +547,12 @@ document.addEventListener('DOMContentLoaded', () => {
     sendSiteMetric({
       category: 'lead',
       event: channel,
-      instructor,
+      instructor: resolvedInstructor,
       page: currentPageName
     });
 
     // B. Subset metric if tapped directly on the ADI Training page
-    if (currentPageName === 'instructor-coaching.html' && instructor !== 'general') {
+    if (currentPageName === 'instructor-coaching.html' && resolvedInstructor !== 'general') {
       sendSiteMetric({
         category: 'lead',
         event: channel,
@@ -479,7 +563,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // C. Subset metric if tapped directly on the Test Route Guidance page
-    if (currentPageName === 'test-routes.html' && instructor !== 'general') {
+    if (currentPageName === 'test-routes.html' && resolvedInstructor !== 'general') {
       sendSiteMetric({
         category: 'lead',
         event: channel,
@@ -1024,6 +1108,8 @@ document.addEventListener('DOMContentLoaded', () => {
         sendSiteMetric({
           category: 'resources_funnel',
           event: eventName,
+          target: targetKey,
+          source_page: 'resources.html',
           instructor: targetKey,
           page: 'resources.html',
           skip_page: true
@@ -1132,7 +1218,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-// ========================================================================
+  // ========================================================================
   // 14. Practice Makes Perfect Book Spotlight Click Tracking (index.html & ian.html)
   // ========================================================================
   if (currentPageName === 'index.html' || currentPageName === 'ian.html') {
@@ -1142,6 +1228,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sendSiteMetric({
           category: 'resources_funnel',
           event: 'book_click',
+          target: targetKey,
           instructor: targetKey,
           source_page: currentPageName,
           page: currentPageName,
