@@ -357,10 +357,60 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const selectedInst = (instructorSelect && instructorSelect.value) ? instructorSelect.value : 'unknown';
       const hasActiveOffer = Boolean(matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer));
-      const isTransmissionSelectorSubmit = ['manual', 'automatic', 'switch'].includes(typeParam || '');
 
-      // A. Primary site-wide lead metric (skip when attributed to an active offer or transmission selector)
-      if (!hasActiveOffer && !isTransmissionSelectorSubmit) {
+      let storedCtx = null;
+      try {
+        const rawCtx = sessionStorage.getItem('pds_funnel_context');
+        if (rawCtx) storedCtx = JSON.parse(rawCtx);
+      } catch (err) { }
+      const storedExtra = (storedCtx && storedCtx.extra && typeof storedCtx.extra === 'object') ? storedCtx.extra : {};
+
+      const serviceKey = urlParams.get('service') || storedExtra.service || '';
+      const rawKind = (urlParams.get('topic') || urlParams.get('funnel') || '').toLowerCase();
+      const isTransmissionSelectorSubmit =
+        ['manual', 'automatic', 'switch'].includes(typeParam || '') ||
+        (storedCtx && storedCtx.category === 'transmission_selector');
+      const isServicesSubmit =
+        Boolean(serviceKey) ||
+        (storedCtx && storedCtx.category === 'services_funnel');
+      const isMockSubmit =
+        typeParam === 'mock' ||
+        ['mock-test', 'mock_funnel', 'mock'].includes(rawKind) ||
+        (storedCtx && storedCtx.category === 'mock_funnel');
+      const isReadinessSubmit =
+        sourceParam === 'readiness' ||
+        ['test-readiness', 'readiness_funnel', 'readiness'].includes(rawKind) ||
+        (storedCtx && storedCtx.category === 'readiness_funnel');
+      const isTestDaySubmit =
+        sourceParam === 'test-day' ||
+        ['test-day', 'test_day_funnel', 'test_day'].includes(rawKind) ||
+        (storedCtx && storedCtx.category === 'test_day_funnel');
+      const isSmtmSubmit =
+        sourceParam === 'smtm' ||
+        ['smtm', 'smtm_funnel'].includes(rawKind) ||
+        (storedCtx && storedCtx.category === 'smtm_funnel');
+      const isAdiSubmit =
+        typeParam === 'adi' ||
+        ['adi-coaching', 'adi_coaching', 'adi'].includes(rawKind) ||
+        (storedCtx && storedCtx.category === 'adi_coaching');
+      const isResourcesSubmit =
+        (sourceParam && ['resources', 'test-routes', 'book'].includes(sourceParam)) ||
+        ['resources', 'resources_funnel'].includes(rawKind) ||
+        (storedCtx && storedCtx.category === 'resources_funnel');
+
+      const handledByFunnel =
+        hasActiveOffer ||
+        isTransmissionSelectorSubmit ||
+        isServicesSubmit ||
+        isMockSubmit ||
+        isReadinessSubmit ||
+        isTestDaySubmit ||
+        isSmtmSubmit ||
+        isAdiSubmit ||
+        isResourcesSubmit;
+
+      // A. Primary site-wide lead metric only when not attributed to an active offer or funnel
+      if (!handledByFunnel) {
         sendSiteMetric({
           category: 'lead',
           event: 'form_submit',
@@ -370,50 +420,46 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
 
-      // B. Dedicated ADI / PDI Coaching subset metric
-      if (typeParam === 'adi') {
+      // B. Dedicated ADI / PDI Coaching funnel
+      if (isAdiSubmit) {
         sendSiteMetric({
-          category: 'lead',
+          category: 'adi_coaching',
           event: 'form_submit',
-          instructor: 'instructor_coaching',
-          page: 'instructor-coaching.html',
+          step: 'contact_form',
+          instructor: selectedInst !== 'unknown' ? selectedInst : 'ian',
+          source_page: (storedCtx && storedCtx.sourcePage) || 'instructor-coaching.html',
+          page: 'contact-us.html',
           skip_page: true
         });
       }
 
-      // C. Dedicated Mock Test subset metric + Step 3 of the Test Route Spotlight funnel
-      if (typeParam === 'mock') {
-        sendSiteMetric({
-          category: 'lead',
-          event: 'form_submit',
-          instructor: 'mock_test',
-          page: currentPageName,
-          skip_page: true
-        });
-
-        const mockCentre = (centreParam === 'peebles' || centreParam === 'galashiels') ? centreParam : 'general';
+      // C. Mock Test funnel
+      if (isMockSubmit) {
+        const mockCentre = (centreParam || storedExtra.centre || 'general').toLowerCase();
+        const validCentre = ['peebles', 'galashiels', 'general'].includes(mockCentre) ? mockCentre : 'general';
         sendSiteMetric({
           category: 'mock_funnel',
           event: 'form_submit',
-          centre: mockCentre,
+          centre: validCentre,
           instructor: selectedInst || 'general',
-          page: currentPageName,
+          page: 'contact-us.html',
           skip_page: true
         });
       }
 
-      // D. Step 3 of the Special Offer funnel
+      // D. Special Offer funnel
       if (hasActiveOffer) {
         offerHelpers.trackEvent(matchedOffer.id, 'form_submit', selectedInst);
       }
 
-      // E. Step 3 of the Test Readiness Checklist funnel
-      if (sourceParam === 'readiness') {
-        const readinessType = typeParam || 'general';
+      // E. Test Readiness Checklist funnel
+      if (isReadinessSubmit) {
+        const readinessType = typeParam || storedExtra.type || 'general';
+        const readinessTier = urlParams.get('tier') || storedExtra.tier || readinessType;
         sendSiteMetric({
           category: 'readiness_funnel',
           event: 'form_submit',
-          tier: readinessType,
+          tier: readinessTier,
           type: readinessType,
           instructor: selectedInst,
           page: 'contact-us.html',
@@ -421,38 +467,67 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
 
-      // F. Downstream submission from the Practical Test Day Guide funnel
-      if (sourceParam === 'test-day') {
+      // F. Practical Test Day Guide funnel
+      if (isTestDaySubmit) {
         sendSiteMetric({
           category: 'test_day_funnel',
           event: 'form_submit',
-          type: typeParam || 'mock',
+          type: typeParam || storedExtra.type || 'mock',
+          stage: urlParams.get('stage') || storedExtra.stage || '',
           instructor: selectedInst,
           page: 'contact-us.html',
           skip_page: true
         });
       }
 
-      // G. Downstream submission from Resources / Guides / Book links
-      if (sourceParam && ['resources', 'smtm', 'test-routes', 'book'].includes(sourceParam)) {
+      // G. Resources / Guides / Book funnel
+      if (isResourcesSubmit) {
+        const resTarget = urlParams.get('target') || storedExtra.target || sourceParam || 'unknown';
         sendSiteMetric({
           category: 'resources_funnel',
           event: 'form_submit',
-          target: sourceParam,
-          source_page: sourceParam,
+          target: resTarget,
+          source_page: (storedCtx && storedCtx.sourcePage) || sourceParam || 'resources.html',
           instructor: selectedInst,
           page: 'contact-us.html',
           skip_page: true
         });
       }
 
-      // H. Downstream submission from the Transmission Selector funnel
-      if (typeParam === 'manual' || typeParam === 'automatic' || typeParam === 'switch') {
-        const selectorChoice = typeParam === 'switch' ? 'unsure' : typeParam;
+      // H. Transmission Selector funnel
+      if (isTransmissionSelectorSubmit) {
+        const selectorChoice = storedExtra.choice || (typeParam === 'switch' ? 'unsure' : (typeParam || 'unknown'));
         sendSiteMetric({
           category: 'transmission_selector',
           event: 'form_submit',
           choice: selectorChoice,
+          instructor: selectedInst,
+          page: 'contact-us.html',
+          skip_page: true
+        });
+      }
+
+      // I. Services funnel (?service=...)
+      if (isServicesSubmit) {
+        sendSiteMetric({
+          category: 'services_funnel',
+          event: 'form_submit',
+          service: serviceKey || 'general',
+          step: 'contact_form',
+          instructor: selectedInst,
+          source_page: (storedCtx && storedCtx.sourcePage) || urlParams.get('source_page') || 'services.html',
+          page: 'contact-us.html',
+          skip_page: true
+        });
+      }
+
+      // J. Show Me, Tell Me funnel
+      if (isSmtmSubmit) {
+        const smtmChoice = urlParams.get('choice') || storedExtra.choice || 'general';
+        sendSiteMetric({
+          category: 'smtm_funnel',
+          event: 'form_submit',
+          choice: smtmChoice,
           instructor: selectedInst,
           page: 'contact-us.html',
           skip_page: true

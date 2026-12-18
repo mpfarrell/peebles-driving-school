@@ -1,12 +1,126 @@
 // ==========================================================================
-// js/show-me-tell-me.js — Official DVSA "Show Me, Tell Me" Question Bank
+// js/show-me-tell-me.js 
+// 1. Confidence measure for determining which service to offer based on results
+//    Confidence threshold (`70%` out of 21 questions = `15` or more marked confident)
+//      Confidence `>= 70%` (`>= 15 / 21`):** Show a **Mock Driving Test** CTA linking 
+//      to `contact-us.html?type=mock&source=smtm&choice=mock_70_plus#enquiry-form` 
+//      (and logging `smtm_funnel` / `cta_click` with `choice: 'mock_70_plus'`).
 //
-// STRUCTURE:
-//   - 14 "Tell Me" questions (asked at the start of the practical test)
-//   - 7 "Show Me" questions (asked while driving on the practical test)
-//   - Each entry includes a DVSA-compliant model answer + modern car tip
+//      Confidence `< 70%` (`< 15 / 21`):** Show a **Driving Lessons / Coaching** 
+//        CTA linking to `contact-us.html?type=assessment&source=smtm&choice=lessons_under_70#enquiry-form` 
+//        (and logging `smtm_funnel` / `cta_click` with `choice: 'lessons_under_70'`).
+// 
+// 2. Official DVSA "Show Me, Tell Me" Question Bank
+//    STRUCTURE:
+//      - 14 "Tell Me" questions (asked at the start of the practical test)
+//      - 7 "Show Me" questions (asked while driving on the practical test)
+//      - Each entry includes a DVSA-compliant model answer + modern car tip
 // ==========================================================================
 
+
+// 1. Confidence measurement
+(function () {
+  const THRESHOLD = 0.70;
+  const STORAGE_KEY = 'pds_smtm_confident';
+
+  function getConfidentCount(totalQuestions) {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+      if (!Array.isArray(raw)) return 0;
+      const validIds = new Set(
+        Array.isArray(window.PDS_SMTM_QUESTIONS)
+          ? window.PDS_SMTM_QUESTIONS.map((q) => q.id)
+          : []
+      );
+      const filtered = validIds.size > 0 ? raw.filter((id) => validIds.has(id)) : raw;
+      return Math.min(filtered.length, totalQuestions);
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function buildCtaConfig(confidentCount, totalQuestions) {
+    const ratio = totalQuestions > 0 ? confidentCount / totalQuestions : 0;
+    const pct = Math.round(ratio * 100);
+
+    if (ratio >= THRESHOLD) {
+      return {
+        tierKey: 'mock_70_plus',
+        eyebrow: `Confidence: ${pct}% (${confidentCount}/${totalQuestions}) — Ready to Test Under Pressure`,
+        title: 'Book a Mock Driving Test Around Peebles or Galashiels',
+        copy: 'You are scoring 70% or higher on your Show Me, Tell Me checks. Put your knowledge and local road skills together in a realistic mock test.',
+        href: 'contact-us.html?type=mock&source=smtm&choice=mock_70_plus#enquiry-form',
+        label: 'Book a Mock Test',
+        btnClass: 'btn-primary'
+      };
+    }
+
+    return {
+      tierKey: 'lessons_under_70',
+      eyebrow: `Confidence: ${pct}% (${confidentCount}/${totalQuestions}) — Build Steady Foundations`,
+      title: 'Book Driving Lessons or a Targeted Coaching Session',
+      copy: 'Under 70% marked confident so far—pick off the remaining checks a few at a time and book lessons tailored to build calm, consistent habits.',
+      href: 'contact-us.html?type=assessment&source=smtm&choice=lessons_under_70#enquiry-form',
+      label: 'Enquire About Driving Lessons',
+      btnClass: 'btn-sage'
+    };
+  }
+
+  function renderSmtmConfidenceCta() {
+    const mount = document.getElementById('smtmConfidenceCta');
+    const questions = window.PDS_SMTM_QUESTIONS;
+    if (!mount || !Array.isArray(questions) || questions.length === 0) return;
+
+    const total = questions.length;
+    const confidentCount = getConfidentCount(total);
+    const cfg = buildCtaConfig(confidentCount, total);
+
+    mount.innerHTML = `
+      <div class="card card-accent-top smtm-confidence-cta-card">
+        <div class="mock-pitch-body">
+          <div class="mock-pitch-copy">
+            <span class="eyebrow">${cfg.eyebrow}</span>
+            <h3>${cfg.title}</h3>
+            <p>${cfg.copy}</p>
+          </div>
+          <div class="mock-pitch-cta">
+            <a href="${cfg.href}"
+               class="btn ${cfg.btnClass}"
+               data-smtm-cta="${cfg.tierKey}">${cfg.label} &rarr;</a>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    renderSmtmConfidenceCta();
+
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('#smtmConfidenceCta [data-smtm-cta]');
+      if (!link) return;
+      const choiceVal = link.getAttribute('data-smtm-cta') || 'general';
+      if (typeof window.PDS_TRACK_METRIC === 'function') {
+        window.PDS_TRACK_METRIC({
+          category: 'smtm_funnel',
+          event: 'cta_click',
+          choice: choiceVal,
+          instructor: 'general',
+          page: 'show-me-tell-me.html',
+          skip_page: true
+        });
+      }
+    });
+
+    window.addEventListener('click', (e) => {
+      if (e.target.closest('[data-smtm-master], #smtmResetBtn')) {
+        window.setTimeout(renderSmtmConfidenceCta, 0);
+      }
+    });
+  });
+})();
+
+// 2. Question bank rendered into show-me-tell-me.html
 window.PDS_SMTM_QUESTIONS = [
   // ========================================================================
   // TELL ME QUESTIONS (14) — Asked before you start driving

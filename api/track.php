@@ -235,6 +235,13 @@ if ($category === 'transmission_selector' && !in_array($event, ['choice_select',
     exit;
 }
 
+$funnelLeadOnlyCategories = ['services_funnel', 'smtm_funnel', 'resources_funnel'];
+if (in_array($category, $funnelLeadOnlyCategories, true) && !in_array($event, ['whatsapp', 'phone', 'form_submit', 'resource_click', 'book_click', 'filter_select', 'simulate_pair', 'reset_list', 'reveal_answer', 'mark_confident', 'unmark_confident', 'cta_click', 'nav_link'], true)) {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Unsupported funnel event']);
+    exit;
+}
+
 $todayKey   = gmdate('Y-m-d');
 $instructor = pds_clean_key((string)($data['instructor'] ?? 'general'), 48);
 $instKey    = $instructor !== '' ? $instructor : 'general';

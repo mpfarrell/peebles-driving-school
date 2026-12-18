@@ -245,16 +245,19 @@
     (function () {
       const FUNNEL_STORAGE_KEY = 'pds_funnel_context';
       const params = new URLSearchParams(window.location.search);
-      const serviceId = params.get('service') || params.get('type') || '';
+      const serviceParam = params.get('service') || '';
+      const typeParam = params.get('type') || '';
+      const serviceId = serviceParam || typeParam || '';
       const topicParam = (params.get('topic') || '').toLowerCase();
       const funnelParam = (params.get('funnel') || '').toLowerCase();
+      const sourceParam = (params.get('source') || '').toLowerCase();
       const offerParam = params.get('offer') || '';
       const instructorParam = params.get('instructor') || '';
       const customMsgParam = params.get('message') || '';
       const sourcePageParam = params.get('source_page') || '';
 
       function detectContextFromParams() {
-        // Offer query param takes priority when arriving from an offer CTA
+        // 1. Offer query param takes priority when arriving from an offer CTA
         if (offerParam) {
           return {
             category: 'offer',
@@ -267,22 +270,22 @@
           };
         }
 
-        // Services funnel takes priority whenever ?service=... is passed
-        if (params.get('service')) {
+        // 2. Services funnel takes priority whenever ?service=... is passed
+        if (serviceParam) {
           return {
             category: 'services_funnel',
             sourcePage: sourcePageParam || 'services.html',
             defaultInstructor: '',
             stepPrefix: 'contact',
             extra: {
-              service: params.get('service')
+              service: serviceParam
             }
           };
         }
 
-        const rawKind = topicParam || funnelParam || serviceId.toLowerCase();
+        const rawKind = topicParam || funnelParam || sourceParam || typeParam.toLowerCase();
 
-        if (rawKind === 'adi-coaching' || rawKind === 'adi_coaching') {
+        if (rawKind === 'adi-coaching' || rawKind === 'adi_coaching' || rawKind === 'adi') {
           return {
             category: 'adi_coaching',
             sourcePage: sourcePageParam || 'instructor-coaching.html',
@@ -296,7 +299,7 @@
           const centre = (params.get('centre') || 'general').toLowerCase();
           return {
             category: 'mock_funnel',
-            sourcePage: sourcePageParam || 'mock-test.html',
+            sourcePage: sourcePageParam || 'test-routes.html',
             defaultInstructor: '',
             stepPrefix: 'contact',
             extra: { centre: centre }
@@ -314,20 +317,21 @@
               mode: params.get('mode') || '',
               item: params.get('item') || '',
               destination: params.get('destination') || '',
-              type: params.get('td_type') || ''
+              type: params.get('td_type') || typeParam || 'mock'
             }
           };
         }
 
         if (rawKind === 'test-readiness' || rawKind === 'readiness_funnel' || rawKind === 'readiness') {
+          const rType = params.get('r_type') || typeParam || 'general';
           return {
             category: 'readiness_funnel',
             sourcePage: sourcePageParam || 'test-readiness.html',
             defaultInstructor: '',
             stepPrefix: 'contact',
             extra: {
-              tier: params.get('tier') || 'general',
-              type: params.get('r_type') || '',
+              tier: params.get('tier') || rType,
+              type: rType,
               destination: params.get('destination') || ''
             }
           };
@@ -345,19 +349,19 @@
           };
         }
 
-        if (rawKind === 'resources' || rawKind === 'resources_funnel') {
+        if (rawKind === 'resources' || rawKind === 'resources_funnel' || ['test-routes', 'book'].includes(rawKind)) {
           return {
             category: 'resources_funnel',
-            sourcePage: sourcePageParam || 'resources.html',
+            sourcePage: sourcePageParam || (rawKind === 'smtm' ? 'show-me-tell-me.html' : 'resources.html'),
             defaultInstructor: '',
             stepPrefix: 'contact',
             extra: {
-              target: params.get('target') || 'unknown'
+              target: params.get('target') || rawKind
             }
           };
         }
 
-      if (rawKind === 'manual' || rawKind === 'automatic' || rawKind === 'switch') {
+        if (rawKind === 'manual' || rawKind === 'automatic' || rawKind === 'switch') {
           return {
             category: 'transmission_selector',
             sourcePage: sourcePageParam || 'services.html',
@@ -381,11 +385,7 @@
         if (incomingCtx) {
           sessionStorage.setItem(FUNNEL_STORAGE_KEY, JSON.stringify(incomingCtx));
           activeFunnelCtx = incomingCtx;
-        } else if (hasAnyQueryParam) {
-          sessionStorage.removeItem(FUNNEL_STORAGE_KEY);
-          activeFunnelCtx = null;
-        } else {
-          // Clean visit with no query string (e.g. global nav): start fresh so general enquiries stay raw leads
+        } else if (hasAnyQueryParam || !hasAnyQueryParam) {
           sessionStorage.removeItem(FUNNEL_STORAGE_KEY);
           activeFunnelCtx = null;
         }
