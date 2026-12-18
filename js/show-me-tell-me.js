@@ -93,7 +93,7 @@
     `;
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', () => {
     renderSmtmConfidenceCta();
 
     document.addEventListener('click', (e) => {
@@ -112,11 +112,7 @@
       }
     });
 
-    window.addEventListener('click', (e) => {
-      if (e.target.closest('[data-smtm-master], #smtmResetBtn')) {
-        window.setTimeout(renderSmtmConfidenceCta, 0);
-      }
-    });
+    window.addEventListener('pds:smtm-confidence-changed', renderSmtmConfidenceCta);
   });
 })();
 

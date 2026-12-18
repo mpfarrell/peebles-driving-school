@@ -7,7 +7,6 @@
   <meta name="description" content="Practise all 21 official DVSA Show Me, Tell Me driving test questions with tap-to-reveal model answers and a random 2-question test-day simulator.">
   <link rel="canonical" href="https://www.peeblesdrivingschool.com/show-me-tell-me.html">
 
-  <!-- Open Graph & Social Sharing -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Peebles Driving School">
   <meta property="og:title" content="Show Me, Tell Me DVSA Exam Trainer | Peebles Driving School">
@@ -17,51 +16,6 @@
   <meta name="twitter:card" content="summary">
 
   <script src="js/theme-loader.js"></script>
-
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebPage",
-        "@id": "https://www.peeblesdrivingschool.com/show-me-tell-me.html#webpage",
-        "url": "https://www.peeblesdrivingschool.com/show-me-tell-me.html",
-        "name": "Show Me, Tell Me DVSA Exam Trainer | Peebles Driving School",
-        "description": "Interactive DVSA Show Me, Tell Me driving test question trainer with model answers and a random test-day simulator.",
-        "isPartOf": {
-          "@id": "https://www.peeblesdrivingschool.com/#website"
-        },
-        "breadcrumb": {
-          "@id": "https://www.peeblesdrivingschool.com/show-me-tell-me.html#breadcrumb"
-        }
-      },
-      {
-        "@type": "BreadcrumbList",
-        "@id": "https://www.peeblesdrivingschool.com/show-me-tell-me.html#breadcrumb",
-        "itemListElement": [
-          {
-            "@type": "ListItem",
-            "position": 1,
-            "name": "Home",
-            "item": "https://www.peeblesdrivingschool.com/"
-          },
-          {
-            "@type": "ListItem",
-            "position": 2,
-            "name": "Resources",
-            "item": "https://www.peeblesdrivingschool.com/resources.html"
-          },
-          {
-            "@type": "ListItem",
-            "position": 3,
-            "name": "Show Me, Tell Me Trainer",
-            "item": "https://www.peeblesdrivingschool.com/show-me-tell-me.html"
-          }
-        ]
-      }
-    ]
-  }
-  </script>
 </head>
 <body>
   <div id="global-header"></div>
@@ -71,49 +25,80 @@
       <div class="container">
         <span class="eyebrow">DVSA Practical Test Prep</span>
         <h1>&ldquo;Show Me, Tell Me&rdquo; Exam Trainer</h1>
-        <p>On your practical driving test, the examiner will ask you <strong>1 &ldquo;Tell Me&rdquo; question</strong> before you start driving and <strong>1 &ldquo;Show Me&rdquo; question</strong> while you are on the move. Practise all 21 official DVSA questions below or test yourself with a random pair.</p>
+        <p>Defaulting to a test-day pair (<strong>1 Tell Me</strong> + <strong>1 Show Me</strong>). Switch to the full 21-question bank anytime or track your confidence in the sidebar.</p>
       </div>
     </section>
 
-    <section class="section">
+    <section class="section smtm-section">
       <div class="container">
-        <!-- Interactive Controls & Random 2-Question Test-Day Simulator -->
-        <div class="card card-accent-top smtm-control-card">
-          <div class="smtm-toolbar">
-            <div class="smtm-filters" role="group" aria-label="Filter questions by type">
-              <button type="button" class="btn btn-sm smtm-filter-btn is-active" data-smtm-filter="all" aria-pressed="true">All 21 Questions</button>
-              <button type="button" class="btn btn-sm btn-secondary smtm-filter-btn" data-smtm-filter="tell" aria-pressed="false">Tell Me (14 — Before Driving)</button>
-              <button type="button" class="btn btn-sm btn-secondary smtm-filter-btn" data-smtm-filter="show" aria-pressed="false">Show Me (7 — While Driving)</button>
-            </div>
-            <div class="smtm-sim-actions">
-              <button type="button" class="btn btn-sm btn-primary" id="smtmMockPairBtn">Simulate Test Day (1 Tell Me + 1 Show Me)</button>
-              <button type="button" class="btn btn-sm btn-secondary" id="smtmResetBtn" hidden>Show Full List</button>
-            </div>
+        <!-- Compact Mode Bar -->
+        <div class="smtm-topbar">
+          <div class="smtm-mode-toggle" role="group" aria-label="Trainer view mode">
+            <button type="button" class="btn btn-sm btn-sage is-active" id="smtmModeSimBtn" aria-pressed="true">Simulate Test Day</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="smtmModeAllBtn" aria-pressed="false">Full List (21)</button>
           </div>
 
-          <div class="smtm-progress-row">
-            <span id="smtmStatusLabel" class="smtm-status-text">Showing all 21 official DVSA safety questions</span>
-            <span id="smtmConfidenceBadge" class="area-tag">0 / 21 Marked Confident</span>
+          <div class="smtm-sim-actions">
+            <button type="button" class="btn btn-sm btn-primary" id="smtmMockPairBtn">New Random Pair</button>
+            <div class="smtm-filters" id="smtmFilterGroup" role="group" aria-label="Filter questions by type" hidden>
+              <button type="button" class="btn btn-sm btn-sage smtm-filter-btn is-active" data-smtm-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="btn btn-sm btn-secondary smtm-filter-btn" data-smtm-filter="tell" aria-pressed="false">Tell Me (14)</button>
+              <button type="button" class="btn btn-sm btn-secondary smtm-filter-btn" data-smtm-filter="show" aria-pressed="false">Show Me (7)</button>
+            </div>
           </div>
         </div>
 
-        <!-- Question Cards Grid (Populated via js/main.js from js/show-me-tell-me.js) -->
-        <div id="smtmGrid" class="grid-2 smtm-grid" aria-live="polite"></div>
+        <!-- Two-Column Layout: Cards + Thin Right Confidence Panel -->
+        <div class="smtm-layout">
+          <div class="smtm-main-col">
+            <div id="smtmGrid" class="grid-2 smtm-grid" aria-live="polite"></div>
 
-        <!-- Practical Test Coaching Callout -->
-        <div id="smtmConfidenceCta"></div>
-        <div class="card mock-pitch-card">
-          <div class="mock-pitch-body">
-            <div class="mock-pitch-copy">
-              <span class="eyebrow">Test-Day Tip</span>
-              <h3>Getting a &ldquo;Show Me, Tell Me&rdquo; Question Wrong Isn&rsquo;t an Automatic Fail</h3>
-              <p>Answering one or both questions incorrectly only records <strong>1 driving fault (minor)</strong>—unless you lose control of the car while trying to operate a switch on the move. Want to practise both the questions and local Peebles or Galashiels routes under real test conditions?</p>
-            </div>
-            <div class="mock-pitch-cta">
-              <a href="test-routes.html" class="btn btn-sage" data-smtm-nav="nav_test_routes">Explore Test Route Guidance &rarr;</a>
-              <a href="test-readiness.html" class="btn btn-secondary" data-smtm-nav="nav_readiness">6-Point Test Readiness Check &rarr;</a>
+            <!-- Practical Test Coaching Callout -->
+            <div class="card mock-pitch-card">
+              <div class="mock-pitch-body">
+                <div class="mock-pitch-copy">
+                  <span class="eyebrow">Test-Day Tip</span>
+                  <h3>Getting a &ldquo;Show Me, Tell Me&rdquo; Question Wrong Isn&rsquo;t an Automatic Fail</h3>
+                  <p>Answering one or both questions incorrectly only records <strong>1 driving fault (minor)</strong>&mdash;unless you lose control of the car while trying to operate a switch on the move.</p>
+                </div>
+                <div class="mock-pitch-cta">
+                  <a href="test-routes.html" class="btn btn-sage" data-smtm-nav="nav_test_routes">Test Route Guidance &rarr;</a>
+                  <a href="test-readiness.html" class="btn btn-secondary" data-smtm-nav="nav_readiness">6-Point Readiness Check &rarr;</a>
+                </div>
+              </div>
             </div>
           </div>
+
+          <!-- Right Panel: Confidence Tracker, Reset & Threshold CTA -->
+          <aside id="smtmConfidencePanel" class="smtm-aside">
+            <div class="card card-accent-top smtm-tracker-card">
+              <div class="smtm-tracker-header">
+                <h2>Confidence Log</h2>
+                <span id="smtmConfidenceBadge" class="area-tag smtm-confidence-pill">0 / 21 Confident (0%)</span>
+              </div>
+
+              <div class="smtm-progress-track" role="progressbar" aria-label="Show Me Tell Me confidence progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="smtmProgressFill" class="smtm-progress-fill"></div>
+              </div>
+
+              <div class="smtm-tracker-group">
+                <div class="smtm-tracker-label">Tell Me (1&ndash;14)</div>
+                <div id="smtmTellChips" class="smtm-chip-grid"></div>
+              </div>
+
+              <div class="smtm-tracker-group">
+                <div class="smtm-tracker-label">Show Me (1&ndash;7)</div>
+                <div id="smtmShowChips" class="smtm-chip-grid"></div>
+              </div>
+
+              <button id="smtmResetConfidenceBtn" type="button" class="btn btn-sm btn-secondary smtm-reset-btn">
+                Reset Confidence
+              </button>
+            </div>
+
+            <!-- Dynamic >= 70% Mock Test / < 70% Lessons CTA -->
+            <div id="smtmConfidenceCta"></div>
+          </aside>
         </div>
       </div>
     </section>

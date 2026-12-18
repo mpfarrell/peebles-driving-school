@@ -1,75 +1,75 @@
 /* ==========================================================================
-   css/pages/resources/show-me-tell-me.css — DVSA Show Me, Tell Me Revision Deck
+   css/pages/resources/show-me-tell-me.css — DVSA Show Me, Tell Me Trainer
    ========================================================================== */
 
-/* Control Card Padding & Spacing */
-.smtm-control-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding: 1.5rem 1.75rem;
-  margin-bottom: 0;
+.smtm-section {
+  padding-top: 1.25rem;
 }
 
-/* 1. Filter Toolbar & Progress Row */
-.smtm-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.9rem 1.15rem;
-  width: 100%;
-  padding-bottom: 1.15rem;
-  margin-bottom: 1.15rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.smtm-filters,
-.smtm-sim-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-#smtmMockPairBtn {
-  white-space: normal;
-  text-align: left;
-  line-height: 1.3;
-}
-
-.smtm-progress-row {
+/* Compact Top Bar */
+.smtm-topbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem 1rem;
-  width: 100%;
+  margin-bottom: 1.15rem;
+  padding: 0.8rem 1.05rem;
+  border-radius: var(--radius-md, 12px);
+  background-color: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(46, 38, 31, 0.05));
 }
 
-.smtm-status-text {
-  font-weight: 700;
-  font-size: 0.95rem;
-  color: var(--text-muted);
-  margin: 0;
+.smtm-mode-toggle,
+.smtm-sim-actions,
+.smtm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
 }
 
-#smtmConfidenceBadge {
-  margin-top: 0;
-  flex-shrink: 0;
+/* Two-Column Layout (Matches test-day.css) */
+.smtm-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  align-items: start;
 }
 
-/* 2. Question Cards Grid & "Mark Confident" Pill Toggle */
+@media (min-width: 960px) {
+  .smtm-layout {
+    grid-template-columns: minmax(0, 1fr) 350px;
+    gap: 1.75rem;
+  }
+
+  .smtm-aside {
+    position: sticky;
+    top: calc(var(--pds-header-height, 76px) + 16px);
+  }
+}
+
+.smtm-main-col,
+.smtm-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+/* Question Cards Grid */
 .smtm-grid {
-  margin-top: 2.25rem;
-  margin-bottom: 2.75rem;
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 #smtmGrid > .card {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  padding: 1.45rem 1.55rem;
+  padding: 1.3rem 1.4rem;
+  scroll-margin-top: calc(var(--pds-header-height, 76px) + 20px);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -77,72 +77,225 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.9rem;
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
 }
 
 #smtmGrid > .card.smtm-card-mastered {
-  border-color: var(--brand-secondary);
+  border-color: var(--brand-secondary, #6B8453);
 }
 
 #smtmGrid .smtm-master-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  min-height: 34px;
-  padding: 0.3rem 0.9rem;
+  gap: 0.3rem;
+  min-height: 32px;
+  padding: 0.25rem 0.8rem;
   margin-left: auto;
-  font-family: var(--font-sans);
-  font-size: 0.82rem;
+  font-family: var(--font-sans, inherit);
+  font-size: 0.8rem;
   font-weight: 800;
-  line-height: 1.2;
-  color: var(--brand-primary);
-  background-color: var(--bg-tint);
-  border: 1.5px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
+  color: var(--brand-primary, #4A3728);
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1.5px solid var(--border-subtle, #E2DDD0);
+  border-radius: var(--radius-pill, 999px);
   cursor: pointer;
   white-space: nowrap;
-  flex-shrink: 0;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
-}
-
-#smtmGrid .smtm-master-btn:hover {
-  border-color: var(--brand-secondary);
-  background-color: var(--brand-secondary-tint);
-  color: var(--brand-primary-dark);
-  transform: translateY(-1px);
 }
 
 #smtmGrid .smtm-master-btn.is-mastered,
 #smtmGrid .smtm-master-btn[aria-pressed="true"] {
-  background-color: var(--brand-secondary);
-  border-color: var(--brand-secondary);
-  color: var(--text-inverse);
+  background-color: var(--brand-secondary, #6B8453);
+  border-color: var(--brand-secondary, #6B8453);
+  color: var(--text-inverse, #FFFFFF);
 }
 
-/* 3. Revealable Model Answer & Embedded Instructor Tip */
 .smtm-answer-box {
   width: 100%;
-  margin: 0.25rem 0 1.2rem;
-  padding: 1rem 1.1rem;
-  background-color: var(--bg-tint);
-  border: 1px solid var(--border-subtle);
-  border-left: 4px solid var(--brand-secondary);
-  border-radius: var(--radius-sm);
-  color: var(--text-main);
+  margin: 0.2rem 0 1rem;
+  padding: 0.9rem 1rem;
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  border-left: 4px solid var(--brand-secondary, #6B8453);
+  border-radius: var(--radius-sm, 8px);
 }
 
 .smtm-answer-box[hidden] {
   display: none;
 }
 
-/* 4. Bottom Coaching & Mock Test Callout */
-.mock-pitch-card {
-  display: block;
+/* Right Confidence Panel */
+.smtm-tracker-card {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  width: 100%;
+}
+
+.smtm-tracker-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-bottom: 0.85rem;
+}
+
+.smtm-tracker-header h2 {
+  margin: 0;
+  font-size: 1.12rem;
+}
+
+.smtm-confidence-pill {
+  display: inline-flex;
+  align-items: center;
   margin-top: 0;
-  padding: 1.5rem 1.75rem;
-  border-left: 5px solid var(--brand-accent);
+  padding: 0.28rem 0.72rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.smtm-progress-track {
+  width: 100%;
+  height: 8px;
+  margin-bottom: 0.9rem;
+  border-radius: 999px;
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  overflow: hidden;
+}
+
+.smtm-progress-fill {
+  height: 100%;
+  width: 0%;
+  background-color: var(--brand-secondary, #6B8453);
+  transition: width 0.2s ease;
+}
+
+.smtm-tracker-group {
+  min-width: 0;
+  width: 100%;
+}
+
+.smtm-tracker-group + .smtm-tracker-group {
+  margin-top: 0.85rem;
+}
+
+.smtm-tracker-label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #5C534B);
+  margin-bottom: 0.4rem;
+}
+
+/* Force 7-column grid to fill the card width and override any global flex/button rules */
+#smtmConfidencePanel .smtm-chip-grid {
+  display: grid !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  grid-auto-rows: 32px;
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-items: stretch;
+  align-content: start;
+}
+
+#smtmConfidencePanel .smtm-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-subtle, #E2DDD0);
+  background-color: var(--bg-tint, #F1EFE6);
+  color: var(--text-muted, #5C534B);
+  font-family: var(--font-sans, inherit);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+#smtmConfidencePanel .smtm-chip.is-confident {
+  background-color: var(--brand-secondary-tint, #EBF0E6);
+  border-color: var(--brand-secondary, #6B8453);
+  color: var(--brand-secondary-dark, #4E663B);
+}
+
+/* Reset button — beat core.css :last-child margin-top: auto !important & .btn-secondary */
+#smtmConfidencePanel #smtmResetConfidenceBtn,
+#smtmConfidencePanel .smtm-reset-btn,
+.card > #smtmResetConfidenceBtn.btn:last-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 36px;
+  height: auto;
+  margin-top: 1rem !important;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-sm, 8px);
+  border: 1.5px solid var(--border-subtle, #D6CFC0);
+  background-color: var(--bg-tint, #F1EFE6) !important;
+  color: var(--brand-primary, #4A3728);
+  font-family: var(--font-sans, inherit);
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.25;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+#smtmConfidencePanel #smtmResetConfidenceBtn:hover,
+#smtmConfidencePanel .smtm-reset-btn:hover {
+  border-color: var(--brand-primary, #4A3728);
+  background-color: var(--bg-surface, #FFFFFF);
+}
+
+/* Threshold CTA Card inside Sidebar */
+.smtm-confidence-cta-card {
+  padding: 1.15rem 1.25rem;
+}
+
+.smtm-confidence-cta-card .eyebrow {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  padding: 0.35rem 0.6rem;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.smtm-confidence-cta-card .mock-pitch-body {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.85rem;
+}
+
+.smtm-confidence-cta-card .mock-pitch-copy {
+  flex: none;
+}
+
+.smtm-confidence-cta-card .mock-pitch-cta .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Bottom Callout */
+.mock-pitch-card {
+  padding: 1.35rem 1.5rem;
+  border-left: 5px solid var(--brand-accent, #C84B27);
 }
 
 .mock-pitch-body {
@@ -150,23 +303,21 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1.25rem 1.75rem;
-  width: 100%;
+  gap: 1rem 1.5rem;
 }
 
 .mock-pitch-copy {
-  flex: 1 1 380px;
+  flex: 1 1 340px;
   min-width: 0;
 }
 
 .mock-pitch-copy p {
   margin-bottom: 0;
-  color: var(--text-muted);
+  color: var(--text-muted, #5C534B);
 }
 
 .mock-pitch-cta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
+  gap: 0.65rem;
 }
