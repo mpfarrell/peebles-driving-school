@@ -53,23 +53,28 @@
           <div class="smtm-main-col">
             <div id="smtmGrid" class="grid-2 smtm-grid" aria-live="polite"></div>
 
-            <!-- Practical Test Coaching Callout -->
-            <div class="card mock-pitch-card">
-              <div class="mock-pitch-body">
-                <div class="mock-pitch-copy">
-                  <span class="eyebrow">Test-Day Tip</span>
-                  <h3>Getting a &ldquo;Show Me, Tell Me&rdquo; Question Wrong Isn&rsquo;t an Automatic Fail</h3>
-                  <p>Answering one or both questions incorrectly only records <strong>1 driving fault (minor)</strong>&mdash;unless you lose control of the car while trying to operate a switch on the move.</p>
-                </div>
-                <div class="mock-pitch-cta">
-                  <a href="test-routes.html" class="btn btn-sage" data-smtm-nav="nav_test_routes">Test Route Guidance &rarr;</a>
-                  <a href="test-readiness.html" class="btn btn-secondary" data-smtm-nav="nav_readiness">6-Point Readiness Check &rarr;</a>
+            <!-- Compact Bottom Row: Test-Day Tip + Dynamic Confidence CTA -->
+            <div class="smtm-bottom-stack">
+              <div class="card mock-pitch-card smtm-bottom-card">
+                <div class="mock-pitch-body">
+                  <div class="mock-pitch-copy">
+                    <span class="eyebrow">Test-Day Tip</span>
+                    <h3>&ldquo;Show Me, Tell Me&rdquo; Fault Rule</h3>
+                    <p>Getting one or both wrong is only <strong>1 driving fault (minor)</strong>&mdash;unless control is affected on the move.</p>
+                  </div>
+                  <div class="mock-pitch-cta">
+                    <a href="test-routes.html" class="btn btn-sm btn-sage" data-smtm-nav="nav_test_routes">Test Routes &rarr;</a>
+                    <a href="test-readiness.html" class="btn btn-sm btn-secondary" data-smtm-nav="nav_readiness">Readiness Check &rarr;</a>
+                  </div>
                 </div>
               </div>
+
+              <!-- Dynamic >= 70% Mock Test / < 70% Lessons CTA -->
+              <div id="smtmConfidenceCta" class="smtm-bottom-card"></div>
             </div>
           </div>
 
-          <!-- Right Panel: Confidence Tracker, Reset & Threshold CTA -->
+          <!-- Right Panel: Flows Naturally With Question Stack -->
           <aside id="smtmConfidencePanel" class="smtm-aside">
             <div class="card card-accent-top smtm-tracker-card">
               <div class="smtm-tracker-header">
@@ -95,9 +100,6 @@
                 Reset Confidence
               </button>
             </div>
-
-            <!-- Dynamic >= 70% Mock Test / < 70% Lessons CTA -->
-            <div id="smtmConfidenceCta"></div>
           </aside>
         </div>
       </div>
