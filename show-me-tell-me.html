@@ -1,106 +1,105 @@
 <!DOCTYPE html>
 <html lang="en-GB">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Show Me, Tell Me DVSA Exam Trainer | Peebles Driving School</title>
-  <meta name="description" content="Practise all 21 official DVSA Show Me, Tell Me driving test questions with tap-to-reveal model answers and a random 2-question test-day simulator.">
+  <meta name="description"
+    content="Practise all 21 official DVSA Show Me, Tell Me driving test questions with tap-to-reveal model answers and a random 2-question test-day simulator.">
   <link rel="canonical" href="https://www.peeblesdrivingschool.com/show-me-tell-me.html">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Peebles Driving School">
   <meta property="og:title" content="Show Me, Tell Me DVSA Exam Trainer | Peebles Driving School">
-  <meta property="og:description" content="Practise all 21 official DVSA Show Me, Tell Me driving test questions with tap-to-reveal model answers and a random test-day simulator.">
+  <meta property="og:description"
+    content="Practise all 21 official DVSA Show Me, Tell Me driving test questions with tap-to-reveal model answers and a random 2-question test-day simulator.">
   <meta property="og:url" content="https://www.peeblesdrivingschool.com/show-me-tell-me.html">
   <meta property="og:image" content="https://www.peeblesdrivingschool.com/images/PDS-logo-transparent.png">
   <meta name="twitter:card" content="summary">
 
   <script src="js/theme-loader.js"></script>
 </head>
+
 <body>
   <div id="global-header"></div>
 
-  <main>
+  <main id="main-content">
     <section class="page-banner">
       <div class="container">
         <span class="eyebrow">DVSA Practical Test Prep</span>
         <h1>&ldquo;Show Me, Tell Me&rdquo; Exam Trainer</h1>
-        <p>Defaulting to a test-day pair (<strong>1 Tell Me</strong> + <strong>1 Show Me</strong>). Switch to the full 21-question bank anytime or track your confidence in the sidebar.</p>
+        <p>Test your confidence on the standard questions you may be asked before and during your test by the Examiner.</p>
+        <p>Tick off those that you are confident with, and come back any time to finish off any that you are not sure about.</p>
+        <p>2 random questions will be shown below (<strong>1 Tell Me</strong> + <strong>1 Show Me</strong>). Generate new random pairs to simulate test-day conditions - the trainer will focus on any you are not yet confident on. </p>
+        <p> Toggle the "Test Day" option to switch to the full list for <strong>all</strong> questions and select which question bank(s) you want to review (Show-Me / Tell-Me / All).</p>
       </div>
     </section>
 
     <section class="section smtm-section">
       <div class="container">
-        <!-- Compact Mode Bar -->
-        <div class="smtm-topbar">
-          <div class="smtm-mode-toggle" role="group" aria-label="Trainer view mode">
-            <button type="button" class="btn btn-sm btn-sage is-active" id="smtmModeSimBtn" aria-pressed="true">Simulate Test Day</button>
-            <button type="button" class="btn btn-sm btn-secondary" id="smtmModeAllBtn" aria-pressed="false">Full List (21)</button>
+        <div class="smtm-sticky-bar" role="region" aria-label="Trainer controls and confidence tracker">
+          <div class="smtm-bar-controls">
+            <div class="smtm-bar-row-top">
+              <button type="button" id="smtmModeSwitch" class="smtm-mode-switch" role="switch" aria-checked="false"
+                aria-label="Toggle between Test Day simulation and Full 21-question list">
+                <span class="smtm-switch-track" aria-hidden="true">
+                  <span class="smtm-switch-thumb"></span>
+                </span>
+                <span id="smtmModeSwitchLabel">Test Day</span>
+              </button>
+
+              <button type="button" class="btn btn-sm btn-primary" id="smtmMockPairBtn">New Random Pair</button>
+            </div>
+
+            <div class="smtm-bank-switch" role="group" aria-label="Filter question bank">
+              <button type="button" class="smtm-bank-opt" data-smtm-bank="tell" aria-pressed="false">Tell Me
+                (14)</button>
+              <button type="button" class="smtm-bank-opt" data-smtm-bank="show" aria-pressed="false">Show Me
+                (7)</button>
+              <button type="button" class="smtm-bank-opt is-active" data-smtm-bank="all" aria-pressed="true">All
+                (21)</button>
+            </div>
           </div>
 
-          <div class="smtm-sim-actions">
-            <button type="button" class="btn btn-sm btn-primary" id="smtmMockPairBtn">New Random Pair</button>
-            <div class="smtm-filters" id="smtmFilterGroup" role="group" aria-label="Filter questions by type" hidden>
-              <button type="button" class="btn btn-sm btn-sage smtm-filter-btn is-active" data-smtm-filter="all" aria-pressed="true">All</button>
-              <button type="button" class="btn btn-sm btn-secondary smtm-filter-btn" data-smtm-filter="tell" aria-pressed="false">Tell Me (14)</button>
-              <button type="button" class="btn btn-sm btn-secondary smtm-filter-btn" data-smtm-filter="show" aria-pressed="false">Show Me (7)</button>
+          <div class="smtm-bar-matrix">
+            <div id="smtmMatrixChips" class="smtm-matrix-grid" aria-label="21-question confidence matrix"></div>
+          </div>
+
+          <div class="smtm-bar-summary">
+            <div class="smtm-summary-pills">
+              <span id="smtmConfidenceBadge" class="area-tag smtm-confidence-pill">0 / 21 (0%)</span>
+              <button id="smtmResetConfidenceBtn" type="button" class="smtm-reset-pill">Reset</button>
+            </div>
+            <div class="smtm-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="smtmProgressFill" class="smtm-progress-fill"></div>
             </div>
           </div>
         </div>
 
-        <!-- Two-Column Layout: Cards + Thin Right Confidence Panel -->
-        <div class="smtm-layout">
-          <div class="smtm-main-col">
-            <div id="smtmGrid" class="grid-2 smtm-grid" aria-live="polite"></div>
+        <div id="smtmGrid" class="smtm-grid smtm-grid--3x7" aria-live="polite"></div>
 
-            <!-- Compact Bottom Row: Test-Day Tip + Dynamic Confidence CTA -->
-            <div class="smtm-bottom-stack">
-              <div class="card mock-pitch-card smtm-bottom-card">
-                <div class="mock-pitch-body">
-                  <div class="mock-pitch-copy">
-                    <span class="eyebrow">Test-Day Tip</span>
-                    <h3>&ldquo;Show Me, Tell Me&rdquo; Fault Rule</h3>
-                    <p>Getting one or both wrong is only <strong>1 driving fault (minor)</strong>&mdash;unless control is affected on the move.</p>
-                  </div>
-                  <div class="mock-pitch-cta">
-                    <a href="test-routes.html" class="btn btn-sm btn-sage" data-smtm-nav="nav_test_routes">Test Routes &rarr;</a>
-                    <a href="test-readiness.html" class="btn btn-sm btn-secondary" data-smtm-nav="nav_readiness">Readiness Check &rarr;</a>
-                  </div>
-                </div>
+        <div class="smtm-bottom-stack smtm-bottom-stack--1x2">
+          <div class="card mock-pitch-card smtm-bottom-card">
+            <div class="mock-pitch-body">
+              <div class="mock-pitch-copy">
+                <span class="eyebrow">Test-Day Tip</span>
+                <h3>Getting a &ldquo;Show Me, Tell Me&rdquo; Question Wrong Isn&rsquo;t an Automatic Fail</h3>
+                <p>Answering one or both questions incorrectly only records <strong>1 driving fault
+                    (minor)</strong>&mdash;unless you lose control of the car while trying to operate a switch on the
+                  move.
+                </p>
               </div>
-
-              <!-- Dynamic >= 70% Mock Test / < 70% Lessons CTA -->
-              <div id="smtmConfidenceCta" class="smtm-bottom-card"></div>
+              <div class="mock-pitch-cta">
+                <a href="test-routes.html" class="btn btn-sage" data-smtm-nav="nav_test_routes">Test Route Guidance
+                  &rarr;</a>
+                <a href="test-readiness.html" class="btn btn-secondary" data-smtm-nav="nav_readiness">6-Point Readiness
+                  Check &rarr;</a>
+              </div>
             </div>
           </div>
 
-          <!-- Right Panel: Flows Naturally With Question Stack -->
-          <aside id="smtmConfidencePanel" class="smtm-aside">
-            <div class="card card-accent-top smtm-tracker-card">
-              <div class="smtm-tracker-header">
-                <h2>Confidence Log</h2>
-                <span id="smtmConfidenceBadge" class="area-tag smtm-confidence-pill">0 / 21 Confident (0%)</span>
-              </div>
-
-              <div class="smtm-progress-track" role="progressbar" aria-label="Show Me Tell Me confidence progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                <div id="smtmProgressFill" class="smtm-progress-fill"></div>
-              </div>
-
-              <div class="smtm-tracker-group">
-                <div class="smtm-tracker-label">Tell Me (1&ndash;14)</div>
-                <div id="smtmTellChips" class="smtm-chip-grid"></div>
-              </div>
-
-              <div class="smtm-tracker-group">
-                <div class="smtm-tracker-label">Show Me (1&ndash;7)</div>
-                <div id="smtmShowChips" class="smtm-chip-grid"></div>
-              </div>
-
-              <button id="smtmResetConfidenceBtn" type="button" class="btn btn-sm btn-secondary smtm-reset-btn">
-                Reset Confidence
-              </button>
-            </div>
-          </aside>
+          <div id="smtmConfidenceCta" class="smtm-bottom-card"></div>
         </div>
       </div>
     </section>
@@ -114,4 +113,5 @@
   <script src="js/layout.js"></script>
   <script src="js/main.js"></script>
 </body>
+
 </html>
