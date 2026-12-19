@@ -1,31 +1,33 @@
 // ==========================================================================
-// js/show-me-tell-me.js 
+// js/show-me-tell-me.js
 // 1. Confidence measure for determining which service to offer based on results
 //    Confidence threshold (`70%` out of 21 questions = `15` or more marked confident)
-//      Confidence `>= 70%` (`>= 15 / 21`):** Show a **Mock Driving Test** CTA linking 
-//      to `contact-us.html?type=mock&source=smtm&choice=mock_70_plus#enquiry-form` 
+//      Confidence `>= 70%` (`>= 15 / 21`): Show a **Mock Driving Test** CTA linking
+//      to `contact-us.html?type=mock&source=smtm&choice=mock_70_plus#enquiry-form`
 //      (and logging `smtm_funnel` / `cta_click` with `choice: 'mock_70_plus'`).
 //
-//      Confidence `< 70%` (`< 15 / 21`):** Show a **Driving Lessons / Coaching** 
-//        CTA linking to `contact-us.html?type=assessment&source=smtm&choice=lessons_under_70#enquiry-form` 
-//        (and logging `smtm_funnel` / `cta_click` with `choice: 'lessons_under_70'`).
-// 
+//      Confidence `< 70%` (`< 15 / 21`): Show a **Driving Lessons / Coaching**
+//      CTA linking to `contact-us.html?type=assessment&source=smtm&choice=lessons_under_70#enquiry-form`
+//      (and logging `smtm_funnel` / `cta_click` with `choice: 'lessons_under_70'`).
+//
 // 2. Official DVSA "Show Me, Tell Me" Question Bank
-//    STRUCTURE:
-//      - 14 "Tell Me" questions (asked at the start of the practical test)
-//      - 7 "Show Me" questions (asked while driving on the practical test)
-//      - Each entry includes a DVSA-compliant model answer + modern car tip
+//    - 14 "Tell Me" questions (asked at the start of the practical test)
+//    - 7 "Show Me" questions (asked while driving on the practical test)
+//
+// 3. Interactive Trainer Controller & Telemetry (Sticky top bar, 1x2 Test-Day /
+//    3x7 Full List, 3-stage bank filter, TM-n/SM-n matrix, reveal, layout.js
+//    tip voting, confidence persistence, and smtm_funnel analytics)
 // ==========================================================================
 
 
-// 1. Confidence measurement
+// 1. Confidence measurement & Dynamic CTA
 (function () {
   const THRESHOLD = 0.70;
   const STORAGE_KEY = 'pds_smtm_confident';
 
   function getConfidentCount(totalQuestions) {
     try {
-      const raw = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
       if (!Array.isArray(raw)) return 0;
       const validIds = new Set(
         Array.isArray(window.PDS_SMTM_QUESTIONS)
@@ -93,7 +95,7 @@
     `;
   }
 
-document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', () => {
     renderSmtmConfidenceCta();
 
     document.addEventListener('click', (e) => {
@@ -116,11 +118,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 })();
 
+
 // 2. Question bank rendered into show-me-tell-me.html
 window.PDS_SMTM_QUESTIONS = [
-  // ========================================================================
   // TELL ME QUESTIONS (14) — Asked before you start driving
-  // ========================================================================
   {
     id: 'tm-01',
     type: 'tell',
@@ -234,9 +235,7 @@ window.PDS_SMTM_QUESTIONS = [
     tip: 'Always emphasise waiting until cold before removing a pressurised coolant cap.'
   },
 
-  // ========================================================================
   // SHOW ME QUESTIONS (7) — Asked while driving
-  // ========================================================================
   {
     id: 'sm-01',
     type: 'show',
@@ -294,3 +293,381 @@ window.PDS_SMTM_QUESTIONS = [
     tip: 'You only need to open it a couple of inches before closing it again.'
   }
 ];
+
+
+// 3. Interactive Trainer Controller (Sticky Top Bar + 1x2 Test-Day / 3x7 Full List + layout.js Tips + Telemetry)
+(function () {
+  const STORAGE_KEY = 'pds_smtm_confident';
+  const BANK_LABELS = {
+    tell: 'Tell Me (14)',
+    show: 'Show Me (7)',
+    all: 'All (21)'
+  };
+
+  let mode = 'sim';             // 'sim' | 'all'
+  let bankFilter = 'all';       // 'all' | 'show' | 'tell'
+  let currentPair = [];         // [tellQuestion, showQuestion]
+  const revealedIds = new Set();
+
+  function getQuestions() {
+    return Array.isArray(window.PDS_SMTM_QUESTIONS) ? window.PDS_SMTM_QUESTIONS : [];
+  }
+
+  function loadConfidentSet() {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+      return new Set(Array.isArray(raw) ? raw : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function saveConfidentSet(set) {
+    const questions = getQuestions();
+    const total = questions.length;
+    const validIds = new Set(questions.map((q) => q.id));
+    let count = 0;
+    set.forEach((id) => { if (validIds.has(id)) count++; });
+    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(set)));
+    } catch (e) {
+      // Ignore storage errors in restricted browsing modes
+    }
+    window.dispatchEvent(new CustomEvent('pds:smtm-confidence-changed', {
+      detail: { count, total, pct }
+    }));
+  }
+
+  function emitSmtmEvent(eventName, choiceVal) {
+    if (typeof window.PDS_TRACK_METRIC !== 'function') return;
+    window.PDS_TRACK_METRIC({
+      category: 'smtm_funnel',
+      event: eventName,
+      choice: choiceVal || 'general',
+      instructor: 'general',
+      page: 'show-me-tell-me.html',
+      skip_page: true
+    });
+  }
+
+ function pickRandomPair({ prioritiseUnconfident = false } = {}) {
+    const questions = getQuestions();
+    const confidentSet = prioritiseUnconfident ? loadConfidentSet() : new Set();
+
+    const pickFrom = (type) => {
+      const pool = questions.filter((q) => q.type === type);
+      if (pool.length === 0) return null;
+      const remaining = prioritiseUnconfident
+        ? pool.filter((q) => !confidentSet.has(q.id))
+        : pool;
+      const candidates = remaining.length > 0 ? remaining : pool;
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    };
+
+    currentPair = [pickFrom('tell'), pickFrom('show')].filter(Boolean);
+  }
+
+  function getVisibleQuestions() {
+    if (mode === 'sim') {
+      if (currentPair.length === 0) pickRandomPair();
+      return currentPair;
+    }
+    const questions = getQuestions();
+    if (bankFilter === 'all') return questions;
+    return questions.filter((q) => q.type === bankFilter);
+  }
+
+  function updateSummaryUI(confidentSet) {
+    const questions = getQuestions();
+    const total = questions.length;
+    const validIds = new Set(questions.map((q) => q.id));
+    let count = 0;
+    confidentSet.forEach((id) => { if (validIds.has(id)) count++; });
+    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+
+    const badge = document.getElementById('smtmConfidenceBadge');
+    if (badge) badge.textContent = `${count} / ${total} (${pct}%)`;
+
+    const fill = document.getElementById('smtmProgressFill');
+    if (fill) {
+      fill.style.width = `${pct}%`;
+      const track = fill.closest('[role="progressbar"]');
+      if (track) track.setAttribute('aria-valuenow', String(pct));
+    }
+  }
+
+  function renderChipButton(q, isConfident) {
+    const prefix = q.type === 'tell' ? 'TM' : 'SM';
+    return `
+      <button
+        type="button"
+        class="smtm-chip${isConfident ? ' is-confident' : ''}"
+        data-smtm-jump="${q.id}"
+        title="${q.question.replace(/"/g, '&quot;')}"
+        aria-pressed="${isConfident ? 'true' : 'false'}"
+      >${prefix}-${q.number}</button>
+    `;
+  }
+
+  function renderMatrix(confidentSet) {
+    const questions = getQuestions();
+    const matrixMount = document.getElementById('smtmMatrixChips');
+    if (matrixMount) {
+      matrixMount.innerHTML = questions.map((q) => renderChipButton(q, confidentSet.has(q.id))).join('');
+    }
+
+    const tellMount = document.getElementById('smtmTellChips');
+    const showMount = document.getElementById('smtmShowChips');
+    if (tellMount) {
+      tellMount.innerHTML = questions
+        .filter((q) => q.type === 'tell')
+        .map((q) => renderChipButton(q, confidentSet.has(q.id)))
+        .join('');
+    }
+    if (showMount) {
+      showMount.innerHTML = questions
+        .filter((q) => q.type === 'show')
+        .map((q) => renderChipButton(q, confidentSet.has(q.id)))
+        .join('');
+    }
+  }
+
+  function syncGridLayout() {
+    const grid = document.getElementById('smtmGrid');
+    if (!grid) return;
+    const isSim = mode === 'sim';
+    grid.classList.add('smtm-grid');
+    grid.classList.toggle('smtm-grid--1x2', isSim);
+    grid.classList.toggle('smtm-grid--3x7', !isSim);
+  }
+
+  function buildTipHtml(q, tipHelpers) {
+    const managed = tipHelpers && typeof tipHelpers.getManagedTip === 'function'
+      ? tipHelpers.getManagedTip(q.id)
+      : null;
+    if (managed && managed.active === false) return '';
+
+    const labelPrefix = q.type === 'tell' ? `Tell Me #${q.number}` : `Show Me #${q.number}`;
+    const bodyRaw = (managed && managed.body) ? managed.body : q.tip;
+    if (!bodyRaw) return '';
+
+    if (tipHelpers && typeof tipHelpers.renderTipCardHtml === 'function') {
+      return tipHelpers.renderTipCardHtml({
+        id: 'smtm-' + q.id,
+        heading: (managed && managed.title) ? managed.title : `${labelPrefix} — Test-Day Tip`,
+        body: bodyRaw,
+        page: 'show-me-tell-me.html',
+        scope: 'smtm_card',
+        extraClass: 'smtm-question-tip',
+        bodyIdPrefix: 'smtm-tip-body-',
+        ariaLabel: `Instructor Tip for ${labelPrefix}`,
+        startOpen: true,
+        managed: managed || undefined
+      });
+    }
+
+    return `<p style="margin-bottom: 0; font-size: 0.88rem; color: var(--text-muted, #5C534B);"><strong>Tip:</strong> ${bodyRaw}</p>`;
+  }
+
+  function renderCards(confidentSet) {
+    const grid = document.getElementById('smtmGrid');
+    if (!grid) return;
+
+    const list = getVisibleQuestions();
+    const tipHelpers = window.PDS_TIP_HELPERS;
+
+    grid.innerHTML = list.map((q) => {
+      const isConfident = confidentSet.has(q.id);
+      const isOpen = revealedIds.has(q.id);
+      const badgeLabel = q.type === 'tell' ? `Tell Me #${q.number}` : `Show Me #${q.number}`;
+      const tipHtml = buildTipHtml(q, tipHelpers);
+
+      return `
+        <article id="smtm-card-${q.id}" class="card ${isConfident ? 'smtm-card-mastered' : 'smtm-card-unconfident'}" data-smtm-id="${q.id}">
+          <div class="service-card-header">
+            <span class="area-tag">${badgeLabel}</span>
+            <button
+              type="button"
+              class="smtm-master-btn${isConfident ? ' is-mastered' : ''}"
+              data-smtm-toggle="${q.id}"
+              aria-pressed="${isConfident ? 'true' : 'false'}"
+            >${isConfident ? '✓ Confident' : 'Mark Confident'}</button>
+          </div>
+          <p class="smtm-question-quote">&ldquo;${q.question}&rdquo;</p>
+          <div id="smtm-ans-${q.id}" class="smtm-answer-box"${isOpen ? '' : ' hidden'}>
+            <p style="margin-bottom: 0.65rem;"><strong>Model answer:</strong> ${q.answer}</p>
+            ${tipHtml}
+          </div>
+          <div class="hero-actions" style="width: 100%; margin-top: auto;">
+            <button
+              type="button"
+              class="btn btn-sm btn-secondary"
+              data-smtm-reveal="${q.id}"
+              aria-controls="smtm-ans-${q.id}"
+              aria-expanded="${isOpen ? 'true' : 'false'}"
+            >${isOpen ? 'Hide Model Answer &uarr;' : 'Reveal Model Answer &darr;'}</button>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    if (tipHelpers) {
+      if (typeof tipHelpers.bindTipContainer === 'function') {
+        tipHelpers.bindTipContainer(grid);
+      }
+      if (typeof tipHelpers.syncTipContainerUI === 'function') {
+        tipHelpers.syncTipContainerUI(grid);
+      }
+    }
+  }
+
+  function syncControls() {
+    const modeSwitch = document.getElementById('smtmModeSwitch');
+    const modeLabel = document.getElementById('smtmModeSwitchLabel');
+    const pairBtn = document.getElementById('smtmMockPairBtn');
+    const isAll = mode === 'all';
+
+    if (modeSwitch) {
+      modeSwitch.setAttribute('aria-checked', String(isAll));
+    }
+    if (modeLabel) {
+      modeLabel.textContent = isAll ? 'Full List (21)' : 'Test Day';
+    }
+    if (pairBtn) {
+      pairBtn.hidden = isAll;
+    }
+
+    document.querySelectorAll('[data-smtm-bank]').forEach((btn) => {
+      const val = btn.getAttribute('data-smtm-bank');
+      const active = isAll && bankFilter === val;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      btn.disabled = !isAll;
+    });
+  }
+
+  function renderAll() {
+    const confidentSet = loadConfidentSet();
+    syncControls();
+    syncGridLayout();
+    renderCards(confidentSet);
+    renderMatrix(confidentSet);
+    updateSummaryUI(confidentSet);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (document.__pdsSmtmControllerBound) return;
+    document.__pdsSmtmControllerBound = true;
+
+    pickRandomPair();
+    renderAll();
+
+    const modeSwitch = document.getElementById('smtmModeSwitch');
+    if (modeSwitch) {
+      modeSwitch.addEventListener('click', () => {
+        mode = mode === 'all' ? 'sim' : 'all';
+        emitSmtmEvent('mode_switch', mode === 'all' ? 'full_list' : 'sim');
+        renderAll();
+      });
+    }
+
+    const pairBtn = document.getElementById('smtmMockPairBtn');
+    if (pairBtn) {
+      pairBtn.addEventListener('click', () => {
+        mode = 'sim';
+        pickRandomPair();
+        emitSmtmEvent('simulate_pair', 'random_pair');
+        renderAll();
+      });
+    }
+
+    const resetBtn = document.getElementById('smtmResetConfidenceBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        saveConfidentSet(new Set());
+        emitSmtmEvent('reset_confidence', 'all');
+        renderAll();
+      });
+    }
+
+    document.querySelectorAll('[data-smtm-nav]').forEach((navLink) => {
+      navLink.addEventListener('click', () => {
+        emitSmtmEvent(navLink.getAttribute('data-smtm-nav') || 'nav_link', 'callout');
+      });
+    });
+
+    window.addEventListener('pds:managed-tips-updated', renderAll);
+
+    document.addEventListener('click', (e) => {
+      const bankBtn = e.target.closest('[data-smtm-bank]');
+      if (bankBtn) {
+        const nextFilter = bankBtn.getAttribute('data-smtm-bank') || 'all';
+        bankFilter = BANK_LABELS[nextFilter] ? nextFilter : 'all';
+        mode = 'all';
+        emitSmtmEvent('filter_select', bankFilter);
+        renderAll();
+        return;
+      }
+
+      const revealBtn = e.target.closest('[data-smtm-reveal]');
+      if (revealBtn) {
+        e.preventDefault();
+        const raw = revealBtn.getAttribute('data-smtm-reveal') || '';
+        const id = raw.replace(/^smtm-ans-/, '');
+        if (!id) return;
+
+        const nextOpen = !revealedIds.has(id);
+        if (nextOpen) {
+          revealedIds.add(id);
+          emitSmtmEvent('reveal_answer', id);
+        } else {
+          revealedIds.delete(id);
+        }
+
+        const box = document.getElementById(`smtm-ans-${id}`);
+        if (box) {
+          if (nextOpen) {
+            box.removeAttribute('hidden');
+            box.hidden = false;
+          } else {
+            box.setAttribute('hidden', '');
+            box.hidden = true;
+          }
+        }
+        revealBtn.setAttribute('aria-expanded', String(nextOpen));
+        revealBtn.innerHTML = nextOpen ? 'Hide Model Answer &uarr;' : 'Reveal Model Answer &darr;';
+        return;
+      }
+
+      const toggleBtn = e.target.closest('[data-smtm-toggle]');
+      if (toggleBtn) {
+        const id = toggleBtn.getAttribute('data-smtm-toggle');
+        const set = loadConfidentSet();
+        const nowConfident = !set.has(id);
+        if (nowConfident) {
+          set.add(id);
+        } else {
+          set.delete(id);
+        }
+        saveConfidentSet(set);
+        emitSmtmEvent(nowConfident ? 'mark_confident' : 'unmark_confident', id);
+        renderAll();
+        return;
+      }
+
+      const jumpBtn = e.target.closest('[data-smtm-jump]');
+      if (jumpBtn) {
+        const id = jumpBtn.getAttribute('data-smtm-jump');
+        if (mode !== 'all' || bankFilter !== 'all') {
+          mode = 'all';
+          bankFilter = 'all';
+          renderAll();
+        }
+        const card = document.getElementById(`smtm-card-${id}`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  });
+})();

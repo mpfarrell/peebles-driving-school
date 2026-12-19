@@ -4,6 +4,7 @@
 .instructor-tip-wrap {
   width: 100%;
   margin-top: 0.75rem;
+  container-type: inline-size;
 }
 
 .instructor-tip-card {
@@ -21,12 +22,14 @@
 }
 
 .instructor-tip-header-btn {
+  --tip-pad-y: 0.85rem;
+  --tip-pad-x: 1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   width: 100%;
-  padding: 0.85rem 1rem;
+  padding: var(--tip-pad-y) var(--tip-pad-x);
   font-family: var(--font-sans);
   font-size: 0.96rem;
   font-weight: 800;
@@ -92,6 +95,56 @@
   color: var(--text-inverse);
 }
 
+/* Narrow-container guardrail: icon + pill on row 1, flush heading on row 2, chevron top-right */
+@container (max-width: 420px) {
+  .instructor-tip-header-btn {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 0.55rem 0.65rem;
+  }
+
+  .instructor-tip-title-group {
+    display: contents;
+  }
+
+  .instructor-tip-icon {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .instructor-tip-label {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: block;
+    padding-left: 0;
+    margin-left: 0;
+    line-height: 1.35;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .instructor-tip-label > .instructor-tip-badge {
+    position: absolute;
+    top: var(--tip-pad-y);
+    left: calc(var(--tip-pad-x) + 28px + 0.55rem);
+    height: 28px;
+    padding-top: 0;
+    padding-bottom: 0;
+    align-items: center;
+  }
+
+  .instructor-tip-chevron {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: center;
+  }
+}
+
 .instructor-tip-panel {
   border-top: 1px solid var(--border-subtle);
   padding: 1rem 1.15rem 1.15rem;
@@ -137,6 +190,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  white-space: nowrap;
   background-color: var(--brand-secondary-tint);
   color: var(--brand-secondary-dark);
 }
@@ -194,7 +248,8 @@
 
 @media (max-width: 600px) {
   .instructor-tip-header-btn {
-    padding: 0.75rem 0.85rem;
+    --tip-pad-y: 0.75rem;
+    --tip-pad-x: 0.85rem;
     font-size: 0.92rem;
   }
 

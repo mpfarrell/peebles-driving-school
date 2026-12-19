@@ -11,7 +11,9 @@
 //   7. Test Route Spotlight Gated Funnel (test-routes.html)
 //   8. Responsive Button Width Equalizer Across Grids & Card Rows
 //   9. Footer Copyright Year Fallback
-//  10. Interactive "Show Me, Tell Me" DVSA Exam Trainer (show-me-tell-me.html)
+//  10. [Devolved to js/show-me-tell-me.js] "Show Me, Tell Me" trainer rendering,
+//      sticky 1x2/3x7 controls, confidence state & smtm_funnel telemetry
+//      (contact-us.html form/tap attribution remains in Sections 4 & 5)
 //  11. Interactive 6-Point Test Readiness Checklist (test-readiness.html)
 //  12. Useful Links & Guides Click Tracking (resources.html)
 //  13. Practical Test Day Guide Telemetry (test-day.html)
@@ -952,7 +954,7 @@ document.addEventListener('DOMContentLoaded', () => {
     yearSpan.textContent = new Date().getFullYear();
   }
 
-  // ========================================================================
+/*  // ========================================================================
   // 10. Interactive "Show Me, Tell Me" DVSA Exam Trainer (show-me-tell-me.html)
   // ========================================================================
   const smtmGrid = document.getElementById('smtmGrid');
@@ -1219,7 +1221,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     renderConfidenceSidebar();
     renderSmtmCards();
-  }
+  } */
 
   // ========================================================================
   // 11. Interactive 6-Point Test Readiness Checklist (test-readiness.html)
