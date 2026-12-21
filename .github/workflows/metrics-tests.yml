@@ -1,0 +1,40 @@
+name: Metrics Unit Tests
+
+on:
+  pull_request:
+    branches: [main, feat/stats-value-metrics]
+  push:
+    branches: [feat/stats-value-metrics, "experiment/**", "test/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run JS offer tracking unit tests
+        run: node --test --test-reporter=spec tests/js/*.test.mjs
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+
+      - name: PHP syntax checks
+        run: php -l api/track.php admin/includes/storage.php
+
+      - name: Install Composer dev dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Run PHPUnit metrics harness
+        run: vendor/bin/phpunit --configuration phpunit.xml
