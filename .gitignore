@@ -26,3 +26,7 @@ router.php
 # RBAC/Auth credential hashing files
 admin/data/config/rbac-users.json
 admin/data/config/password-reset-tokens.json
+
+# PHP Unit Test Harness
+vendor/*
+.phpunit.result.cache
