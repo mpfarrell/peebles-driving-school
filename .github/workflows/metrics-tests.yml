@@ -2,9 +2,9 @@ name: Metrics Unit Tests
 
 on:
   pull_request:
-    branches: [main, feat/stats-value-metrics]
+    branches: [main, feat/stats-value-metrics, feat/metrics-rework]
   push:
-    branches: [feat/stats-value-metrics, "experiment/**", "test/**"]
+    branches: [feat/stats-value-metrics, feat/metrics-rework, "experiment/**", "test/**"]
   workflow_dispatch:
 
 permissions:
