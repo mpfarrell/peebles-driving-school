@@ -6,108 +6,172 @@ use PHPUnit\Framework\TestCase;
 
 final class TipMetricsTest extends TestCase
 {
-    private string $votesFile;
-    private string $siteMetricsFile;
-    private string $publicVotesFile;
-
     protected function setUp(): void
     {
-        parent::setUp();
-        $this->votesFile = PDS_PRIVATE_VOTES_FILE;
-        $this->siteMetricsFile = PDS_PRIVATE_SITE_METRICS_FILE;
-        $this->publicVotesFile = PDS_PUBLIC_VOTES_FILE;
+        pds_ensure_directories();
 
-        foreach ([$this->votesFile, $this->siteMetricsFile, $this->publicVotesFile] as $file) {
-            if (is_file($file)) {
-                @unlink($file);
-            }
+        foreach ([PDS_PRIVATE_VOTES_FILE, PDS_PRIVATE_OFFER_METRICS_FILE, PDS_PRIVATE_SITE_METRICS_FILE] as $file) {
+            @file_put_contents($file, '{}');
+        }
+        if (defined('PDS_PUBLIC_VOTES_FILE')) {
+            @file_put_contents(PDS_PUBLIC_VOTES_FILE, '{}');
         }
     }
 
-    /**
-     * Consolidated tip recorder matching the target design:
-     * - Stores opens, good, bad, and A/B variants in tips-metrics.json
-     * - Does NOT write tip opens into site-metrics.json
-     */
-    private function applyTipEvent(array &$votes, string $tipId, string $event, string $variant = 'A', string $rating = 'neutral', string $prev = 'neutral'): void
+   private function runTrackPayload(array $payload): array
     {
-        $variant = in_array(strtoupper($variant), ['A', 'B'], true) ? strtoupper($variant) : 'A';
+        $repoRoot = dirname(__DIR__, 2);
+        $storagePath = $repoRoot . '/admin/includes/storage.php';
 
-        if (!isset($votes[$tipId]) || !is_array($votes[$tipId])) {
-            $votes[$tipId] = [
-                'opens' => 0,
-                'good' => 0,
-                'bad' => 0,
-                'variants' => [
-                    'A' => ['opens' => 0, 'good' => 0, 'bad' => 0],
-                    'B' => ['opens' => 0, 'good' => 0, 'bad' => 0],
-                ],
-            ];
-        }
+        $tmpInput = tempnam(sys_get_temp_dir(), 'pds_tip_in_');
+        file_put_contents($tmpInput, json_encode($payload, JSON_THROW_ON_ERROR));
 
-        if ($event === 'open') {
-            $votes[$tipId]['opens']++;
-            $votes[$tipId]['variants'][$variant]['opens']++;
-            return;
-        }
+        $trackCode = file_get_contents($repoRoot . '/api/track.php');
+        $trackCode = str_replace(
+            "file_get_contents('php://input')",
+            'file_get_contents(' . var_export($tmpInput, true) . ')',
+            $trackCode
+        );
+        $trackCode = preg_replace(
+            '/require(?:_once)?\s+__DIR__\s*\.\s*[\'"]\/+\.\.\/admin\/includes\/storage\.php[\'"]\s*;/',
+            'require_once ' . var_export($storagePath, true) . ';',
+            $trackCode,
+            1
+        );
 
-        if (($prev === 'good' || $prev === 'bad') && $prev !== $rating) {
-            $votes[$tipId][$prev] = max(0, (int)$votes[$tipId][$prev] - 1);
-            $votes[$tipId]['variants'][$variant][$prev] = max(0, (int)$votes[$tipId]['variants'][$variant][$prev] - 1);
-        }
+        $tmpTrack = tempnam(sys_get_temp_dir(), 'pds_track_');
+        file_put_contents($tmpTrack, $trackCode);
 
-        if (($rating === 'good' || $rating === 'bad') && $rating !== $prev) {
-            $votes[$tipId][$rating] = max(0, (int)$votes[$tipId][$rating]) + 1;
-            $votes[$tipId]['variants'][$variant][$rating] = max(0, (int)$votes[$tipId]['variants'][$variant][$rating]) + 1;
-        }
+        $runnerCode = sprintf(
+            "<?php\n"
+            . "define('PDS_ROOT_DIR', %s);\n"
+            . "define('PDS_ADMIN_DIR', %s);\n"
+            . "define('PDS_PRIVATE_DATA_DIR', %s);\n"
+            . "define('PDS_CONFIG_DATA_DIR', %s);\n"
+            . "define('PDS_METRICS_DATA_DIR', %s);\n"
+            . "define('PDS_BACKUPS_DATA_DIR', %s);\n"
+            . "define('PDS_PUBLIC_DATA_DIR', %s);\n"
+            . "define('PDS_API_DIR', %s);\n"
+            . "define('PDS_CSS_DIR', %s);\n"
+            . "define('PDS_JS_DIR', %s);\n"
+            . "\$_SERVER['REQUEST_METHOD'] = 'POST';\n"
+            . "require %s;\n",
+            var_export(PDS_ROOT_DIR, true),
+            var_export(PDS_ADMIN_DIR, true),
+            var_export(PDS_PRIVATE_DATA_DIR, true),
+            var_export(PDS_CONFIG_DATA_DIR, true),
+            var_export(PDS_METRICS_DATA_DIR, true),
+            var_export(PDS_BACKUPS_DATA_DIR, true),
+            var_export(PDS_PUBLIC_DATA_DIR, true),
+            var_export(PDS_API_DIR, true),
+            var_export(PDS_CSS_DIR, true),
+            var_export(PDS_JS_DIR, true),
+            var_export($tmpTrack, true)
+        );
+
+        $tmpRunner = tempnam(sys_get_temp_dir(), 'pds_runner_');
+        file_put_contents($tmpRunner, $runnerCode);
+
+        $descriptors = [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ];
+        $proc = proc_open([PHP_BINARY, $tmpRunner], $descriptors, $pipes);
+        $this->assertIsResource($proc);
+        fclose($pipes[0]);
+        $output = (string)stream_get_contents($pipes[1]);
+        $stderr = (string)stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exitCode = proc_close($proc);
+
+        @unlink($tmpInput);
+        @unlink($tmpTrack);
+        @unlink($tmpRunner);
+
+        $decoded = json_decode($output, true);
+        $this->assertIsArray(
+            $decoded,
+            "Expected JSON response from api/track.php (exit {$exitCode}). stdout: {$output} stderr: {$stderr}"
+        );
+
+        return $decoded;
     }
 
-    public function testOpensAndVotesStayConsolidatedWithoutSiteMetricsDrift(): void
+    public function testTipWithoutVariantOmitsVariantsBlock(): void
     {
-        $votes = pds_read_json($this->votesFile, []);
-        $tipId = 'tell-me-2';
+        $openRes = $this->runTrackPayload([
+            'category' => 'instructor_tip',
+            'event'    => 'open',
+            'tip_id'   => 'smtm-bonnet-check',
+        ]);
+        $this->assertTrue($openRes['ok']);
+        $this->assertArrayNotHasKey('variant', $openRes);
 
-        $this->applyTipEvent($votes, $tipId, 'open', 'A');
-        $this->applyTipEvent($votes, $tipId, 'open', 'B');
-        $this->applyTipEvent($votes, $tipId, 'vote', 'A', 'good', 'neutral');
-        $this->applyTipEvent($votes, $tipId, 'vote', 'B', 'bad', 'neutral');
+        $voteRes = $this->runTrackPayload([
+            'category' => 'instructor_tip',
+            'event'    => 'vote',
+            'tip_id'   => 'smtm-bonnet-check',
+            'rating'   => 'good',
+            'prev'     => 'neutral',
+        ]);
+        $this->assertTrue($voteRes['ok']);
 
-        $this->assertTrue(pds_write_json_atomic($this->votesFile, $votes));
-        $this->assertTrue(pds_publish_public_votes($votes));
-
-        $saved = pds_read_json($this->votesFile, []);
-        $this->assertSame(2, $saved[$tipId]['opens']);
-        $this->assertSame(1, $saved[$tipId]['good']);
-        $this->assertSame(1, $saved[$tipId]['bad']);
-        $this->assertSame(['opens' => 1, 'good' => 1, 'bad' => 0], $saved[$tipId]['variants']['A']);
-        $this->assertSame(['opens' => 1, 'good' => 0, 'bad' => 1], $saved[$tipId]['variants']['B']);
-
-        // site-metrics.json remains untouched by tip opens
-        $this->assertFileDoesNotExist($this->siteMetricsFile);
-
-        // Public votes snapshot exposes aggregate good/bad counts
-        $public = pds_read_json($this->publicVotesFile, []);
-        $this->assertSame([$tipId => ['good' => 1, 'bad' => 1]], $public);
+        $votes = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
+        $this->assertSame(1, $votes['smtm-bonnet-check']['opens']);
+        $this->assertSame(1, $votes['smtm-bonnet-check']['good']);
+        $this->assertSame(0, $votes['smtm-bonnet-check']['bad']);
+        $this->assertArrayNotHasKey('variants', $votes['smtm-bonnet-check']);
     }
 
-    public function testVoteSwitchAndUnvoteClampAtZero(): void
+    public function testTipWithVariantChecksVariantExistenceTwiceAndTracksAbCounts(): void
     {
-        $votes = [];
-        $tipId = 'show-me-5';
+        // Check 1: after A/B open
+        $openRes = $this->runTrackPayload([
+            'category' => 'instructor_tip',
+            'event'    => 'open',
+            'tip_id'   => 'roundabout-mirrors',
+            'variant'  => 'A',
+        ]);
+        $this->assertTrue($openRes['ok']);
+        $this->assertSame('A', $openRes['variant']);
 
-        // Switch good -> bad
-        $this->applyTipEvent($votes, $tipId, 'vote', 'A', 'good', 'neutral');
-        $this->applyTipEvent($votes, $tipId, 'vote', 'A', 'bad', 'good');
-        $this->assertSame(0, $votes[$tipId]['good']);
-        $this->assertSame(1, $votes[$tipId]['bad']);
+        $votesAfterOpen = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
+        $this->assertArrayHasKey('variants', $votesAfterOpen['roundabout-mirrors']);
+        $this->assertArrayHasKey('A', $votesAfterOpen['roundabout-mirrors']['variants']);
+        $this->assertSame(1, $votesAfterOpen['roundabout-mirrors']['variants']['A']['opens']);
 
-        // Unvote bad -> neutral
-        $this->applyTipEvent($votes, $tipId, 'unvote', 'A', 'neutral', 'bad');
-        $this->assertSame(0, $votes[$tipId]['bad']);
+        // Check 2: after A/B vote + switch to B
+        $voteRes = $this->runTrackPayload([
+            'category' => 'instructor_tip',
+            'event'    => 'vote',
+            'tip_id'   => 'roundabout-mirrors',
+            'variant'  => 'A',
+            'rating'   => 'good',
+            'prev'     => 'neutral',
+        ]);
+        $this->assertTrue($voteRes['ok']);
 
-        // Repeated unvote never goes negative
-        $this->applyTipEvent($votes, $tipId, 'unvote', 'A', 'neutral', 'bad');
-        $this->assertSame(0, $votes[$tipId]['bad']);
-        $this->assertSame(0, $votes[$tipId]['variants']['A']['bad']);
+        $votesAfterVote = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
+        $this->assertArrayHasKey('variants', $votesAfterVote['roundabout-mirrors']);
+        $this->assertArrayHasKey('A', $votesAfterVote['roundabout-mirrors']['variants']);
+        $this->assertSame(1, $votesAfterVote['roundabout-mirrors']['variants']['A']['good']);
+
+        $switchRes = $this->runTrackPayload([
+            'category' => 'instructor_tip',
+            'event'    => 'vote',
+            'tip_id'   => 'roundabout-mirrors',
+            'variant'  => 'B',
+            'rating'   => 'bad',
+            'prev'     => 'neutral',
+        ]);
+        $this->assertTrue($switchRes['ok']);
+
+        $votesFinal = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
+        $this->assertSame(1, $votesFinal['roundabout-mirrors']['good']);
+        $this->assertSame(1, $votesFinal['roundabout-mirrors']['bad']);
+        $this->assertSame(1, $votesFinal['roundabout-mirrors']['variants']['A']['good']);
+        $this->assertSame(1, $votesFinal['roundabout-mirrors']['variants']['B']['bad']);
     }
 }

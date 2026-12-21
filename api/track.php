@@ -55,10 +55,10 @@ function pds_clean_key(string $val, int $maxLen = 64): string
     return substr((string)$clean, 0, $maxLen);
 }
 
-function pds_clean_variant(mixed $val): string
+function pds_clean_variant(mixed $val): ?string
 {
     $v = strtoupper(trim((string)$val));
-    return in_array($v, ['A', 'B'], true) ? $v : 'A';
+    return in_array($v, ['A', 'B'], true) ? $v : null;
 }
 
 function pds_normalize_instructor(string $category, string $instructor): string
@@ -158,7 +158,8 @@ if ($category === 'instructor_tip') {
         exit;
     }
 
-    $variant = pds_clean_variant($data['variant'] ?? 'A');
+    // In Section 4 (Instructor Tip Open / Vote / Unvote Handling):
+    $variant = pds_clean_variant($data['variant'] ?? null);
 
     $lockFp = fopen(PDS_PRIVATE_DATA_DIR . '/.votes.lock', 'c');
     if ($lockFp) {
@@ -178,26 +179,28 @@ if ($category === 'instructor_tip') {
     $votes[$tipId]['good']  = max(0, (int)($votes[$tipId]['good'] ?? 0));
     $votes[$tipId]['bad']   = max(0, (int)($votes[$tipId]['bad'] ?? 0));
 
-    if (!isset($votes[$tipId]['variants']) || !is_array($votes[$tipId]['variants'])) {
-        $votes[$tipId]['variants'] = [
-            'A' => ['opens' => $votes[$tipId]['opens'], 'good' => $votes[$tipId]['good'], 'bad' => $votes[$tipId]['bad']],
-            'B' => ['opens' => 0, 'good' => 0, 'bad' => 0],
-        ];
-    } else {
-        foreach (['A', 'B'] as $vk) {
-            if (!isset($votes[$tipId]['variants'][$vk]) || !is_array($votes[$tipId]['variants'][$vk])) {
-                $votes[$tipId]['variants'][$vk] = ['opens' => 0, 'good' => 0, 'bad' => 0];
-            } else {
-                $votes[$tipId]['variants'][$vk]['opens'] = max(0, (int)($votes[$tipId]['variants'][$vk]['opens'] ?? 0));
-                $votes[$tipId]['variants'][$vk]['good']  = max(0, (int)($votes[$tipId]['variants'][$vk]['good'] ?? 0));
-                $votes[$tipId]['variants'][$vk]['bad']   = max(0, (int)($votes[$tipId]['variants'][$vk]['bad'] ?? 0));
-            }
+    $ensureVariantBucket = static function (array &$tipEntry, string $vk): void {
+        if (!isset($tipEntry['variants']) || !is_array($tipEntry['variants'])) {
+            $tipEntry['variants'] = [];
         }
+        if (!isset($tipEntry['variants'][$vk]) || !is_array($tipEntry['variants'][$vk])) {
+            $tipEntry['variants'][$vk] = ['opens' => 0, 'good' => 0, 'bad' => 0];
+        } else {
+            $tipEntry['variants'][$vk]['opens'] = max(0, (int)($tipEntry['variants'][$vk]['opens'] ?? 0));
+            $tipEntry['variants'][$vk]['good']  = max(0, (int)($tipEntry['variants'][$vk]['good'] ?? 0));
+            $tipEntry['variants'][$vk]['bad']   = max(0, (int)($tipEntry['variants'][$vk]['bad'] ?? 0));
+        }
+    };
+
+    if ($variant !== null) {
+        $ensureVariantBucket($votes[$tipId], $variant);
     }
 
     if ($event === 'open') {
         $votes[$tipId]['opens']++;
-        $votes[$tipId]['variants'][$variant]['opens']++;
+        if ($variant !== null) {
+            $votes[$tipId]['variants'][$variant]['opens']++;
+        }
         pds_write_json_atomic(PDS_PRIVATE_VOTES_FILE, $votes);
     } else {
         $rating = pds_clean_key((string)($data['rating'] ?? 'neutral'), 16);
@@ -216,12 +219,16 @@ if ($category === 'instructor_tip') {
 
         if (($prev === 'good' || $prev === 'bad') && $prev !== $rating) {
             $votes[$tipId][$prev] = max(0, (int)$votes[$tipId][$prev] - 1);
-            $votes[$tipId]['variants'][$variant][$prev] = max(0, (int)$votes[$tipId]['variants'][$variant][$prev] - 1);
+            if ($variant !== null) {
+                $votes[$tipId]['variants'][$variant][$prev] = max(0, (int)$votes[$tipId]['variants'][$variant][$prev] - 1);
+            }
         }
 
         if (($rating === 'good' || $rating === 'bad') && $rating !== $prev) {
             $votes[$tipId][$rating] = max(0, (int)$votes[$tipId][$rating]) + 1;
-            $votes[$tipId]['variants'][$variant][$rating] = max(0, (int)$votes[$tipId]['variants'][$variant][$rating]) + 1;
+            if ($variant !== null) {
+                $votes[$tipId]['variants'][$variant][$rating] = max(0, (int)$votes[$tipId]['variants'][$variant][$rating]) + 1;
+            }
         }
 
         pds_write_json_atomic(PDS_PRIVATE_VOTES_FILE, $votes);
@@ -233,16 +240,20 @@ if ($category === 'instructor_tip') {
         fclose($lockFp);
     }
 
-    echo json_encode([
-        'ok'      => true,
-        'tip_id'  => $tipId,
-        'variant' => $variant,
-        'counts'  => [
+    $response = [
+        'ok'     => true,
+        'tip_id' => $tipId,
+        'counts' => [
             'opens' => (int)$votes[$tipId]['opens'],
             'good'  => (int)$votes[$tipId]['good'],
             'bad'   => (int)$votes[$tipId]['bad'],
         ],
-    ]);
+    ];
+    if ($variant !== null) {
+        $response['variant'] = $variant;
+    }
+
+    echo json_encode($response);
     exit;
 }
 
