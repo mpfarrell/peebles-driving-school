@@ -29,5 +29,4 @@ admin/data/config/password-reset-tokens.json
 
 # PHP Unit Test Harness
 vendor/*
-tests/*
 .phpunit.result.cache
