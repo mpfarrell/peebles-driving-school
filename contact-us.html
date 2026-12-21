@@ -381,11 +381,11 @@
       const incomingCtx = detectContextFromParams();
       const hasAnyQueryParam = Array.from(params.keys()).length > 0;
 
-      try {
+     try {
         if (incomingCtx) {
           sessionStorage.setItem(FUNNEL_STORAGE_KEY, JSON.stringify(incomingCtx));
           activeFunnelCtx = incomingCtx;
-        } else if (hasAnyQueryParam || !hasAnyQueryParam) {
+        } else {
           sessionStorage.removeItem(FUNNEL_STORAGE_KEY);
           activeFunnelCtx = null;
         }

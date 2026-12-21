@@ -172,12 +172,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         resultBox.hidden = false;
 
-        // capture metrics for this action for engagement tracking
         sendSiteMetric({
           category: 'transmission_selector',
           event: 'choice_select',
           choice: key || 'unknown',
-          instructor: key === 'manual' ? 'ian' : 'martin',
+          instructor: 'general',
           page: currentPageName,
           skip_page: true
         });
@@ -189,21 +188,24 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         `;
         resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        // delegated listeners for CTA events following transmission selection
-        resultBox.addEventListener('click', (e) => {
-          const ctaLink = e.target.closest('a.btn');
-          if (!ctaLink) return;
-          const selectedBtn = selectorRoot.querySelector('.selector-choice.is-selected');
-          const choiceKey = selectedBtn ? (selectedBtn.getAttribute('data-choice') || 'unknown') : 'unknown';
-          sendSiteMetric({
-            category: 'transmission_selector',
-            event: 'cta_click',
-            choice: choiceKey,
-            instructor: choiceKey === 'manual' ? 'ian' : 'martin',
-            page: currentPageName,
-            skip_page: true
+
+        if (!resultBox.dataset.ctaBound) {
+          resultBox.dataset.ctaBound = '1';
+          resultBox.addEventListener('click', (e) => {
+            const ctaLink = e.target.closest('a.btn');
+            if (!ctaLink) return;
+            const selectedBtn = selectorRoot.querySelector('.selector-choice.is-selected');
+            const choiceKey = selectedBtn ? (selectedBtn.getAttribute('data-choice') || 'unknown') : 'unknown';
+            sendSiteMetric({
+              category: 'transmission_selector',
+              event: 'cta_click',
+              choice: choiceKey,
+              instructor: 'general',
+              page: currentPageName,
+              skip_page: true
+            });
           });
-        });
+        }
       });
     });
   }
@@ -256,11 +258,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const targetInst = (instructorParam && instHelpers) ? instHelpers.findById(instructorParam) : null;
     const manualLead = instHelpers ? instHelpers.getBySkill('manual')[0] : null;
     const autoLead = instHelpers ? instHelpers.getBySkill('automatic')[0] : null;
-    const adiLead = instHelpers ? instHelpers.getBySkill('adi')[0] : null;
 
     const manualGreeting = (targetInst || manualLead) ? `Hi ${(targetInst || manualLead).name}` : 'Hi';
     const autoGreeting = (targetInst || autoLead) ? `Hi ${(targetInst || autoLead).name}` : 'Hi';
-    const adiGreeting = (targetInst || adiLead) ? `Hi ${(targetInst || adiLead).name}` : 'Hi';
+    const adiGreeting = manualGreeting;
 
     const centreLabel = centreParam === 'peebles'
       ? 'Peebles'
@@ -357,7 +358,7 @@ document.addEventListener('DOMContentLoaded', () => {
         formStatus.classList.add('is-visible');
       }
 
-      const selectedInst = (instructorSelect && instructorSelect.value) ? instructorSelect.value : 'unknown';
+      const selectedInst = (instructorSelect && instructorSelect.value) ? instructorSelect.value : 'general';
       const hasActiveOffer = Boolean(matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer));
 
       let storedCtx = null;
@@ -416,19 +417,19 @@ document.addEventListener('DOMContentLoaded', () => {
         sendSiteMetric({
           category: 'lead',
           event: 'form_submit',
-          instructor: selectedInst,
+          instructor: 'general',
           page: currentPageName,
           offer_id: ''
         });
       }
 
-      // B. Dedicated ADI / PDI Coaching funnel
+      // B. Dedicated ADI / PDI Coaching funnel (instructor-scoped)
       if (isAdiSubmit) {
         sendSiteMetric({
           category: 'adi_coaching',
           event: 'form_submit',
           step: 'contact_form',
-          instructor: selectedInst !== 'unknown' ? selectedInst : 'ian',
+          instructor: selectedInst !== 'general' ? selectedInst : 'ian',
           source_page: (storedCtx && storedCtx.sourcePage) || 'instructor-coaching.html',
           page: 'contact-us.html',
           skip_page: true
@@ -443,13 +444,13 @@ document.addEventListener('DOMContentLoaded', () => {
           category: 'mock_funnel',
           event: 'form_submit',
           centre: validCentre,
-          instructor: selectedInst || 'general',
+          instructor: 'general',
           page: 'contact-us.html',
           skip_page: true
         });
       }
 
-      // D. Special Offer funnel
+      // D. Special Offer funnel (instructor-scoped)
       if (hasActiveOffer) {
         offerHelpers.trackEvent(matchedOffer.id, 'form_submit', selectedInst);
       }
@@ -463,7 +464,7 @@ document.addEventListener('DOMContentLoaded', () => {
           event: 'form_submit',
           tier: readinessTier,
           type: readinessType,
-          instructor: selectedInst,
+          instructor: 'general',
           page: 'contact-us.html',
           skip_page: true
         });
@@ -476,7 +477,7 @@ document.addEventListener('DOMContentLoaded', () => {
           event: 'form_submit',
           type: typeParam || storedExtra.type || 'mock',
           stage: urlParams.get('stage') || storedExtra.stage || '',
-          instructor: selectedInst,
+          instructor: 'general',
           page: 'contact-us.html',
           skip_page: true
         });
@@ -490,7 +491,7 @@ document.addEventListener('DOMContentLoaded', () => {
           event: 'form_submit',
           target: resTarget,
           source_page: (storedCtx && storedCtx.sourcePage) || sourceParam || 'resources.html',
-          instructor: selectedInst,
+          instructor: 'general',
           page: 'contact-us.html',
           skip_page: true
         });
@@ -503,7 +504,7 @@ document.addEventListener('DOMContentLoaded', () => {
           category: 'transmission_selector',
           event: 'form_submit',
           choice: selectorChoice,
-          instructor: selectedInst,
+          instructor: 'general',
           page: 'contact-us.html',
           skip_page: true
         });
@@ -516,7 +517,7 @@ document.addEventListener('DOMContentLoaded', () => {
           event: 'form_submit',
           service: serviceKey || 'general',
           step: 'contact_form',
-          instructor: selectedInst,
+          instructor: 'general',
           source_page: (storedCtx && storedCtx.sourcePage) || urlParams.get('source_page') || 'services.html',
           page: 'contact-us.html',
           skip_page: true
@@ -530,7 +531,7 @@ document.addEventListener('DOMContentLoaded', () => {
           category: 'smtm_funnel',
           event: 'form_submit',
           choice: smtmChoice,
-          instructor: selectedInst,
+          instructor: 'general',
           page: 'contact-us.html',
           skip_page: true
         });
@@ -570,7 +571,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const isWhatsApp = href.startsWith('https://wa.me/');
     const channel = isWhatsApp ? 'whatsapp' : 'phone';
 
-    // Target instructor represented by the clicked link itself
     let linkInstructor = 'general';
     const matchedInst = instHelpers ? instHelpers.findByPhone(href) : null;
     if (matchedInst) {
@@ -585,15 +585,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const storedExtra = (storedCtx && storedCtx.extra && typeof storedCtx.extra === 'object') ? storedCtx.extra : {};
     const selectedFormInst = (instructorSelect && instructorSelect.value) ? instructorSelect.value : '';
 
-    // Instructor to report: prefer specific link target, else form selection, URL param, or stored default
     const resolvedInstructor = (linkInstructor !== 'general')
       ? linkInstructor
       : (selectedFormInst || instructorParam || (storedCtx && storedCtx.defaultInstructor) || 'general');
 
-    // Guard key includes linkInstructor so switching from WhatsApp Ian to WhatsApp Martin still records both
     const targetGuardPart = (linkInstructor !== 'general') ? linkInstructor : resolvedInstructor;
 
-    // Resolve active offer ID from URL (?offer=...) or stored contact-us funnel context
     let activeOfferId = '';
     if (matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer)) {
       activeOfferId = matchedOffer.id;
@@ -606,23 +603,20 @@ document.addEventListener('DOMContentLoaded', () => {
     let funnelHandled = false;
 
     if (currentPageName === 'contact-us.html') {
-      // 1. Offer contact click
+      // 1. Offer contact click — intentionally NOT deduplicated so WA + Tel to different instructors both count
       if (activeOfferId) {
         funnelHandled = true;
         if (offerHelpers && typeof offerHelpers.trackEvent === 'function') {
           offerHelpers.trackEvent(activeOfferId, channel, resolvedInstructor);
         } else {
-          const offerGuard = `pds_click_offer_${activeOfferId}_${channel}_${targetGuardPart}`;
-          if (oncePerClickTarget(offerGuard)) {
-            sendSiteMetric({
-              category: 'offer',
-              event: channel,
-              offer_id: activeOfferId,
-              instructor: resolvedInstructor,
-              page: 'contact-us.html',
-              skip_page: true
-            });
-          }
+          sendSiteMetric({
+            category: 'offer',
+            event: channel,
+            offer_id: activeOfferId,
+            instructor: resolvedInstructor,
+            page: 'contact-us.html',
+            skip_page: true
+          });
         }
       }
 
@@ -636,7 +630,7 @@ document.addEventListener('DOMContentLoaded', () => {
             category: 'services_funnel',
             event: channel,
             service: serviceKey || 'general',
-            instructor: resolvedInstructor,
+            instructor: 'general',
             source_page: (storedCtx && storedCtx.sourcePage) || urlParams.get('source_page') || 'services.html',
             page: 'contact-us.html',
             skip_page: true
@@ -644,7 +638,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      // 3. ADI Coaching funnel
+      // 3. ADI Coaching funnel (instructor-scoped)
       const rawKind = (urlParams.get('topic') || urlParams.get('funnel') || '').toLowerCase();
       if (typeParam === 'adi' || rawKind === 'adi-coaching' || rawKind === 'adi_coaching' || (storedCtx && storedCtx.category === 'adi_coaching')) {
         funnelHandled = true;
@@ -672,7 +666,7 @@ document.addEventListener('DOMContentLoaded', () => {
             event: channel,
             type: tdType,
             stage: storedExtra.stage || urlParams.get('stage') || '',
-            instructor: resolvedInstructor,
+            instructor: 'general',
             source_page: (storedCtx && storedCtx.sourcePage) || 'test-day.html',
             page: 'contact-us.html',
             skip_page: true
@@ -692,7 +686,7 @@ document.addEventListener('DOMContentLoaded', () => {
             event: channel,
             tier: readinessTier,
             type: readinessType,
-            instructor: resolvedInstructor,
+            instructor: 'general',
             source_page: (storedCtx && storedCtx.sourcePage) || 'test-readiness.html',
             page: 'contact-us.html',
             skip_page: true
@@ -711,7 +705,7 @@ document.addEventListener('DOMContentLoaded', () => {
             category: 'mock_funnel',
             event: channel,
             centre: mockCentre,
-            instructor: resolvedInstructor,
+            instructor: 'general',
             source_page: (storedCtx && storedCtx.sourcePage) || 'test-routes.html',
             page: 'contact-us.html',
             skip_page: true
@@ -729,7 +723,7 @@ document.addEventListener('DOMContentLoaded', () => {
             category: 'smtm_funnel',
             event: channel,
             choice: smtmChoice,
-            instructor: resolvedInstructor,
+            instructor: 'general',
             source_page: (storedCtx && storedCtx.sourcePage) || 'show-me-tell-me.html',
             page: 'contact-us.html',
             skip_page: true
@@ -752,8 +746,8 @@ document.addEventListener('DOMContentLoaded', () => {
             category: 'resources_funnel',
             event: channel,
             target: resTarget,
+            instructor: 'general',
             source_page: (storedCtx && storedCtx.sourcePage) || sourceParam || 'resources.html',
-            instructor: resolvedInstructor,
             page: 'contact-us.html',
             skip_page: true
           });
@@ -773,7 +767,7 @@ document.addEventListener('DOMContentLoaded', () => {
             category: 'transmission_selector',
             event: channel,
             choice: tsChoice,
-            instructor: resolvedInstructor,
+            instructor: 'general',
             page: 'contact-us.html',
             skip_page: true
           });
@@ -785,12 +779,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const sessionKey = `pds_lead_${channel}_${targetGuardPart}_${currentPageName}`;
     if (!oncePerClickTarget(sessionKey)) return;
 
-    // A. Primary instructor & page lead metric when not handled by a contact-us funnel
+    // A. Primary lead metric when not handled by a contact-us funnel
     if (!funnelHandled) {
       sendSiteMetric({
         category: 'lead',
         event: channel,
-        instructor: resolvedInstructor,
+        instructor: 'general',
         page: currentPageName
       });
     }
@@ -800,7 +794,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sendSiteMetric({
         category: 'lead',
         event: channel,
-        instructor: 'adi_training',
+        instructor: 'general',
         page: currentPageName,
         skip_page: true
       });
@@ -811,7 +805,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sendSiteMetric({
         category: 'lead',
         event: channel,
-        instructor: 'mock_test',
+        instructor: 'general',
         page: currentPageName,
         skip_page: true
       });
@@ -863,7 +857,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const card = detailsEl.closest('[data-spotlight-card]');
       const actionBox = card ? card.querySelector('.spotlight-action') : null;
 
-      // Start with centre CTA peek-locked until guidance accordion is expanded
       setSpotlightActionLocked(actionBox, !detailsEl.open);
 
       detailsEl.addEventListener('toggle', () => {
@@ -876,7 +869,7 @@ document.addEventListener('DOMContentLoaded', () => {
               category: 'mock_funnel',
               event: 'spotlight_open',
               centre,
-              instructor: centre,
+              instructor: 'general',
               page: 'test-routes.html',
               skip_page: true
             });
@@ -905,7 +898,7 @@ document.addEventListener('DOMContentLoaded', () => {
         category: 'mock_funnel',
         event: 'cta_click',
         centre,
-        instructor: centre,
+        instructor: 'general',
         page: 'test-routes.html',
         skip_page: true
       });
@@ -957,271 +950,8 @@ document.addEventListener('DOMContentLoaded', () => {
 /*  // ========================================================================
   // 10. Interactive "Show Me, Tell Me" DVSA Exam Trainer (show-me-tell-me.html)
   // ========================================================================
-  const smtmGrid = document.getElementById('smtmGrid');
-  const smtmQuestions = window.PDS_SMTM_QUESTIONS;
-
-  if (smtmGrid && Array.isArray(smtmQuestions)) {
-    const modeSimBtn = document.getElementById('smtmModeSimBtn');
-    const modeAllBtn = document.getElementById('smtmModeAllBtn');
-    const filterGroup = document.getElementById('smtmFilterGroup');
-    const filterButtons = document.querySelectorAll('[data-smtm-filter]');
-    const mockPairBtn = document.getElementById('smtmMockPairBtn');
-    const resetConfidenceBtn = document.getElementById('smtmResetConfidenceBtn');
-    const confidenceBadge = document.getElementById('smtmConfidenceBadge');
-    const progressFill = document.getElementById('smtmProgressFill');
-    const progressTrack = document.querySelector('.smtm-progress-track');
-    const tellChipsEl = document.getElementById('smtmTellChips');
-    const showChipsEl = document.getElementById('smtmShowChips');
-
-    const STORAGE_KEY = 'pds_smtm_confident';
-    let confidentSet = new Set();
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
-      if (Array.isArray(saved)) confidentSet = new Set(saved);
-    } catch (e) { }
-
-    function pickRandomPair() {
-      const tellPool = smtmQuestions.filter((q) => q.type === 'tell');
-      const showPool = smtmQuestions.filter((q) => q.type === 'show');
-      const randomTell = tellPool[Math.floor(Math.random() * tellPool.length)];
-      const randomShow = showPool[Math.floor(Math.random() * showPool.length)];
-      return [randomTell, randomShow].filter(Boolean);
-    }
-
-    let viewMode = 'sim'; // Default to test-day simulation on load
-    let activeFilter = 'all';
-    let mockSubset = pickRandomPair();
-
-    const trackMetric = window.PDS_TRACK_METRIC;
-    function emitSmtmEvent(eventName, choiceVal) {
-      if (typeof trackMetric !== 'function') return;
-      trackMetric({
-        category: 'smtm_funnel',
-        event: eventName,
-        choice: choiceVal || 'general',
-        instructor: 'general',
-        page: 'show-me-tell-me.html',
-        skip_page: true
-      });
-    }
-
-    function renderConfidenceSidebar() {
-      const total = smtmQuestions.length;
-      const count = confidentSet.size;
-      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-
-      if (confidenceBadge) confidenceBadge.textContent = `${count} / ${total} Confident (${pct}%)`;
-      if (progressFill) progressFill.style.width = `${pct}%`;
-      if (progressTrack) progressTrack.setAttribute('aria-valuenow', String(pct));
-
-      const renderChips = (type) => smtmQuestions
-        .filter((q) => q.type === type)
-        .map((q) => {
-          const isConf = confidentSet.has(q.id);
-          return `<button type="button" class="smtm-chip${isConf ? ' is-confident' : ''}" data-smtm-jump="${q.id}" title="${q.question}">${q.number}</button>`;
-        }).join('');
-
-      if (tellChipsEl) tellChipsEl.innerHTML = renderChips('tell');
-      if (showChipsEl) showChipsEl.innerHTML = renderChips('show');
-
-      window.dispatchEvent(new CustomEvent('pds:smtm-confidence-changed', {
-        detail: { count, total, pct }
-      }));
-    }
-
-    function saveConfident() {
-      try {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(confidentSet)));
-      } catch (e) { }
-      renderConfidenceSidebar();
-    }
-
-    function syncModeButtons() {
-      const isSim = viewMode === 'sim';
-      if (modeSimBtn) {
-        modeSimBtn.className = `btn btn-sm ${isSim ? 'btn-sage is-active' : 'btn-secondary'}`;
-        modeSimBtn.setAttribute('aria-pressed', String(isSim));
-      }
-      if (modeAllBtn) {
-        modeAllBtn.className = `btn btn-sm ${!isSim ? 'btn-sage is-active' : 'btn-secondary'}`;
-        modeAllBtn.setAttribute('aria-pressed', String(!isSim));
-      }
-      if (mockPairBtn) mockPairBtn.hidden = !isSim;
-      if (filterGroup) filterGroup.hidden = isSim;
-    }
-
-    function buildSmtmTipPanel(item) {
-      const tipHelpers = window.PDS_TIP_HELPERS;
-      if (!tipHelpers || !tipHelpers.renderTipCardHtml) return '';
-      const managed = tipHelpers.getManagedTip ? tipHelpers.getManagedTip(item.id) : null;
-      if (managed && managed.active === false) return '';
-      const labelPrefix = item.type === 'tell' ? `Tell Me #${item.number}` : `Show Me #${item.number}`;
-      const bodyRaw = (managed && managed.body) ? managed.body : item.tip;
-      if (!bodyRaw) return '';
-      return tipHelpers.renderTipCardHtml({
-        id: item.id,
-        heading: (managed && managed.title) ? managed.title : `${labelPrefix} — Instructor Tip`,
-        body: bodyRaw,
-        page: 'show-me-tell-me.html',
-        scope: 'show-me-tell-me',
-        extraClass: 'smtm-question-tip',
-        bodyIdPrefix: 'smtm-tip-body-',
-        ariaLabel: `Instructor Tip for ${labelPrefix}`
-      });
-    }
-
-    function renderSmtmCards() {
-      syncModeButtons();
-      const list = viewMode === 'sim'
-        ? (mockSubset || pickRandomPair())
-        : smtmQuestions.filter((q) => activeFilter === 'all' || q.type === activeFilter);
-
-      smtmGrid.innerHTML = list.map((item) => {
-        const badgeText = item.type === 'tell' ? `Tell Me #${item.number}` : `Show Me #${item.number}`;
-        const isMastered = confidentSet.has(item.id);
-        const answerId = `smtm-ans-${item.id}`;
-        return `
-          <article id="smtm-card-${item.id}" class="card ${isMastered ? 'card-accent-top smtm-card-mastered' : 'smtm-card-unconfident'}" data-smtm-id="${item.id}">
-            <div class="service-card-header">
-              <span class="eyebrow">${badgeText}</span>
-              <button type="button"
-                      class="smtm-master-btn${isMastered ? ' is-mastered' : ''}"
-                      data-smtm-master="${item.id}"
-                      aria-pressed="${isMastered ? 'true' : 'false'}">
-                ${isMastered ? '✓ Confident' : 'Mark Confident'}
-              </button>
-            </div>
-            <h3 style="font-size: 1.1rem; margin-bottom: 0.8rem;">${item.question}</h3>
-            <div id="${answerId}" class="smtm-answer-box" hidden>
-              <p style="margin: 0;"><strong>Model Answer:</strong> ${item.answer}</p>
-              ${buildSmtmTipPanel(item)}
-            </div>
-            <div class="hero-actions" style="width: 100%;">
-              <button type="button" class="btn btn-sm btn-secondary" data-smtm-reveal="${answerId}" aria-expanded="false" aria-controls="${answerId}">
-                Reveal Model Answer &darr;
-              </button>
-            </div>
-          </article>`;
-      }).join('');
-    }
-
-    if (modeSimBtn) {
-      modeSimBtn.addEventListener('click', () => {
-        viewMode = 'sim';
-        mockSubset = pickRandomPair();
-        emitSmtmEvent('mode_switch', 'sim');
-        renderSmtmCards();
-      });
-    }
-
-    if (modeAllBtn) {
-      modeAllBtn.addEventListener('click', () => {
-        viewMode = 'all';
-        emitSmtmEvent('mode_switch', 'full_list');
-        renderSmtmCards();
-      });
-    }
-
-    if (mockPairBtn) {
-      mockPairBtn.addEventListener('click', () => {
-        viewMode = 'sim';
-        mockSubset = pickRandomPair();
-        emitSmtmEvent('simulate_pair', 'random_pair');
-        renderSmtmCards();
-      });
-    }
-
-    filterButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        viewMode = 'all';
-        activeFilter = btn.getAttribute('data-smtm-filter') || 'all';
-        filterButtons.forEach((b) => {
-          const isMatch = b === btn;
-          b.classList.toggle('is-active', isMatch);
-          b.classList.toggle('btn-sage', isMatch);
-          b.classList.toggle('btn-secondary', !isMatch);
-          b.setAttribute('aria-pressed', String(isMatch));
-        });
-        emitSmtmEvent('filter_select', activeFilter);
-        renderSmtmCards();
-      });
-    });
-
-    smtmGrid.addEventListener('click', (e) => {
-      const revealBtn = e.target.closest('[data-smtm-reveal]');
-      if (revealBtn) {
-        const answerId = revealBtn.getAttribute('data-smtm-reveal');
-        const target = document.getElementById(answerId);
-        if (!target) return;
-        const isOpen = revealBtn.getAttribute('aria-expanded') === 'true';
-        target.hidden = isOpen;
-        revealBtn.setAttribute('aria-expanded', String(!isOpen));
-        revealBtn.innerHTML = isOpen ? 'Reveal Model Answer &darr;' : 'Hide Answer &uarr;';
-        if (!isOpen) emitSmtmEvent('reveal_answer', answerId.replace(/^smtm-ans-/, ''));
-        return;
-      }
-
-      const masterBtn = e.target.closest('[data-smtm-master]');
-      if (masterBtn) {
-        const qId = masterBtn.getAttribute('data-smtm-master');
-        const nowMastered = !confidentSet.has(qId);
-        if (nowMastered) confidentSet.add(qId);
-        else confidentSet.delete(qId);
-        saveConfident();
-        emitSmtmEvent(nowMastered ? 'mark_confident' : 'unmark_confident', qId);
-        renderSmtmCards();
-      }
-    });
-
-    // Clicking a chip switches to Full List (if needed) and scrolls to the card below the sticky header
-    document.getElementById('smtmConfidencePanel')?.addEventListener('click', (e) => {
-      const chip = e.target.closest('[data-smtm-jump]');
-      if (!chip) return;
-      const qId = chip.getAttribute('data-smtm-jump');
-      viewMode = 'all';
-      activeFilter = 'all';
-      filterButtons.forEach((b) => {
-        const isAll = (b.getAttribute('data-smtm-filter') || 'all') === 'all';
-        b.classList.toggle('is-active', isAll);
-        b.classList.toggle('btn-sage', isAll);
-        b.classList.toggle('btn-secondary', !isAll);
-        b.setAttribute('aria-pressed', String(isAll));
-      });
-      renderSmtmCards();
-
-      requestAnimationFrame(() => {
-        const card = document.getElementById(`smtm-card-${qId}`);
-        if (!card) return;
-        const header = document.querySelector('.site-header');
-        const headerHeight = header ? Math.round(header.getBoundingClientRect().height) : 76;
-        const targetY = card.getBoundingClientRect().top + window.pageYOffset - headerHeight - 16;
-        window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
-      });
-    });
-
-    if (resetConfidenceBtn) {
-      resetConfidenceBtn.addEventListener('click', () => {
-        confidentSet.clear();
-        saveConfident();
-        emitSmtmEvent('reset_confidence', 'all');
-        renderSmtmCards();
-      });
-    }
-
-    if (window.PDS_TIP_HELPERS && window.PDS_TIP_HELPERS.bindTipContainer) {
-      window.PDS_TIP_HELPERS.bindTipContainer(smtmGrid);
-    }
-    window.addEventListener('pds:managed-tips-updated', renderSmtmCards);
-
-    document.querySelectorAll('[data-smtm-nav]').forEach((navLink) => {
-      navLink.addEventListener('click', () => {
-        emitSmtmEvent(navLink.getAttribute('data-smtm-nav') || 'nav_link', 'callout');
-      });
-    });
-
-    renderConfidenceSidebar();
-    renderSmtmCards();
-  } */
+  ...
+  */
 
   // ========================================================================
   // 11. Interactive 6-Point Test Readiness Checklist (test-readiness.html)
@@ -1259,7 +989,7 @@ document.addEventListener('DOMContentLoaded', () => {
         category: 'readiness_funnel',
         event: 'checklist_engaged',
         tier: tierName,
-        instructor: tierName,
+        instructor: 'general',
         page: 'test-readiness.html',
         skip_page: true
       });
@@ -1327,7 +1057,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // Track inline links inside checklist cards without double-toggling the <label>
     readinessRoot.addEventListener('click', (e) => {
       const cardLink = e.target.closest('[data-readiness-card-link]');
       if (!cardLink) return;
@@ -1338,7 +1067,7 @@ document.addEventListener('DOMContentLoaded', () => {
         category: 'readiness_funnel',
         event: 'card_link_click',
         tier: currentTier,
-        instructor: currentTier,
+        instructor: 'general',
         destination: dest,
         page: 'test-readiness.html',
         skip_page: true
@@ -1355,7 +1084,7 @@ document.addEventListener('DOMContentLoaded', () => {
             event: 'cta_click',
             tier: ctaBtn.getAttribute('data-readiness-cta') || currentTier,
             type: readinessType,
-            instructor: ctaBtn.getAttribute('data-readiness-cta') || currentTier,
+            instructor: 'general',
             page: 'test-readiness.html',
             skip_page: true
           });
@@ -1369,7 +1098,7 @@ document.addEventListener('DOMContentLoaded', () => {
             category: 'readiness_funnel',
             event: 'cta_nav',
             tier: currentTier,
-            instructor: currentTier,
+            instructor: 'general',
             destination: dest,
             page: 'test-readiness.html',
             skip_page: true
@@ -1403,7 +1132,7 @@ document.addEventListener('DOMContentLoaded', () => {
           event: eventName,
           target: targetKey,
           source_page: 'resources.html',
-          instructor: targetKey,
+          instructor: 'general',
           page: 'resources.html',
           skip_page: true
         });
@@ -1424,6 +1153,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sendSiteMetric(Object.assign({
         category: 'test_day_funnel',
         event: eventName,
+        instructor: 'general',
         page: 'test-day.html',
         skip_page: true
       }, extraProps || {}));
@@ -1456,8 +1186,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (method) {
         emitTestDayMetric('stage_view', {
           stage: `stage_${activeStage}`,
-          method,
-          instructor: `stage_${activeStage}`
+          method
         });
       }
     });
@@ -1522,7 +1251,7 @@ document.addEventListener('DOMContentLoaded', () => {
           category: 'resources_funnel',
           event: 'book_click',
           target: targetKey,
-          instructor: targetKey,
+          instructor: 'general',
           source_page: currentPageName,
           page: currentPageName,
           skip_page: true
@@ -1530,6 +1259,4 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
   }
-
-  // everything must be written above this line to avoid errors in the console when the DOM is not fully loaded yet
 });
