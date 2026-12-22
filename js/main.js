@@ -5,19 +5,17 @@
 //   1. Mobile Navigation Drawer & Dropdown Accordions
 //   2. Interactive Manual vs. Automatic Selector (Reads js/instructors.js)
 //   3. Contact Form Setup: Instructor Sync, URL Pre-fills & Status Banners
-//   4. Conversion Tracking Helper & Contact Form Submission Logging
-//   5. Delegated Click Tracking (WhatsApp & Phone Taps via js/instructors.js)
-//   6. Special Offer Popover Outside-Click Dismiss
-//   7. Test Route Spotlight Gated Funnel (test-routes.html)
+//   4. [DEPRECATED -> js/metrics.js] Conversion Tracking Helper & Contact Form Submission Logging
+//   5. [DEPRECATED -> js/metrics.js] Delegated Click Tracking (WhatsApp & Phone Taps via js/instructors.js)
+//   6. Special Offer Popover Outside-Click Dismiss (tracking deprecated -> js/metrics.js)
+//   7. Test Route Spotlight Gated Funnel (test-routes.html) (tracking deprecated -> js/metrics.js)
 //   8. Responsive Button Width Equalizer Across Grids & Card Rows
 //   9. Footer Copyright Year Fallback
-//  10. [Devolved to js/show-me-tell-me.js] "Show Me, Tell Me" trainer rendering,
-//      sticky 1x2/3x7 controls, confidence state & smtm_funnel telemetry
-//      (contact-us.html form/tap attribution remains in Sections 4 & 5)
-//  11. Interactive 6-Point Test Readiness Checklist (test-readiness.html)
-//  12. Useful Links & Guides Click Tracking (resources.html)
-//  13. Practical Test Day Guide Telemetry (test-day.html)
-//  14. Practice Makes Perfect Book Spotlight Click Tracking (index.html & ian.html)
+//  10. [Devolved to js/show-me-tell-me.js] "Show Me, Tell Me" trainer rendering
+//  11. Interactive 6-Point Test Readiness Checklist (test-readiness.html) (tracking deprecated -> js/metrics.js)
+//  12. [DEPRECATED -> js/metrics.js] Useful Links & Guides Click Tracking (resources.html)
+//  13. [DEPRECATED -> js/metrics.js] Practical Test Day Guide Telemetry (test-day.html)
+//  14. [DEPRECATED -> js/metrics.js] Practice Makes Perfect Book Spotlight Click Tracking (index.html & ian.html)
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -172,6 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         resultBox.hidden = false;
 
+        /* DEPRECATED -> js/metrics.js
         sendSiteMetric({
           category: 'transmission_selector',
           event: 'choice_select',
@@ -180,6 +179,7 @@ document.addEventListener('DOMContentLoaded', () => {
           page: currentPageName,
           skip_page: true
         });
+        */
         resultBox.innerHTML = `
           <h3>${rec.title}</h3>
           <p>${rec.copy}</p>
@@ -189,6 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
         resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
+        /* DEPRECATED -> js/metrics.js
         if (!resultBox.dataset.ctaBound) {
           resultBox.dataset.ctaBound = '1';
           resultBox.addEventListener('click', (e) => {
@@ -206,6 +207,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
           });
         }
+        */
       });
     });
   }
@@ -328,7 +330,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ========================================================================
   // 4. Conversion Tracking Helper & Contact Form Submission Logging
+  //    (Local preview submit handler kept active; legacy tracking deprecated -> js/metrics.js)
   // ========================================================================
+  /* DEPRECATED -> js/metrics.js
   function sendSiteMetric(payloadObj) {
     const endpoint = 'api/track.php';
     const body = JSON.stringify(payloadObj);
@@ -346,6 +350,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   window.PDS_TRACK_METRIC = sendSiteMetric;
+  */
 
   if (contactForm) {
     contactForm.addEventListener('submit', (e) => {
@@ -358,6 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
         formStatus.classList.add('is-visible');
       }
 
+      /* DEPRECATED -> js/metrics.js & js/contact-us.js
       const selectedInst = (instructorSelect && instructorSelect.value) ? instructorSelect.value : 'general';
       const hasActiveOffer = Boolean(matchedOffer && offerHelpers && offerHelpers.isLive(matchedOffer));
 
@@ -536,12 +542,15 @@ document.addEventListener('DOMContentLoaded', () => {
           skip_page: true
         });
       }
+      */
     });
   }
 
   // ========================================================================
-  // 5. Delegated Click Tracking (WhatsApp & Phone Taps via js/instructors.js)
+  // 5. [DEPRECATED -> js/metrics.js & js/contact-us.js]
+  //    Delegated Click Tracking (WhatsApp & Phone Taps via js/instructors.js)
   // ========================================================================
+  /* DEPRECATED -> js/metrics.js & js/contact-us.js
   function readStoredFunnelContext() {
     if (currentPageName !== 'contact-us.html') return null;
     try {
@@ -811,11 +820,13 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
   });
+  */
 
   // ========================================================================
   // 6. Special Offer Popover Outside-Click Dismiss
   // ========================================================================
   document.addEventListener('click', (e) => {
+    /* DEPRECATED -> js/metrics.js
     const customToggle = e.target.closest('[data-offer-expand]');
     if (customToggle && offerHelpers && typeof offerHelpers.trackEvent === 'function') {
       const offerId = customToggle.getAttribute('data-offer-id') || offerParam || '';
@@ -823,6 +834,7 @@ document.addEventListener('DOMContentLoaded', () => {
         offerHelpers.trackEvent(offerId, 'read_more');
       }
     }
+    */
 
     document.querySelectorAll('.promo-rules[open]').forEach((details) => {
       if (!details.contains(e.target)) {
@@ -865,6 +877,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           if (!openedSpotlights.has(centre)) {
             openedSpotlights.add(centre);
+            /* DEPRECATED -> js/metrics.js
             sendSiteMetric({
               category: 'mock_funnel',
               event: 'spotlight_open',
@@ -873,6 +886,7 @@ document.addEventListener('DOMContentLoaded', () => {
               page: 'test-routes.html',
               skip_page: true
             });
+            */
           }
         } else {
           setSpotlightActionLocked(actionBox, true);
@@ -893,6 +907,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      /* DEPRECATED -> js/metrics.js
       const centre = btn.getAttribute('data-mock-cta') || 'general';
       sendSiteMetric({
         category: 'mock_funnel',
@@ -902,6 +917,7 @@ document.addEventListener('DOMContentLoaded', () => {
         page: 'test-routes.html',
         skip_page: true
       });
+      */
     });
   });
 
@@ -947,7 +963,7 @@ document.addEventListener('DOMContentLoaded', () => {
     yearSpan.textContent = new Date().getFullYear();
   }
 
-/*  // ========================================================================
+  /*  // ========================================================================
   // 10. Interactive "Show Me, Tell Me" DVSA Exam Trainer (show-me-tell-me.html)
   // ========================================================================
   ...
@@ -966,7 +982,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const actionsBox = document.getElementById('readinessActions');
     const resetBtn = document.getElementById('readinessResetBtn');
     const STORAGE_KEY = 'pds_readiness_checked';
-    const ENGAGED_KEY = 'pds_readiness_funnel_engaged';
+    // const ENGAGED_KEY = 'pds_readiness_funnel_engaged'; // DEPRECATED -> js/metrics.js
 
     let currentTier = 'none';
 
@@ -979,6 +995,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (e) { }
 
+    /* DEPRECATED -> js/metrics.js
     function recordReadinessStep1(tierName) {
       try {
         if (sessionStorage.getItem(ENGAGED_KEY)) return;
@@ -994,6 +1011,7 @@ document.addEventListener('DOMContentLoaded', () => {
         skip_page: true
       });
     }
+    */
 
     function updateReadinessUI(isUserInteraction) {
       const checkedValues = checkboxes.filter((cb) => cb.checked).map((cb) => cb.value);
@@ -1023,7 +1041,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } else if (count <= 3) {
         currentTier = 'building';
-        if (isUserInteraction) recordReadinessStep1(currentTier);
+        // if (isUserInteraction) recordReadinessStep1(currentTier); // DEPRECATED -> js/metrics.js
         if (verdictTitle) verdictTitle.textContent = 'Keep Building Consistency Before Booking';
         if (verdictCopy) verdictCopy.textContent = 'You have solid foundations in place, but booking a test before all 6 skills feel automatic risks unnecessary test-day stress. Focus on structured lessons and polish your vehicle safety checks first.';
         if (actionsBox) {
@@ -1034,7 +1052,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } else if (count <= 5) {
         currentTier = 'almost_ready';
-        if (isUserInteraction) recordReadinessStep1(currentTier);
+        // if (isUserInteraction) recordReadinessStep1(currentTier); // DEPRECATED -> js/metrics.js
         if (verdictTitle) verdictTitle.textContent = 'Almost Ready — Time for a Full Mock Test';
         if (verdictCopy) verdictCopy.textContent = 'You are close to test standard! A full 40-minute mock test around Peebles or Galashiels will highlight any remaining habits under realistic examiner conditions.';
         if (actionsBox) {
@@ -1045,7 +1063,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } else {
         currentTier = 'test_ready';
-        if (isUserInteraction) recordReadinessStep1(currentTier);
+        // if (isUserInteraction) recordReadinessStep1(currentTier); // DEPRECATED -> js/metrics.js
         if (verdictTitle) verdictTitle.textContent = 'Test-Ready! Plan Your Practical Test Day';
         if (verdictCopy) verdictCopy.textContent = 'You have ticked all 6 DVSA readiness standards. Keep your driving sharp with a final pre-test warm-up or arrange Test Day Car Hire with your instructor.';
         if (actionsBox) {
@@ -1057,6 +1075,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    /* DEPRECATED -> js/metrics.js
     readinessRoot.addEventListener('click', (e) => {
       const cardLink = e.target.closest('[data-readiness-card-link]');
       if (!cardLink) return;
@@ -1106,6 +1125,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
     }
+    */
 
     checkboxes.forEach((cb) => cb.addEventListener('change', () => updateReadinessUI(true)));
 
@@ -1120,8 +1140,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ========================================================================
-  // 12. Useful Links & Guides Click Tracking (resources.html)
+  // 12. [DEPRECATED -> js/metrics.js] Useful Links & Guides Click Tracking (resources.html)
   // ========================================================================
+  /* DEPRECATED -> js/metrics.js
   if (currentPageName === 'resources.html') {
     document.querySelectorAll('[data-res-track]').forEach((link) => {
       link.addEventListener('click', () => {
@@ -1139,10 +1160,12 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
   }
+  */
 
   // ========================================================================
-  // 13. Practical Test Day Guide Telemetry (test-day.html)
+  // 13. [DEPRECATED -> js/metrics.js] Practical Test Day Guide Telemetry (test-day.html)
   // ========================================================================
+  /* DEPRECATED -> js/metrics.js
   if (currentPageName === 'test-day.html') {
     let activeStage = 1;
     const ENGAGED_KEY = 'pds_test_day_checklist_engaged';
@@ -1239,10 +1262,12 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
   }
+  */
 
   // ========================================================================
-  // 14. Practice Makes Perfect Book Spotlight Click Tracking (index.html & ian.html)
+  // 14. [DEPRECATED -> js/metrics.js] Practice Makes Perfect Book Spotlight Click Tracking (index.html & ian.html)
   // ========================================================================
+  /* DEPRECATED -> js/metrics.js
   if (currentPageName === 'index.html' || currentPageName === 'ian.html') {
     document.querySelectorAll('[data-book-track]').forEach((link) => {
       link.addEventListener('click', () => {
@@ -1259,4 +1284,5 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
   }
+  */
 });
