@@ -24,71 +24,82 @@ final class TipMetricsTest extends TestCase
         $storagePath = $repoRoot . '/admin/includes/storage.php';
 
         $tmpInput = tempnam(sys_get_temp_dir(), 'pds_tip_in_');
-        file_put_contents($tmpInput, json_encode($payload, JSON_THROW_ON_ERROR));
-
-        $trackCode = file_get_contents($repoRoot . '/api/track.php');
-        $trackCode = str_replace(
-            "file_get_contents('php://input')",
-            'file_get_contents(' . var_export($tmpInput, true) . ')',
-            $trackCode
-        );
-        $trackCode = preg_replace(
-            '/require(?:_once)?\s+__DIR__\s*\.\s*[\'"]\/+\.\.\/admin\/includes\/storage\.php[\'"]\s*;/',
-            'require_once ' . var_export($storagePath, true) . ';',
-            $trackCode,
-            1
-        );
-
         $tmpTrack = tempnam(sys_get_temp_dir(), 'pds_track_');
-        file_put_contents($tmpTrack, $trackCode);
-
-        $runnerCode = sprintf(
-            "<?php\n"
-            . "define('PDS_ROOT_DIR', %s);\n"
-            . "define('PDS_ADMIN_DIR', %s);\n"
-            . "define('PDS_PRIVATE_DATA_DIR', %s);\n"
-            . "define('PDS_CONFIG_DATA_DIR', %s);\n"
-            . "define('PDS_METRICS_DATA_DIR', %s);\n"
-            . "define('PDS_BACKUPS_DATA_DIR', %s);\n"
-            . "define('PDS_PUBLIC_DATA_DIR', %s);\n"
-            . "define('PDS_API_DIR', %s);\n"
-            . "define('PDS_CSS_DIR', %s);\n"
-            . "define('PDS_JS_DIR', %s);\n"
-            . "\$_SERVER['REQUEST_METHOD'] = 'POST';\n"
-            . "require %s;\n",
-            var_export(PDS_ROOT_DIR, true),
-            var_export(PDS_ADMIN_DIR, true),
-            var_export(PDS_PRIVATE_DATA_DIR, true),
-            var_export(PDS_CONFIG_DATA_DIR, true),
-            var_export(PDS_METRICS_DATA_DIR, true),
-            var_export(PDS_BACKUPS_DATA_DIR, true),
-            var_export(PDS_PUBLIC_DATA_DIR, true),
-            var_export(PDS_API_DIR, true),
-            var_export(PDS_CSS_DIR, true),
-            var_export(PDS_JS_DIR, true),
-            var_export($tmpTrack, true)
-        );
-
         $tmpRunner = tempnam(sys_get_temp_dir(), 'pds_runner_');
-        file_put_contents($tmpRunner, $runnerCode);
 
-        $descriptors = [
-            0 => ['pipe', 'r'],
-            1 => ['pipe', 'w'],
-            2 => ['pipe', 'w'],
-        ];
-        $proc = proc_open([PHP_BINARY, $tmpRunner], $descriptors, $pipes);
-        $this->assertIsResource($proc);
-        fclose($pipes[0]);
-        $output = (string)stream_get_contents($pipes[1]);
-        $stderr = (string)stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $exitCode = proc_close($proc);
+        if ($tmpInput === false || $tmpTrack === false || $tmpRunner === false) {
+            foreach ([$tmpInput, $tmpTrack, $tmpRunner] as $tmp) {
+                if (is_string($tmp) && is_file($tmp)) {
+                    @unlink($tmp);
+                }
+            }
+            $this->fail('Unable to allocate temporary files for track subprocess.');
+        }
 
-        @unlink($tmpInput);
-        @unlink($tmpTrack);
-        @unlink($tmpRunner);
+        try {
+            file_put_contents($tmpInput, json_encode($payload, JSON_THROW_ON_ERROR));
+
+            $trackCode = (string) file_get_contents($repoRoot . '/api/track.php');
+            $trackCode = str_replace(
+                "file_get_contents('php://input')",
+                'file_get_contents(' . var_export($tmpInput, true) . ')',
+                $trackCode
+            );
+            $trackCode = str_replace(
+                "\$storagePath = dirname(__DIR__) . '/admin/includes/storage.php';",
+                '$storagePath = ' . var_export($storagePath, true) . ';',
+                $trackCode
+            );
+            file_put_contents($tmpTrack, $trackCode);
+
+            $runnerCode = sprintf(
+                "<?php\n"
+                . "define('PDS_ROOT_DIR', %s);\n"
+                . "define('PDS_ADMIN_DIR', %s);\n"
+                . "define('PDS_PRIVATE_DATA_DIR', %s);\n"
+                . "define('PDS_CONFIG_DATA_DIR', %s);\n"
+                . "define('PDS_METRICS_DATA_DIR', %s);\n"
+                . "define('PDS_BACKUPS_DATA_DIR', %s);\n"
+                . "define('PDS_PUBLIC_DATA_DIR', %s);\n"
+                . "define('PDS_API_DIR', %s);\n"
+                . "define('PDS_CSS_DIR', %s);\n"
+                . "define('PDS_JS_DIR', %s);\n"
+                . "require_once %s;\n"
+                . "\$_SERVER['REQUEST_METHOD'] = 'POST';\n"
+                . "require %s;\n",
+                var_export(PDS_ROOT_DIR, true),
+                var_export(PDS_ADMIN_DIR, true),
+                var_export(PDS_PRIVATE_DATA_DIR, true),
+                var_export(PDS_CONFIG_DATA_DIR, true),
+                var_export(PDS_METRICS_DATA_DIR, true),
+                var_export(PDS_BACKUPS_DATA_DIR, true),
+                var_export(PDS_PUBLIC_DATA_DIR, true),
+                var_export(PDS_API_DIR, true),
+                var_export(PDS_CSS_DIR, true),
+                var_export(PDS_JS_DIR, true),
+                var_export($storagePath, true),
+                var_export($tmpTrack, true)
+            );
+            file_put_contents($tmpRunner, $runnerCode);
+
+            $descriptors = [
+                0 => ['pipe', 'r'],
+                1 => ['pipe', 'w'],
+                2 => ['pipe', 'w'],
+            ];
+            $proc = proc_open([PHP_BINARY, $tmpRunner], $descriptors, $pipes);
+            $this->assertIsResource($proc);
+            fclose($pipes[0]);
+            $output = (string) stream_get_contents($pipes[1]);
+            $stderr = (string) stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            $exitCode = proc_close($proc);
+        } finally {
+            @unlink($tmpInput);
+            @unlink($tmpTrack);
+            @unlink($tmpRunner);
+        }
 
         $decoded = json_decode($output, true);
         $this->assertIsArray(
@@ -102,15 +113,15 @@ final class TipMetricsTest extends TestCase
     public function testTipWithoutVariantOmitsVariantsBlock(): void
     {
         $openRes = $this->runTrackPayload([
-            'category' => 'instructor_tip',
+            'category' => 'tip',
             'event'    => 'open',
             'tip_id'   => 'smtm-bonnet-check',
         ]);
-        $this->assertTrue($openRes['ok']);
+        $this->assertTrue($openRes['ok'] ?? false, json_encode($openRes));
         $this->assertArrayNotHasKey('variant', $openRes);
 
         $voteRes = $this->runTrackPayload([
-            'category' => 'instructor_tip',
+            'category' => 'tip',
             'event'    => 'vote',
             'tip_id'   => 'smtm-bonnet-check',
             'rating'   => 'good',
@@ -129,12 +140,12 @@ final class TipMetricsTest extends TestCase
     {
         // Check 1: after A/B open
         $openRes = $this->runTrackPayload([
-            'category' => 'instructor_tip',
+            'category' => 'tip',
             'event'    => 'open',
             'tip_id'   => 'roundabout-mirrors',
             'variant'  => 'A',
         ]);
-        $this->assertTrue($openRes['ok']);
+        $this->assertTrue($openRes['ok'] ?? false, json_encode($openRes));
         $this->assertSame('A', $openRes['variant']);
 
         $votesAfterOpen = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
@@ -144,7 +155,7 @@ final class TipMetricsTest extends TestCase
 
         // Check 2: after A/B vote + switch to B
         $voteRes = $this->runTrackPayload([
-            'category' => 'instructor_tip',
+            'category' => 'tip',
             'event'    => 'vote',
             'tip_id'   => 'roundabout-mirrors',
             'variant'  => 'A',
@@ -159,7 +170,7 @@ final class TipMetricsTest extends TestCase
         $this->assertSame(1, $votesAfterVote['roundabout-mirrors']['variants']['A']['good']);
 
         $switchRes = $this->runTrackPayload([
-            'category' => 'instructor_tip',
+            'category' => 'tip',
             'event'    => 'vote',
             'tip_id'   => 'roundabout-mirrors',
             'variant'  => 'B',

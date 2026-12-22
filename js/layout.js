@@ -1077,7 +1077,7 @@
                 sessionStorage.setItem(OPEN_SESSION_KEY, JSON.stringify(openedSet));
               } catch (err) { }
               self.sendTipBeacon({
-                category: 'instructor_tip',
+                category: 'tip',
                 event: 'open',
                 scope: tipScope,
                 tip_id: tipId,
@@ -1112,7 +1112,7 @@
 
           self.setVoteState(state);
           self.sendTipBeacon({
-            category: 'instructor_tip',
+            category: 'tip',
             event: nextVote === 'neutral' ? 'unvote' : 'vote',
             scope: tipScope,
             tip_id: tipId,

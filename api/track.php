@@ -4,8 +4,8 @@ declare(strict_types=1);
 /**
  * api/track.php
  * Normalized metrics ingestion endpoint for Peebles Driving School.
- * Enforces allowlists, strips PII, ignores client target paths, and
- * records multi-touch contact granularity (method x instructor x funnel).
+ * Enforces allowlists, strips PII, isolates tip utility/A/B metrics,
+ * and records multi-touch contact granularity (method x instructor x funnel).
  */
 
 header('Content-Type: application/json; charset=utf-8');
@@ -39,7 +39,153 @@ if (!is_array($data)) {
     exit;
 }
 
-// --- Allowlists (server-authoritative) ---
+$allowedPages = [
+    'index.html',
+    'services.html',
+    'resources.html',
+    'test-day.html',
+    'show-me-tell-me.html',
+    'test-readiness.html',
+    'test-routes.html',
+    'instructor-coaching.html',
+    'ian.html',
+    'martin.html',
+    'reviews.html',
+    'contact-us.html',
+];
+
+// --- Dedicated Tip Utility & A/B Branch (isolated from funnel/lead metrics) ---
+$categoryRaw = isset($data['category']) ? strtolower(trim((string) $data['category'])) : '';
+if ($categoryRaw === 'tip') {
+    $event = strtolower(trim((string) ($data['event'] ?? '')));
+    if (!in_array($event, ['open', 'vote', 'unvote'], true)) {
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'error' => 'unsupported_tip_event']);
+        exit;
+    }
+
+    $tipId = preg_replace('/[^a-z0-9_.\-]/', '', strtolower(trim((string) ($data['tip_id'] ?? ''))));
+    $tipId = substr((string) $tipId, 0, 64);
+    if ($tipId === '') {
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'error' => 'missing_tip_id']);
+        exit;
+    }
+
+    $variantRaw = strtoupper(trim((string) ($data['variant'] ?? '')));
+    $variant    = in_array($variantRaw, ['A', 'B'], true) ? $variantRaw : null;
+
+    if (!defined('PDS_PRIVATE_VOTES_FILE')) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'votes_storage_unconfigured']);
+        exit;
+    }
+
+    pds_ensure_directories();
+    $lockPath = (defined('PDS_PRIVATE_DATA_DIR') ? PDS_PRIVATE_DATA_DIR : dirname(PDS_PRIVATE_VOTES_FILE)) . '/.votes.lock';
+    $lockFp   = @fopen($lockPath, 'c');
+    if ($lockFp !== false) {
+        @flock($lockFp, LOCK_EX);
+    }
+
+    try {
+        $votes = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
+        if (!is_array($votes)) {
+            $votes = [];
+        }
+
+        if (!isset($votes[$tipId]) || !is_array($votes[$tipId])) {
+            $votes[$tipId] = ['opens' => 0, 'good' => 0, 'bad' => 0];
+        }
+        $votes[$tipId]['opens'] = max(0, (int) ($votes[$tipId]['opens'] ?? 0));
+        $votes[$tipId]['good']  = max(0, (int) ($votes[$tipId]['good'] ?? 0));
+        $votes[$tipId]['bad']   = max(0, (int) ($votes[$tipId]['bad'] ?? 0));
+
+        if ($variant !== null) {
+            if (!isset($votes[$tipId]['variants']) || !is_array($votes[$tipId]['variants'])) {
+                $votes[$tipId]['variants'] = [];
+            }
+            if (!isset($votes[$tipId]['variants'][$variant]) || !is_array($votes[$tipId]['variants'][$variant])) {
+                $votes[$tipId]['variants'][$variant] = ['opens' => 0, 'good' => 0, 'bad' => 0];
+            }
+            $votes[$tipId]['variants'][$variant]['opens'] = max(0, (int) ($votes[$tipId]['variants'][$variant]['opens'] ?? 0));
+            $votes[$tipId]['variants'][$variant]['good']  = max(0, (int) ($votes[$tipId]['variants'][$variant]['good'] ?? 0));
+            $votes[$tipId]['variants'][$variant]['bad']   = max(0, (int) ($votes[$tipId]['variants'][$variant]['bad'] ?? 0));
+        }
+
+        if ($event === 'open') {
+            $votes[$tipId]['opens']++;
+            if ($variant !== null) {
+                $votes[$tipId]['variants'][$variant]['opens']++;
+            }
+            if (!pds_write_json_atomic(PDS_PRIVATE_VOTES_FILE, $votes)) {
+                http_response_code(500);
+                echo json_encode(['ok' => false, 'error' => 'persist_failed']);
+                exit;
+            }
+        } else {
+            $rating = $event === 'unvote'
+                ? 'neutral'
+                : preg_replace('/[^a-z0-9_.\-]/', '', strtolower(trim((string) ($data['rating'] ?? 'neutral'))));
+            $prev = preg_replace('/[^a-z0-9_.\-]/', '', strtolower(trim((string) ($data['prev'] ?? 'neutral'))));
+
+            $validRatings = ['good', 'bad', 'neutral'];
+            if (!in_array($rating, $validRatings, true) || !in_array($prev, $validRatings, true)) {
+                http_response_code(422);
+                echo json_encode(['ok' => false, 'error' => 'invalid_rating_value']);
+                exit;
+            }
+
+            if (($prev === 'good' || $prev === 'bad') && $prev !== $rating) {
+                $votes[$tipId][$prev] = max(0, (int) $votes[$tipId][$prev] - 1);
+                if ($variant !== null) {
+                    $votes[$tipId]['variants'][$variant][$prev] = max(0, (int) $votes[$tipId]['variants'][$variant][$prev] - 1);
+                }
+            }
+            if (($rating === 'good' || $rating === 'bad') && $rating !== $prev) {
+                $votes[$tipId][$rating] = (int) $votes[$tipId][$rating] + 1;
+                if ($variant !== null) {
+                    $votes[$tipId]['variants'][$variant][$rating] = (int) $votes[$tipId]['variants'][$variant][$rating] + 1;
+                }
+            }
+
+            if (!pds_write_json_atomic(PDS_PRIVATE_VOTES_FILE, $votes)) {
+                http_response_code(500);
+                echo json_encode(['ok' => false, 'error' => 'persist_failed']);
+                exit;
+            }
+            if (function_exists('pds_publish_public_votes')) {
+                pds_publish_public_votes($votes);
+            }
+        }
+    } finally {
+        if ($lockFp !== false) {
+            @flock($lockFp, LOCK_UN);
+            @fclose($lockFp);
+        }
+    }
+
+    $response = [
+        'ok'       => true,
+        'category' => 'tip',
+        'event'    => $event,
+        'tip_id'   => $tipId,
+        'counts'   => [
+            'opens' => (int) $votes[$tipId]['opens'],
+            'good'  => (int) $votes[$tipId]['good'],
+            'bad'   => (int) $votes[$tipId]['bad'],
+        ],
+    ];
+    if ($variant !== null) {
+        $response['variant'] = $variant;
+    }
+
+    http_response_code(202);
+    echo json_encode($response);
+    exit;
+}
+
+// --- Funnel Allowlists (server-authoritative) ---
 $allowedCategories = [
     'test_day',
     'smtm',
@@ -88,22 +234,7 @@ $allowedInstructors = ['ian', 'martin', 'both', 'unknown'];
 $allowedMethods     = ['whatsapp', 'tel', 'form'];
 $allowedDurations   = [60, 90, 120, 180];
 
-$allowedPages = [
-    'index.html',
-    'services.html',
-    'resources.html',
-    'test-day.html',
-    'show-me-tell-me.html',
-    'test-readiness.html',
-    'test-routes.html',
-    'instructor-coaching.html',
-    'ian.html',
-    'martin.html',
-    'reviews.html',
-    'contact-us.html',
-];
-
-$category = isset($data['category']) ? strtolower(trim((string) $data['category'])) : '';
+$category = $categoryRaw;
 $event    = isset($data['event']) ? strtolower(trim((string) $data['event'])) : '';
 $page     = isset($data['page']) ? basename(trim((string) $data['page'])) : 'index.html';
 
@@ -200,7 +331,6 @@ $record = [
     'meta'       => $meta,
 ];
 
-// Persist via storage.php (adapt function call if your storage.php uses a different entry point)
 $persisted = false;
 if (function_exists('pds_metrics_append')) {
     $persisted = (bool) pds_metrics_append($record);

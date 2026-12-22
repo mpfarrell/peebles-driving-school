@@ -52,7 +52,7 @@ function loadOffersHelpers({ pathname = '/index.html', sendBeaconImpl = null } =
   };
 }
 
-test('suppresses dismiss after claim, but allows separate whatsapp and phone events', () => {
+test('js/offers.js: suppresses dismiss after claim, but allows separate whatsapp and phone events', () => {
   const { helpers, beacons } = loadOffersHelpers();
   const offerId = 'jan-2027-anniversary-offer';
 
@@ -71,7 +71,7 @@ test('suppresses dismiss after claim, but allows separate whatsapp and phone eve
   ]);
 });
 
-test('records dismiss when offer has not been claimed in session', () => {
+test('js/offers.js: records dismiss when offer has not been claimed in session', () => {
   const { helpers, beacons } = loadOffersHelpers();
   const offerId = 'automatic_block_offer';
 
