@@ -20,25 +20,109 @@
 // ==========================================================================
 
 
-// 1. Confidence measurement & Dynamic CTA
 (function () {
   const THRESHOLD = 0.70;
-  const STORAGE_KEY = 'pds_smtm_confident';
+  const CONFIDENCE_STORAGE_KEY = 'pds_smtm_confidence_v1';
+  const METRICS_SESSION_KEY = 'pds_smtm_session_metrics_v1';
+  const FUNNEL_NAME = 'smtm_funnel';
+  const PAGE_NAME = 'show-me-tell-me.html';
 
-  function getConfidentCount(totalQuestions) {
+  function readJsonStorage(storage, key, fallback) {
     try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      if (!Array.isArray(raw)) return 0;
-      const validIds = new Set(
-        Array.isArray(window.PDS_SMTM_QUESTIONS)
-          ? window.PDS_SMTM_QUESTIONS.map((q) => q.id)
-          : []
-      );
-      const filtered = validIds.size > 0 ? raw.filter((id) => validIds.has(id)) : raw;
-      return Math.min(filtered.length, totalQuestions);
+      const raw = storage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed ?? fallback;
     } catch (e) {
-      return 0;
+      return fallback;
     }
+  }
+
+  function writeJsonStorage(storage, key, value) {
+    try {
+      storage.setItem(key, JSON.stringify(value));
+    } catch (e) {
+      // Ignore storage errors in restricted browsing modes
+    }
+  }
+
+  function getSessionMetricsState() {
+    const state = readJsonStorage(sessionStorage, METRICS_SESSION_KEY, {});
+    return {
+      engaged: Boolean(state.engaged),
+      highWater: Number.isFinite(state.highWater) ? state.highWater : 0,
+      revealedIds: Array.isArray(state.revealedIds) ? state.revealedIds : []
+    };
+  }
+
+  function saveSessionMetricsState(patch) {
+    const next = Object.assign(getSessionMetricsState(), patch);
+    writeJsonStorage(sessionStorage, METRICS_SESSION_KEY, next);
+    return next;
+  }
+
+  function trackMetric(eventName, dimension, extraMeta) {
+    const metrics = window.PDSMetrics;
+    if (!metrics || typeof metrics.track !== 'function') return;
+
+    const meta = Object.assign({
+      origin_funnel: FUNNEL_NAME,
+      origin_page: PAGE_NAME
+    }, extraMeta || {});
+
+    metrics.track({
+      category: FUNNEL_NAME,
+      event: eventName,
+      page: PAGE_NAME,
+      instructor: 'general',
+      dimension: String(dimension || 'general'),
+      meta: meta
+    });
+  }
+
+  function setHandoffContext(originCard, destination) {
+    const metrics = window.PDSMetrics;
+    if (metrics && typeof metrics.setContext === 'function') {
+      metrics.setContext({
+        origin_funnel: FUNNEL_NAME,
+        origin_page: PAGE_NAME,
+        origin_card: originCard,
+        destination: destination
+      });
+    }
+  }
+
+  function getValidQuestionIds() {
+    const questions = Array.isArray(window.PDS_SMTM_QUESTIONS) ? window.PDS_SMTM_QUESTIONS : [];
+    return new Set(questions.map((q) => q.id));
+  }
+
+  function loadConfidentSet() {
+    const raw = readJsonStorage(localStorage, CONFIDENCE_STORAGE_KEY, []);
+    if (!Array.isArray(raw)) return new Set();
+    const validIds = getValidQuestionIds();
+    if (validIds.size === 0) return new Set(raw);
+    return new Set(raw.filter((id) => validIds.has(id)));
+  }
+
+  function saveConfidentSet(set) {
+    const questions = Array.isArray(window.PDS_SMTM_QUESTIONS) ? window.PDS_SMTM_QUESTIONS : [];
+    const total = questions.length;
+    const validIds = getValidQuestionIds();
+    const filtered = Array.from(set).filter((id) => validIds.size === 0 || validIds.has(id));
+    const count = Math.min(filtered.length, total);
+    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+
+    writeJsonStorage(localStorage, CONFIDENCE_STORAGE_KEY, filtered);
+
+    const sessionState = getSessionMetricsState();
+    if (count > sessionState.highWater) {
+      saveSessionMetricsState({ highWater: count });
+    }
+
+    window.dispatchEvent(new CustomEvent('pds:smtm-confidence-changed', {
+      detail: { count, total, pct }
+    }));
   }
 
   function buildCtaConfig(confidentCount, totalQuestions) {
@@ -74,7 +158,7 @@
     if (!mount || !Array.isArray(questions) || questions.length === 0) return;
 
     const total = questions.length;
-    const confidentCount = getConfidentCount(total);
+    const confidentCount = loadConfidentSet().size;
     const cfg = buildCtaConfig(confidentCount, total);
 
     mount.innerHTML = `
@@ -102,22 +186,28 @@
       const link = e.target.closest('#smtmConfidenceCta [data-smtm-cta]');
       if (!link) return;
       const choiceVal = link.getAttribute('data-smtm-cta') || 'general';
-      if (typeof window.PDS_TRACK_METRIC === 'function') {
-        window.PDS_TRACK_METRIC({
-          category: 'smtm_funnel',
-          event: 'cta_click',
-          choice: choiceVal,
-          instructor: 'general',
-          page: 'show-me-tell-me.html',
-          skip_page: true
-        });
-      }
+      setHandoffContext(choiceVal, 'contact-us.html');
+      trackMetric('cta_click', choiceVal, {
+        origin_card: choiceVal,
+        choice: choiceVal,
+        destination: 'contact-us.html'
+      });
     });
 
     window.addEventListener('pds:smtm-confidence-changed', renderSmtmConfidenceCta);
   });
-})();
 
+  window.PDS_SMTM_STORAGE = {
+    CONFIDENCE_STORAGE_KEY,
+    METRICS_SESSION_KEY,
+    loadConfidentSet,
+    saveConfidentSet,
+    getSessionMetricsState,
+    saveSessionMetricsState,
+    trackMetric,
+    setHandoffContext
+  };
+})();
 
 // 2. Question bank rendered into show-me-tell-me.html
 window.PDS_SMTM_QUESTIONS = [
@@ -297,7 +387,8 @@ window.PDS_SMTM_QUESTIONS = [
 
 // 3. Interactive Trainer Controller (Sticky Top Bar + 1x2 Test-Day / 3x7 Full List + layout.js Tips + Telemetry)
 (function () {
-  const STORAGE_KEY = 'pds_smtm_confident';
+  const CONFIDENCE_STORAGE_KEY = 'pds_smtm_confidence_v1';
+  const SESSION_METRICS_KEY = 'pds_smtm_session_metrics_v1';
   const BANK_LABELS = {
     tell: 'Tell Me (14)',
     show: 'Show Me (7)',
@@ -315,10 +406,20 @@ window.PDS_SMTM_QUESTIONS = [
 
   function loadConfidentSet() {
     try {
-      const raw = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+      const raw = JSON.parse(localStorage.getItem(CONFIDENCE_STORAGE_KEY) || '[]');
       return new Set(Array.isArray(raw) ? raw : []);
     } catch (e) {
       return new Set();
+    }
+  }
+
+  function updateSessionHighWater(count) {
+    try {
+      const prev = JSON.parse(sessionStorage.getItem(SESSION_METRICS_KEY) || '{}');
+      const highWater = Math.max(Number(prev.highWater) || 0, count);
+      sessionStorage.setItem(SESSION_METRICS_KEY, JSON.stringify({ ...prev, highWater }));
+    } catch (e) {
+      // Ignore storage errors in restricted browsing modes
     }
   }
 
@@ -326,12 +427,16 @@ window.PDS_SMTM_QUESTIONS = [
     const questions = getQuestions();
     const total = questions.length;
     const validIds = new Set(questions.map((q) => q.id));
-    let count = 0;
-    set.forEach((id) => { if (validIds.has(id)) count++; });
+    const filtered = [];
+    set.forEach((id) => {
+      if (validIds.size === 0 || validIds.has(id)) filtered.push(id);
+    });
+    const count = filtered.length;
     const pct = total > 0 ? Math.round((count / total) * 100) : 0;
 
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(set)));
+      localStorage.setItem(CONFIDENCE_STORAGE_KEY, JSON.stringify(filtered));
+      updateSessionHighWater(count);
     } catch (e) {
       // Ignore storage errors in restricted browsing modes
     }
@@ -340,19 +445,38 @@ window.PDS_SMTM_QUESTIONS = [
     }));
   }
 
-  function emitSmtmEvent(eventName, choiceVal) {
-    if (typeof window.PDS_TRACK_METRIC !== 'function') return;
-    window.PDS_TRACK_METRIC({
-      category: 'smtm_funnel',
-      event: eventName,
-      choice: choiceVal || 'general',
-      instructor: 'general',
-      page: 'show-me-tell-me.html',
-      skip_page: true
-    });
+  function emitSmtmEvent(eventName, choiceVal, extraMeta = {}) {
+    const dimension = choiceVal || 'general';
+    if (typeof window.PDS_TRACK_METRIC === 'function') {
+      window.PDS_TRACK_METRIC({
+        category: 'smtm_funnel',
+        event: eventName,
+        choice: dimension,
+        instructor: 'general',
+        page: 'show-me-tell-me.html',
+        skip_page: true,
+        meta: extraMeta
+      });
+      return;
+    }
+    if (window.PDSMetrics && typeof window.PDSMetrics.track === 'function') {
+      window.PDSMetrics.track({
+        category: 'smtm_funnel',
+        event: eventName,
+        page: 'show-me-tell-me.html',
+        instructor: 'general',
+        dimension,
+        meta: extraMeta
+      });
+    }
   }
 
- function pickRandomPair({ prioritiseUnconfident = false } = {}) {
+  window.PDS_SMTM_STORAGE = {
+    loadConfidentSet,
+    saveConfidentSet
+  };
+
+  function pickRandomPair({ prioritiseUnconfident = false } = {}) {
     const questions = getQuestions();
     const confidentSet = prioritiseUnconfident ? loadConfidentSet() : new Set();
 
@@ -463,7 +587,7 @@ window.PDS_SMTM_QUESTIONS = [
         extraClass: 'smtm-question-tip',
         bodyIdPrefix: 'smtm-tip-body-',
         ariaLabel: `Instructor Tip for ${labelPrefix}`,
-        startOpen: true,
+        startOpen: false,
         managed: managed || undefined
       });
     }
@@ -568,7 +692,7 @@ window.PDS_SMTM_QUESTIONS = [
     if (modeSwitch) {
       modeSwitch.addEventListener('click', () => {
         mode = mode === 'all' ? 'sim' : 'all';
-        emitSmtmEvent('mode_switch', mode === 'all' ? 'full_list' : 'sim');
+        emitSmtmEvent('mode_switch', mode === 'all' ? 'full_list' : 'sim', { mode });
         renderAll();
       });
     }
@@ -578,7 +702,7 @@ window.PDS_SMTM_QUESTIONS = [
       pairBtn.addEventListener('click', () => {
         mode = 'sim';
         pickRandomPair();
-        emitSmtmEvent('simulate_pair', 'random_pair');
+        emitSmtmEvent('simulate_pair', 'random_pair', { mode: 'sim' });
         renderAll();
       });
     }
@@ -594,7 +718,9 @@ window.PDS_SMTM_QUESTIONS = [
 
     document.querySelectorAll('[data-smtm-nav]').forEach((navLink) => {
       navLink.addEventListener('click', () => {
-        emitSmtmEvent(navLink.getAttribute('data-smtm-nav') || 'nav_link', 'callout');
+        emitSmtmEvent(navLink.getAttribute('data-smtm-nav') || 'nav_link', 'callout', {
+          destination: navLink.getAttribute('href') || ''
+        });
       });
     });
 
