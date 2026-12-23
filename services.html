@@ -1,15 +1,18 @@
 <!DOCTYPE html>
 <html lang="en-GB">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Driving Lesson Prices &amp; Services | Peebles &amp; Galashiels</title>
-  <meta name="description" content="Manual driving lessons (£45/hr), electric automatic lessons (£45/hr), DVSA mock tests, refresher sessions, motorway tuition, and Pass Plus in Peebles, Galashiels, and the Scottish Borders.">
+  <meta name="description"
+    content="Manual driving lessons (£45/hr), electric automatic lessons (£45/hr), DVSA mock tests, refresher sessions, motorway tuition, and Pass Plus in Peebles, Galashiels, and the Scottish Borders.">
   <link rel="canonical" href="https://www.peeblesdrivingschool.com/services.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Peebles Driving School">
   <meta property="og:title" content="Driving Lesson Prices &amp; Services | Peebles &amp; Galashiels">
-  <meta property="og:description" content="Manual &amp; electric automatic lessons (£45/hr), mock tests, refresher sessions, and Pass Plus across Peebles and Galashiels.">
+  <meta property="og:description"
+    content="Manual &amp; electric automatic lessons (£45/hr), mock tests, refresher sessions, and Pass Plus across Peebles and Galashiels.">
   <meta property="og:url" content="https://www.peeblesdrivingschool.com/services.html">
   <meta property="og:image" content="https://www.peeblesdrivingschool.com/images/peebles-hero-desktop.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -29,6 +32,7 @@
   }
   </script>
 </head>
+
 <body>
 
   <div id="global-header"></div>
@@ -38,7 +42,8 @@
       <div class="container">
         <span class="eyebrow">Tailored Tuition</span>
         <h1>Our Driving Services</h1>
-        <p id="services-banner-intro">Tailored driving tuition, mock tests, and post-pass courses — view our current services and pricing below.</p>
+        <p id="services-banner-intro">Tailored driving tuition, mock tests, and post-pass courses — view our current
+          services and pricing below.</p>
       </div>
     </section>
 
@@ -46,20 +51,16 @@
       <div class="container">
         <div class="card card-accent-top">
           <div class="review-cta-brand" style="margin-bottom: 0.75rem;">
-            <img src="images/pds-emblem.webp"
-                aria-hidden="true"
-                alt="Peebles Driving School crest"
-                class="review-cta-emblem"
-                width="52"
-                height="52"
-                loading="lazy">
+            <img src="images/pds-emblem.webp" aria-hidden="true" alt="Peebles Driving School crest"
+              class="review-cta-emblem" width="52" height="52" loading="lazy">
 
             <div>
               <span class="eyebrow" style="margin-bottom: 0.35rem;">Not Sure Which to Choose?</span>
               <h2 id="selector-heading" style="margin-bottom: 0;">Manual vs. Electric Automatic Helper</h2>
             </div>
           </div>
-          <p>Tap the option that sounds most like you to see which tuition route fits best &mdash; standard lessons are <strong><span data-price="hourly">priced per hour</span></strong>.</p>
+          <p>Tap the option that sounds most like you to see which tuition route fits best &mdash; standard lessons are
+            <strong><span data-price="hourly">priced per hour</span></strong>.</p>
 
           <div class="selector-options" role="group" aria-label="Choose your driving priority">
             <button type="button" class="selector-choice" data-choice="manual">
@@ -87,7 +88,9 @@
           <article class="card card-accent-top" id="services-fallback-card" role="status" style="grid-column: 1 / -1;">
             <span class="eyebrow">Services &amp; Pricing</span>
             <h2>Unable to Load Current Course Menu</h2>
-            <p>Our live course and pricing directory could not be loaded right now (JavaScript may be disabled or the configuration file failed to load). Please refresh the page or get in touch directly for current availability and hourly rates.</p>
+            <p>Our live course and pricing directory could not be loaded right now (JavaScript may be disabled or the
+              configuration file failed to load). Please refresh the page or get in touch directly for current
+              availability and hourly rates.</p>
             <div class="hero-actions" style="margin-top: 1.25rem;">
               <a href="contact-us.html#enquiry-form" class="btn btn-primary">Contact Us for Current Prices &rarr;</a>
             </div>
@@ -102,152 +105,8 @@
   <script src="js/instructors.js"></script>
   <script src="js/services-config.js"></script>
   <script src="js/layout.js"></script>
+  <script src="js/metrics.js"></script>
+  <script src="js/services.js"></script>
   <script src="js/main.js"></script>
-  <script>
-    (function () {
-      const cfg = window.PDS_SITE_CONFIG || {};
-      const introEl = document.getElementById('services-banner-intro');
-      if (introEl && typeof cfg.servicesIntro === 'string' && cfg.servicesIntro.trim() !== '') {
-        introEl.textContent = cfg.servicesIntro;
-      }
-
-      if (typeof cfg.hourlyRate === 'number' || typeof cfg.hourlyRate === 'string') {
-        document.querySelectorAll('[data-price="hourly"]').forEach(function (el) {
-          el.textContent = '\u00A3' + cfg.hourlyRate + '/hr';
-        });
-      }
-
-      const grid = document.getElementById('services-grid');
-      if (!grid || !Array.isArray(window.PDS_SERVICES) || window.PDS_SERVICES.length === 0) {
-        return; // Keep #services-fallback-card visible if services-config.js fails or has 0 active services
-      }
-
-      grid.innerHTML = '';
-      const schemaItems = [];
-
-      window.PDS_SERVICES.forEach(function (srv, idx) {
-        const article = document.createElement('article');
-        article.className = 'card card-accent-top';
-        if (srv.id) article.id = srv.id;
-
-        const priceUnit = srv.perHour
-          ? ' / hr'
-          : (srv.priceSuffix ? ' ' + srv.priceSuffix : '');
-
-        const params = new URLSearchParams();
-        if (srv.id) params.set('service', srv.id);
-        if (srv.instructorId) params.set('instructor', srv.instructorId);
-        if (srv.whatsappText) params.set('message', srv.whatsappText);
-        params.set('source_page', 'services.html');
-        const ctaHref = 'contact-us.html?' + params.toString() + '#enquiry-form';
-
-        const btnClass = idx < 2 ? 'btn btn-primary' : 'btn btn-secondary';
-
-        article.innerHTML = `
-          <div class="service-card-header">
-            <span class="eyebrow"></span>
-            <span class="price-badge"><span>&pound;${srv.price}</span>${priceUnit}</span>
-          </div>
-          <h2></h2>
-          <p></p>
-          <div class="hero-actions" style="margin-top: 1.25rem;">
-            <a class="${btnClass}"></a>
-          </div>
-        `;
-
-        const pillEl = article.querySelector('.eyebrow');
-        if (srv.pill) {
-          pillEl.textContent = srv.pill;
-        } else {
-          pillEl.remove();
-        }
-
-        article.querySelector('h2').textContent = (idx + 1) + '. ' + (srv.heading || '');
-        article.querySelector('p').textContent = srv.description || '';
-
-        const linkEl = article.querySelector('a');
-        linkEl.href = ctaHref;
-        linkEl.textContent = srv.ctaText || 'Enquire Now \u2192';
-        linkEl.setAttribute('data-service-cta', '1');
-        linkEl.setAttribute('data-service-id', srv.id || 'general');
-        linkEl.setAttribute('data-instructor-id', srv.instructorId || 'general');
-
-        grid.appendChild(article);
-
-        // Build Schema.org Offer node for dynamic JSON-LD injection
-        const offerNode = {
-          '@type': 'Offer',
-          'itemOffered': {
-            '@type': 'Service',
-            'name': srv.heading || '',
-            'description': srv.description || ''
-          },
-          'priceCurrency': 'GBP',
-          'price': String(srv.price ?? ''),
-          'url': window.location.origin + '/services.html#' + encodeURIComponent(srv.id || '')
-        };
-        if (srv.perHour) {
-          offerNode.priceSpecification = {
-            '@type': 'UnitPriceSpecification',
-            'price': String(srv.price ?? ''),
-            'priceCurrency': 'GBP',
-            'unitCode': 'HUR',
-            'unitText': 'hour'
-          };
-        }
-        schemaItems.push(offerNode);
-      });
-
-      // Hydrate JSON-LD OfferCatalog for search engines that execute JS (e.g. Googlebot)
-      const schemaEl = document.getElementById('pds-services-schema');
-      if (schemaEl && schemaItems.length > 0) {
-        try {
-          const schemaObj = JSON.parse(schemaEl.textContent);
-          schemaObj.hasOfferCatalog.itemListElement = schemaItems;
-          schemaEl.textContent = JSON.stringify(schemaObj, null, 2);
-        } catch (e) {
-          // Ignore malformed JSON-LD placeholder
-        }
-      }
-
-      function sendServiceFunnelMetric(payload) {
-        const enriched = Object.assign({
-          target: 'site-metrics.json',
-          category: 'services_funnel',
-          page: 'services.html',
-          source_page: 'services.html',
-          ts: Date.now()
-        }, payload);
-
-        try {
-          const body = JSON.stringify(enriched);
-          if (navigator.sendBeacon) {
-            const blob = new Blob([body], { type: 'application/json' });
-            if (navigator.sendBeacon('api/track.php', blob)) {
-              return;
-            }
-          }
-          fetch('api/track.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: body,
-            keepalive: true
-          }).catch(function () {});
-        } catch (e) {}
-      }
-
-      grid.addEventListener('click', function (e) {
-        const cta = e.target.closest('[data-service-cta]');
-        if (!cta || !grid.contains(cta)) return;
-        sendServiceFunnelMetric({
-          event: 'cta_click',
-          step: 'service_cta',
-          service: cta.getAttribute('data-service-id') || 'general',
-          instructor: cta.getAttribute('data-instructor-id') || 'general',
-          href: cta.getAttribute('href') || ''
-        });
-      });
-    })();
-  </script>
 </body>
 </html>

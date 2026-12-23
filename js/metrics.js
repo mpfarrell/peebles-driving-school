@@ -31,6 +31,12 @@
     } catch (e) {}
   }
 
+  function safeSessionRemove(key) {
+    try {
+      global.sessionStorage.removeItem(key);
+    } catch (e) {}
+  }
+
   function randomId() {
     return 'ctx_' + nowMs().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
   }
@@ -68,6 +74,13 @@
   }
 
   /**
+   * Clear persisted attribution context (useful for resets/tests).
+   */
+  function clearContext() {
+    safeSessionRemove(CTX_KEY);
+  }
+
+  /**
    * Build the normalized payload and send to api/track.php.
    */
   function track(payload) {
@@ -75,10 +88,11 @@
     if (!payload.category || !payload.event) return;
 
     var ctx = getContext();
+    var pathname = (global.location && global.location.pathname) || '';
     var bodyObj = {
       category: String(payload.category),
       event: String(payload.event),
-      page: payload.page || (global.location.pathname.split('/').pop() || 'index.html'),
+      page: payload.page || (pathname.split('/').pop() || 'index.html'),
       ts: nowMs()
     };
 
@@ -86,7 +100,7 @@
     if (payload.method) bodyObj.method = String(payload.method).toLowerCase();
     if (payload.dimension !== undefined && payload.dimension !== null) bodyObj.dimension = String(payload.dimension);
     if (payload.value !== undefined && payload.value !== null) bodyObj.value = payload.value;
-    if (payload.meta && typeof payload.meta === 'object') bodyObj.meta = payload.meta;
+    if (payload.meta && typeof payload.meta === 'object') bodyObj.meta = Object.assign({}, payload.meta);
 
     // Attach attribution context (without overwriting explicit fields)
     if (ctx) {
@@ -118,14 +132,6 @@
   /**
    * Dedicated helper for multi-contact granularity on contact-us.html
    * and direct WA/Tel triggers on instructor/coaching pages.
-   *
-   * Example:
-   *   PDSMetrics.trackContact({
-   *     method: 'whatsapp',       // 'whatsapp' | 'tel' | 'form'
-   *     instructor: 'martin',     // 'ian' | 'martin' | 'both' | 'unknown'
-   *     event: 'contact_attempt', // or 'lead_submitted', 'divert_whatsapp', 'divert_tel'
-   *     dimension: 'contact_form' // optional UI slot / card identifier
-   *   });
    */
   function trackContact(opts) {
     if (!opts || typeof opts !== 'object') return;
@@ -146,13 +152,84 @@
   }
 
   /**
+   * Helper for services.html CTA clicks: sets attribution context and emits
+   * the normalized services_funnel event.
+   */
+  function trackServiceCta(opts) {
+    if (!opts || typeof opts !== 'object') return;
+    var serviceId = String(opts.serviceId || 'general');
+    var instructorId = String(opts.instructorId || 'general').toLowerCase();
+    var href = opts.href || '';
+
+    setContext({
+      origin_funnel: 'services_funnel',
+      origin_page: 'services.html',
+      origin_card: serviceId
+    });
+
+    track({
+      category: 'services_funnel',
+      event: opts.event || 'cta_click',
+      page: 'services.html',
+      instructor: instructorId !== 'general' ? instructorId : undefined,
+      dimension: serviceId,
+      meta: Object.assign({
+        step: 'service_cta',
+        service: serviceId,
+        source_page: 'services.html',
+        href: href
+      }, opts.meta && typeof opts.meta === 'object' ? opts.meta : {})
+    });
+  }
+
+  /**
+   * Helper for resources.html tracked links: sets attribution context when
+   * routing to contact-us.html, and stamps own origin metadata on outbound clicks.
+   */
+  function trackResourceClick(opts) {
+    if (!opts || typeof opts !== 'object') return;
+    var eventName = String(opts.event || 'resource_click');
+    var targetKey = String(opts.target || 'unknown');
+    var href = String(opts.href || '');
+    var isContactHandoff = href.indexOf('contact-us.html') !== -1;
+
+    if (isContactHandoff) {
+      setContext({
+        origin_funnel: 'resources_funnel',
+        origin_page: 'resources.html',
+        origin_card: targetKey
+      });
+    }
+
+    var baseMeta = {
+      source_page: 'resources.html',
+      target: targetKey
+    };
+
+    if (!isContactHandoff) {
+      baseMeta.origin_funnel = 'resources_funnel';
+      baseMeta.origin_page = 'resources.html';
+      baseMeta.origin_card = targetKey;
+    }
+
+    track({
+      category: eventName === 'book_cta_click' ? 'book' : 'resources_funnel',
+      event: eventName,
+      page: 'resources.html',
+      dimension: targetKey,
+      meta: Object.assign(baseMeta, opts.meta && typeof opts.meta === 'object' ? opts.meta : {})
+    });
+  }
+
+  /**
    * Hydrate context from URL query params when landing on contact-us.html
    * (e.g. ?instructor=ian&topic=adi-coaching or ?type=mock&centre=peebles).
    */
   function hydrateFromQuery() {
     var params;
     try {
-      params = new URLSearchParams(global.location.search || '');
+      var search = (global.location && global.location.search) || '';
+      params = new URLSearchParams(search);
     } catch (e) {
       return getContext();
     }
@@ -183,8 +260,11 @@
   global.PDSMetrics = {
     track: track,
     trackContact: trackContact,
+    trackServiceCta: trackServiceCta,
+    trackResourceClick: trackResourceClick,
     setContext: setContext,
     getContext: getContext,
+    clearContext: clearContext,
     hydrateFromQuery: hydrateFromQuery
   };
 })(window);

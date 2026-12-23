@@ -81,11 +81,11 @@ final class TrackValidationTest extends TestCase
             'instructor_page',
             'book',
             'resources_funnel',
+            'services_funnel',
             'mock_funnel',
             'readiness_funnel',
             'test_day_funnel',
             'smtm_funnel',
-            'services_funnel',
             'transmission_selector',
         ];
 
@@ -96,6 +96,8 @@ final class TrackValidationTest extends TestCase
             'online_booking' => ['calendly_invoked', 'calendly_scheduled'],
             'instructor_page' => ['funnel_step', 'contact_whatsapp', 'contact_tel'],
             'book' => ['book_cta_click'],
+            'resources_funnel' => ['resource_click', 'dvsa_outbound_click', 'service_cta_click'],
+            'services_funnel' => ['cta_click'],
         ];
 
         $validate = static function (string $category, string $event) use ($allowedCategories, $allowedEventsByCategory): bool {
@@ -121,6 +123,8 @@ final class TrackValidationTest extends TestCase
         $this->assertTrue($validate('online_booking', 'calendly_invoked'));
         $this->assertTrue($validate('online_booking', 'calendly_scheduled'));
         $this->assertTrue($validate('instructor_page', 'funnel_step'));
+        $this->assertTrue($validate('services_funnel', 'cta_click'));
+        $this->assertTrue($validate('resources_funnel', 'dvsa_outbound_click'));
     }
 
     public function testConcurrentMetricsAppendUnderLockInTempDir(): void

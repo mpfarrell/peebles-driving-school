@@ -22,7 +22,7 @@ jobs:
           node-version: "22"
 
       - name: Run JS offer tracking unit tests
-        run: node --test --test-reporter=spec tests/js/*.test.mjs
+        run: node --test --test-reporter=spec tests/js/offers-tracking.test.mjs
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -36,5 +36,5 @@ jobs:
       - name: Install Composer dev dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      - name: Run PHPUnit metrics harness
+      - name: Run PHPUnit metrics & JS funnel harness
         run: vendor/bin/phpunit --configuration phpunit.xml
