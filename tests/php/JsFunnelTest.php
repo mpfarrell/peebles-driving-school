@@ -17,13 +17,14 @@ final class JsFunnelTest extends TestCase
     public static function funnelScriptProvider(): array
     {
         return [
-            'services'   => ['tests/js/services.test.mjs'],
-            'resources'  => ['tests/js/resources.test.mjs'],
-            'contact-us' => ['tests/js/contact-us.test.mjs'],
-            'ian'        => ['tests/js/ian.test.mjs'],
-            'martin'     => ['tests/js/martin.test.mjs'],
-            'test-routes'=> ['tests/js/test-routes.test.mjs'],
-            'test-day'   => ['tests/js/test-day.test.mjs'],
+            'services'         => ['tests/js/services.test.mjs'],
+            'resources'        => ['tests/js/resources.test.mjs'],
+            'contact-us'       => ['tests/js/contact-us.test.mjs'],
+            'ian'              => ['tests/js/ian.test.mjs'],
+            'martin'           => ['tests/js/martin.test.mjs'],
+            'test-routes'      => ['tests/js/test-routes.test.mjs'],
+            'test-day'         => ['tests/js/test-day.test.mjs'],
+            'test-readiness'   => ['tests/js/test-readiness.test.mjs'],
         ];
     }
 
