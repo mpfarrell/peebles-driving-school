@@ -22,6 +22,7 @@ final class JsFunnelTest extends TestCase
             'contact-us' => ['tests/js/contact-us.test.mjs'],
             'ian'        => ['tests/js/ian.test.mjs'],
             'martin'     => ['tests/js/martin.test.mjs'],
+            'test-routes'=> ['tests/js/test-routes.test.mjs']
         ];
     }
 
