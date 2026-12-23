@@ -4,6 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
+function normalize(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
 function makeElement(tagName, attrs = {}, parent = null) {
   const listeners = new Map();
   const classSet = new Set((attrs.className || '').split(/\s+/).filter(Boolean));
@@ -91,12 +95,17 @@ test('js/ian.js: tracks book CTA, WhatsApp, tel, and contact-us slot attribution
     'data-book-track': 'amazon_uk'
   });
   document.click(bookLink);
-  assert.deepEqual(tracked.at(-1), {
+  assert.deepEqual(normalize(tracked.at(-1)), {
     category: 'book',
     event: 'book_cta_click',
     instructor: 'ian',
     page: 'ian.html',
-    dimension: 'amazon_uk'
+    dimension: 'amazon_uk',
+    meta: {
+      origin_funnel: 'instructor_page',
+      origin_page: 'ian.html',
+      origin_card: 'amazon_uk'
+    }
   });
 
   const waLink = makeElement('a', { href: 'https://wa.me/447957158379' });

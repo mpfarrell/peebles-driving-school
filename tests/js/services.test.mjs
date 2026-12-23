@@ -119,7 +119,7 @@ function createSandbox(search = '') {
     ]
   };
 
-const sandbox = {
+  const sandbox = {
     console,
     document,
     URLSearchParams,
@@ -135,6 +135,197 @@ const sandbox = {
 
   return { sandbox, beacons, grid, introEl, schemaEl };
 }
+
+function loadServicesWithMetrics() {
+  const storage = new Map();
+  const sent = [];
+
+  const sessionStorage = {
+    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: (k) => storage.delete(k)
+  };
+
+  function makeEl(tag, id = '', attrs = {}) {
+    const listeners = new Map();
+    const classSet = new Set((attrs.className || '').split(/\s+/).filter(Boolean));
+    const el = {
+      tagName: tag.toUpperCase(),
+      id,
+      parentElement: null,
+      hidden: Boolean(attrs.hidden),
+      innerHTML: '',
+      textContent: attrs.textContent || '',
+      dataset: Object.assign({}, attrs.dataset || {}),
+      children: [],
+      attributes: Object.assign({}, attrs),
+      classList: {
+        contains: (c) => classSet.has(c),
+        toggle: (c, force) => {
+          if (force === undefined) {
+            if (classSet.has(c)) classSet.delete(c);
+            else classSet.add(c);
+          } else if (force) {
+            classSet.add(c);
+          } else {
+            classSet.delete(c);
+          }
+        }
+      },
+      setAttribute(k, v) { this.attributes[k] = String(v); },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null; },
+      appendChild(child) {
+        child.parentElement = this;
+        this.children.push(child);
+        return child;
+      },
+      querySelector(sel) {
+        if (sel === '.eyebrow') return makeEl('span');
+        if (sel === 'h2') return makeEl('h2');
+        if (sel === 'p') return makeEl('p');
+        if (sel === 'a') return makeEl('a');
+        return null;
+      },
+      querySelectorAll(sel) {
+        if (sel === '.selector-choice[data-choice]') return attrs.choiceButtons || [];
+        return [];
+      },
+      contains(node) { return node === this || this.children.includes(node); },
+      closest(sel) {
+        if (sel === '[data-service-cta]' && attrs.isCta) return this;
+        if (sel === '.selector-choice[data-choice]' && attrs.choice) return this;
+        return null;
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      dispatch(type, target = this) {
+        for (const fn of listeners.get(type) || []) fn({ target });
+      }
+    };
+    return el;
+  }
+
+  const choiceManual = makeEl('button', '', { choice: 'manual', 'data-choice': 'manual' });
+  const choiceAuto = makeEl('button', '', { choice: 'automatic', 'data-choice': 'automatic' });
+  const choiceUnsure = makeEl('button', '', { choice: 'unsure', 'data-choice': 'unsure' });
+  const selectorResult = makeEl('div', 'selector-result', { hidden: true });
+  const selectorSection = makeEl('section', 'transmission-selector', {
+    choiceButtons: [choiceManual, choiceAuto, choiceUnsure]
+  });
+  selectorSection.appendChild(choiceManual);
+  selectorSection.appendChild(choiceAuto);
+  selectorSection.appendChild(choiceUnsure);
+
+  const grid = makeEl('div', 'services-grid');
+  const schemaEl = makeEl('script', 'pds-services-schema', {
+    textContent: JSON.stringify({ '@context': 'https://schema.org', '@type': 'DrivingSchool' })
+  });
+
+  const byId = {
+    'transmission-selector': selectorSection,
+    'selector-result': selectorResult,
+    'services-grid': grid,
+    'pds-services-schema': schemaEl
+  };
+
+  const docListeners = new Map();
+  const document = {
+    readyState: 'complete',
+    createElement: (tag) => makeEl(tag),
+    getElementById: (id) => byId[id] || null,
+    querySelectorAll: () => [],
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    }
+  };
+
+  const windowObj = {
+    location: { origin: 'https://example.test', pathname: '/services.html', search: '' },
+    sessionStorage,
+    navigator: {
+      sendBeacon(_url, blob) {
+        sent.push(JSON.parse(blob.parts[0]));
+        return true;
+      }
+    },
+    fetch() { return Promise.resolve({ ok: true }); },
+    PDS_SITE_CONFIG: { hourlyRate: 45, servicesIntro: 'Intro' },
+    PDS_SERVICES: [
+      { id: 'manual', price: 45, perHour: true, heading: 'Manual', instructorId: 'ian', whatsappText: 'Hi Ian' },
+      { id: 'automatic', price: 45, perHour: true, heading: 'Auto', instructorId: 'martin', whatsappText: 'Hi Martin' },
+      { id: 'mockTest', price: 45, perHour: true, heading: 'Mock', instructorId: '', whatsappText: 'Hi Mock' }
+    ]
+  };
+  windowObj.window = windowObj;
+  windowObj.document = document;
+
+  const sandbox = {
+    console,
+    window: windowObj,
+    document,
+    sessionStorage,
+    navigator: windowObj.navigator,
+    fetch: windowObj.fetch,
+    URLSearchParams,
+    Blob: class Blob { constructor(parts, opts) { this.parts = parts; this.opts = opts; } },
+    JSON,
+    Math,
+    Date
+  };
+
+  const metricsCode = fs.readFileSync(path.resolve('js/metrics.js'), 'utf8');
+  const servicesCode = fs.readFileSync(path.resolve('js/services.js'), 'utf8');
+  vm.runInNewContext(metricsCode, sandbox, { filename: 'js/metrics.js' });
+  vm.runInNewContext(servicesCode, sandbox, { filename: 'js/services.js' });
+
+  return { windowObj, makeEl, selectorSection, choiceAuto, choiceUnsure, grid, sent };
+}
+
+test('services.js: selector stores transmission & 1..N enquiries keep context_id and origin_card', () => {
+  const { windowObj, makeEl, selectorSection, choiceAuto, choiceUnsure, grid, sent } = loadServicesWithMetrics();
+
+  selectorSection.dispatch('click', choiceAuto);
+  assert.equal(windowObj.PDSMetrics.getContext().transmission, 'automatic');
+  assert.equal(sent.at(-1).event, 'transmission_select');
+
+  selectorSection.dispatch('click', choiceUnsure);
+  assert.equal(windowObj.PDSMetrics.getContext().transmission, 'switch');
+
+  const cta = makeEl('a', '', {
+    isCta: true,
+    'data-service-cta': '1',
+    'data-service-id': 'mockTest',
+    'data-instructor-id': 'general',
+    href: 'contact-us.html?service=mockTest#enquiry-form'
+  });
+  grid.appendChild(cta);
+  grid.dispatch('click', cta);
+
+  const ctaPayload = sent.at(-1);
+  const sessionCtxId = ctaPayload.context_id;
+  assert.ok(sessionCtxId);
+  assert.equal(ctaPayload.meta.origin_card, 'mockTest');
+
+  // Simulate 3 downstream enquiries (Ian WhatsApp, Martin tel, Form lead)
+  windowObj.PDSMetrics.trackContact({ method: 'whatsapp', instructor: 'ian', event: 'divert_whatsapp' });
+  windowObj.PDSMetrics.trackContact({ method: 'tel', instructor: 'martin', event: 'divert_tel' });
+  windowObj.PDSMetrics.trackContact({ method: 'form', instructor: 'ian', event: 'lead_submitted' });
+
+  const enquiries = sent.slice(-3);
+  assert.equal(enquiries.length, 3);
+  for (const ev of enquiries) {
+    assert.equal(ev.context_id, sessionCtxId);
+    assert.equal(ev.meta.origin_funnel, 'services_funnel');
+    assert.equal(ev.meta.origin_card, 'mockTest');
+  }
+  assert.deepEqual(
+    enquiries.map((e) => `${e.event}:${e.instructor}`),
+    ['divert_whatsapp:ian', 'divert_tel:martin', 'lead_submitted:ian']
+  );
+});
 
 test('js/services.js: preserves api/track.php, context_id, hydrateFromQuery, trackContact, and adds service/resource helpers', () => {
   const { sandbox, beacons } = createSandbox('?source=adi_portal&centre=galashiels&instructor=ian');

@@ -1,10 +1,108 @@
 // ==========================================================================
-// js/services.js — Services page hydration, JSON-LD schema & PDSMetrics
+// js/services.js — Services page hydration, selector, JSON-LD & PDSMetrics
 // Consumes auto-generated window.PDS_SITE_CONFIG & window.PDS_SERVICES from
 // js/services-config.js (published from admin/data/config/services-config.json).
 // ==========================================================================
 (function () {
   'use strict';
+
+  var SELECTOR_COPY = {
+    manual: {
+      transmission: 'manual',
+      title: 'Manual Gearbox Route',
+      body: 'Best if you want full licence flexibility for manual and automatic cars. Enquire with Ian for manual tuition in Peebles and Galashiels.',
+      href: 'contact-us.html?instructor=ian&transmission=manual&source_page=services.html#enquiry-form',
+      cta: 'Enquire About Manual Lessons →'
+    },
+    automatic: {
+      transmission: 'automatic',
+      title: 'Electric Automatic Route',
+      body: 'Ideal for a calmer pace, hill starts, or EV tuition without clutch control. Enquire with Martin for automatic lessons.',
+      href: 'contact-us.html?instructor=martin&transmission=automatic&source_page=services.html#enquiry-form',
+      cta: 'Enquire About Automatic Lessons →'
+    },
+    unsure: {
+      transmission: 'switch',
+      title: 'Switching From Manual to Automatic',
+      body: 'Great if you want to rebuild confidence without stalling or gear changes. We can match you with the right instructor.',
+      href: 'contact-us.html?transmission=switch&source_page=services.html#enquiry-form',
+      cta: 'Discuss Switching Options →'
+    }
+  };
+
+  function bindTransmissionSelector(hourlyRate) {
+    var selectorSection = document.getElementById('transmission-selector');
+    if (!selectorSection) return;
+
+    var resultEl = document.getElementById('selector-result');
+    var buttons = selectorSection.querySelectorAll('.selector-choice[data-choice]');
+    if (!buttons || buttons.length === 0) return;
+
+    if (selectorSection.dataset && selectorSection.dataset.pdsSelectorBound === '1') {
+      return;
+    }
+    if (selectorSection.dataset) {
+      selectorSection.dataset.pdsSelectorBound = '1';
+    }
+
+    selectorSection.addEventListener('click', function (e) {
+      var target = e && e.target;
+      var btn = target && typeof target.closest === 'function'
+        ? target.closest('.selector-choice[data-choice]')
+        : null;
+      if (!btn || (typeof selectorSection.contains === 'function' && !selectorSection.contains(btn))) {
+        return;
+      }
+
+      var choice = String(btn.getAttribute('data-choice') || '').toLowerCase();
+      var spec = SELECTOR_COPY[choice];
+      if (!spec) return;
+
+      buttons.forEach(function (b) {
+        var active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+
+      if (resultEl) {
+        var rateNote = (hourlyRate !== undefined && hourlyRate !== null && hourlyRate !== '')
+          ? ' Standard rate: £' + hourlyRate + '/hr.'
+          : '';
+        resultEl.hidden = false;
+        resultEl.innerHTML =
+          '<strong>' + spec.title + '</strong>' +
+          '<p>' + spec.body + rateNote + '</p>' +
+          '<a class="btn btn-secondary" href="' + spec.href + '">' + spec.cta + '</a>';
+      }
+
+      var metrics = window.PDSMetrics;
+      if (!metrics) return;
+
+      if (typeof metrics.setContext === 'function') {
+        metrics.setContext({
+          origin_funnel: 'services_funnel',
+          origin_page: 'services.html',
+          origin_card: 'selector_' + spec.transmission,
+          transmission: spec.transmission
+        });
+      }
+
+      if (typeof metrics.track === 'function') {
+        metrics.track({
+          category: 'services_funnel',
+          event: 'transmission_select',
+          page: 'services.html',
+          dimension: spec.transmission,
+          meta: {
+            step: 'transmission_selector',
+            choice: choice,
+            transmission: spec.transmission,
+            source_page: 'services.html'
+          }
+        });
+      }
+    });
+  }
 
   function hydrateServicesPage() {
     var cfg = window.PDS_SITE_CONFIG || {};
@@ -18,6 +116,8 @@
         el.textContent = '\u00A3' + cfg.hourlyRate + '/hr';
       });
     }
+
+    bindTransmissionSelector(cfg.hourlyRate);
 
     var grid = document.getElementById('services-grid');
     if (!grid || !Array.isArray(window.PDS_SERVICES) || window.PDS_SERVICES.length === 0) {

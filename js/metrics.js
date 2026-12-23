@@ -192,6 +192,7 @@
     var targetKey = String(opts.target || 'unknown');
     var href = String(opts.href || '');
     var isContactHandoff = href.indexOf('contact-us.html') !== -1;
+    var customMeta = (opts.meta && typeof opts.meta === 'object') ? opts.meta : {};
 
     if (isContactHandoff) {
       setContext({
@@ -207,9 +208,9 @@
     };
 
     if (!isContactHandoff) {
-      baseMeta.origin_funnel = 'resources_funnel';
-      baseMeta.origin_page = 'resources.html';
-      baseMeta.origin_card = targetKey;
+      if (!customMeta.origin_funnel) baseMeta.origin_funnel = 'resources_funnel';
+      if (!customMeta.origin_page) baseMeta.origin_page = 'resources.html';
+      if (!customMeta.origin_card) baseMeta.origin_card = targetKey;
     }
 
     track({
@@ -217,7 +218,7 @@
       event: eventName,
       page: 'resources.html',
       dimension: targetKey,
-      meta: Object.assign(baseMeta, opts.meta && typeof opts.meta === 'object' ? opts.meta : {})
+      meta: Object.assign(baseMeta, customMeta)
     });
   }
 
