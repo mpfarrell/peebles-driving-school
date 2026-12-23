@@ -77,7 +77,7 @@
           "Manual Driving Lessons",
           "Driving Instructor Coaching",
           "ADI Part 3 & Standards Check Coaching",
-          "PDI Coaching & Preparation"
+          "PDI Coaching & Preparation",
           "Pass Plus Courses"
         ],
         "url": "https://www.peeblesdrivingschool.com/ian.html"
@@ -234,20 +234,9 @@
   <script src="js/offers.js"></script>
   <script src="js/instructors.js"></script>
   <script src="js/services-config.js"></script>
-  <script src="js/layout.js"></script> 
+  <script src="js/layout.js"></script>
+  <script src="js/metrics.js"></script>
+  <script src="js/index.js"></script>
   <script src="js/main.js"></script>
-  <script>
-    (function () {
-      const container = document.getElementById('home-coverage-areas');
-      if (!container || !Array.isArray(window.PDS_AREAS) || window.PDS_AREAS.length === 0) return;
-      container.innerHTML = '';
-      window.PDS_AREAS.forEach(function (area) {
-        const span = document.createElement('span');
-        span.className = 'area-tag';
-        span.textContent = area;
-        container.appendChild(span);
-      });
-    })();
-  </script>
 </body>
 </html>

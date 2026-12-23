@@ -25,6 +25,9 @@ final class JsFunnelTest extends TestCase
             'test-routes'      => ['tests/js/test-routes.test.mjs'],
             'test-day'         => ['tests/js/test-day.test.mjs'],
             'test-readiness'   => ['tests/js/test-readiness.test.mjs'],
+            'show-me-tell-me'  => ['tests/js/show-me-tell-me.test.mjs'],
+            'index'            => ['tests/js/index.test.mjs'],
+            'reviews'          => ['tests/js/reviews.test.mjs'],
         ];
     }
 
