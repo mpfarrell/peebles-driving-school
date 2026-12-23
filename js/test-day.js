@@ -1,241 +1,354 @@
 (function (window) {
   'use strict';
 
-  const TIPS_OVERRIDES_KEY = 'pds_tips_config_overrides_v1';
-  const CHECKLIST_OVERRIDES_KEY = 'pds_checklist_config_overrides_v1';
-  const VOTES_KEY = 'pds_tip_votes_v1';
+  // ====================================================================
+  // 1. Dynamic Sticky Header & Stepper Offset Synchronisation
+  // ====================================================================
+  const stepperBar = document.querySelector('.tdg-stepper-bar');
 
-  /**
-   * Tip definitions keyed by "<stage>.<tip>" (e.g., "1.1", "4.2").
-   * Multiple tips can have `active: true` for the same stage.
-   */
+  function syncStickyOffsets() {
+    const header = document.querySelector('.site-header');
+    const headerHeight = header ? Math.round(header.getBoundingClientRect().height) : 77;
+    const stepperHeight = stepperBar ? Math.round(stepperBar.getBoundingClientRect().height) : 58;
+
+    document.documentElement.style.setProperty('--pds-header-height', headerHeight + 'px');
+    document.documentElement.style.setProperty('--pds-stepper-height', stepperHeight + 'px');
+    return headerHeight + stepperHeight + 32;
+  }
+
+  syncStickyOffsets();
+  window.addEventListener('resize', syncStickyOffsets);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(syncStickyOffsets);
+  }
+
+  // ====================================================================
+  // 2. Stage-Specific Instructor Tips (Unified via PDS_TIP_HELPERS)
+  // ====================================================================
+  const TIPS_STORAGE_KEY = 'pds_instructor_tips_v1';
+  const tipHelpers = window.PDS_TIP_HELPERS || null;
+  const stagesContainer = document.getElementById('stages-container');
+
   const DEFAULT_TIPS = [
-    {
-      id: '1.1',
-      stage: 1,
-      pages: ['test-day.html'],
-      active: true,
-      title: 'Pack Licence & Glasses the Night Before',
-      body: 'Put your UK provisional photocard driving licence and glasses or contact lenses by your keys the night before so morning nerves never trigger a last-minute search.'
-    },
-    {
-      id: '1.2',
-      stage: 1,
-      pages: ['test-day.html'],
-      active: true,
-      title: 'Set Mirrors Before Leaving the Warm-Up Area',
-      body: 'Check that your door mirrors show the rear door handles and kerb or bay lines cleanly before driving toward the test centre.'
-    },
-    {
-      id: '3.1',
-      stage: 3,
-      pages: ['test-day.html', 'show-me-tell-me.html'],
-      active: true,
-      title: 'Keep Bonnet & Control Checks Calm and Clear',
-      body: 'Speak steadily when explaining a "Tell Me" check and wait for a safe, straight stretch before operating a "Show Me" control on the move.'
-    },
-    {
-      id: '4.1',
-      stage: 4,
-      pages: ['test-day.html'],
-      active: true,
-      title: 'Don’t Let a Minor Mistake Snowball on Test Day',
-      body: 'If you stall, miss a sat-nav turn, or take a wrong exit on a roundabout, keep driving safely and legally. Going the wrong way safely is not a fault—examiners simply re-route you.'
-    },
-    {
-      id: '4.2',
-      stage: 4,
-      pages: ['test-day.html'],
-      active: true,
-      title: 'Complete Full Blind-Spot Checks After Stopping',
-      body: 'Whether pulling away after a manoeuvre or moving off after an emergency stop, check all around including your blind spots before easing out.'
-    },
-    {
-      id: '5.1',
-      stage: 5,
-      pages: ['test-day.html'],
-      active: true,
-      title: 'Treat Sat-Nav Glances Like Mirror Checks',
-      body: 'Take quick, purposeful glances at the sat nav and prioritize road signs, markings, and hazards ahead. If you take the wrong lane, commit safely and let the route update.'
-    },
-    {
-      id: '6.1',
-      stage: 6,
-      pages: ['test-day.html'],
-      active: true,
-      title: 'Use the Debrief to Shape Your Next Step',
-      body: 'Whether you pass or need a targeted follow-up session, use the examiner’s feedback together with your instructor to note clear takeaways right away.'
-    }
+    { id: '1.1', stage: 1, minor: 1, active: true, title: 'Warm-Up Perspective', body: 'Don\u2019t treat the warm-up hour like a mini-test. If you make a silly mistake on the drive to the test centre, let it go\u2014better to get it out of your system before the examiner gets in!' },
+    { id: '1.2', stage: 1, minor: 2, active: true, title: 'Mirror Check Habit', body: 'Set your mirrors in the exact seat position you will drive in, not slouched or stretched\u2014small posture shifts change blind spots.' },
+    { id: '2.1', stage: 2, minor: 1, active: true, title: 'Calm Arrival', body: 'Remember that the examiner isn\u2019t trying to catch you out\u2014they\u2019re simply assessing whether you can drive safely and independently. Take a slow breath when they call your name.' },
+    { id: '3.1', stage: 3, minor: 1, active: true, title: 'Keep Moving Forward', body: 'If you\u2019re unsure of the exact wording on the \u2018Tell Me\u2019 question, don\u2019t panic\u2014it\u2019s only a single driving fault (minor), not a test fail. Keep your head up and move straight on to getting settled in the seat.' },
+    { id: '4.1', stage: 4, minor: 1, active: true, title: 'Observation Over Speed', body: 'During any manoeuvre, observation beats speed every single time. If a pedestrian walks behind you or a car approaches, pause, let them clear, and take a fresh look around before continuing.' },
+    { id: '5.1', stage: 5, minor: 1, active: true, title: 'Eyes Up on Sat Nav', body: 'Don\u2019t glue your eyes to the sat nav screen. Glance at it the same way you check your speedometer\u2014quick look, then eyes back up scanning far down the road for hazards and road markings.' },
+    { id: '6.1', stage: 6, minor: 1, active: true, title: 'Value the Debrief', body: 'Whether it\u2019s a pass or a \u2018not quite yet\u2019, listen carefully to the debrief\u2014it\u2019s gold dust for either your first few weeks driving solo or for nailing your next test.' }
   ];
 
-  /**
-   * Configurable Test Day Readiness checklist items.
-   * Set `active: false` to hide an item; total count adjusts dynamically.
-   */
-  const DEFAULT_CHECKLIST_ITEMS = [
-    {
-      id: 'licence',
-      label: 'UK provisional photocard driving licence packed',
-      active: true
-    },
-    {
-      id: 'glasses',
-      label: 'Glasses or contact lenses ready (if needed for 20m plate check)',
-      active: true
-    },
-    {
-      id: 'footwear',
-      label: 'Flat-soled, comfortable driving shoes chosen',
-      active: true
-    },
-    {
-      id: 'breakfast',
-      label: 'Steady breakfast & water planned (avoid excess caffeine)',
-      active: true
-    },
-    {
-      id: 'mirrors',
-      label: 'Warm-up mirror check (door handles & kerb/bay lines clear)',
-      active: true
-    },
-    {
-      id: 'arrival',
-      label: 'Arrive no more than 10 mins early & visit facilities',
-      active: true
-    },
-    {
-      id: 'smtm',
-      label: 'Practised “Show Me, Tell Me” & bonnet safety checks',
-      active: true
-    },
-    {
-      id: 'mocktest',
-      label: 'Completed a full-route Mock Test on Peebles/Galashiels roads',
-      active: true
-    }
-  ];
-
-  function getCurrentPageName() {
-    const path = (window.location.pathname || '').split('/').pop();
-    return path || 'index.html';
-  }
-
-  function loadJsonStorage(key) {
+  function getTips() {
+    let baseTips = DEFAULT_TIPS.slice();
     try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : {};
-    } catch (err) {
-      return {};
+      const raw = localStorage.getItem(TIPS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) {
+          baseTips = parsed.filter(function (t) {
+            return t && t.title !== 'Build Calm, Independent Driving Habits Before Test Day';
+          });
+        }
+      }
+    } catch (e) { }
+
+    if (!tipHelpers || !tipHelpers.getManagedTip) return baseTips;
+
+    return baseTips.map(function (t) {
+      const managed = tipHelpers.getManagedTip(String(t.id));
+      if (!managed) return t;
+      return Object.assign({}, t, {
+        title: managed.title || t.title,
+        body: managed.body || t.body,
+        ab_enabled: Boolean(managed.ab_enabled),
+        title_b: managed.title_b || '',
+        body_b: managed.body_b || '',
+        active: managed.active !== false
+      });
+    });
+  }
+
+  function renderStageTips() {
+    if (!tipHelpers || !tipHelpers.renderTipCardHtml) return;
+
+    const openIds = new Set();
+    if (stagesContainer) {
+      stagesContainer.querySelectorAll('.instructor-tip-wrap[data-tip-id]').forEach(function (wrap) {
+        const panel = wrap.querySelector('.instructor-tip-panel');
+        if (panel && !panel.hidden) {
+          openIds.add(wrap.getAttribute('data-tip-id'));
+        }
+      });
+    }
+
+    const allTips = getTips();
+
+    document.querySelectorAll('.tdg-stage-tips').forEach(function (slot) {
+      const stageNum = parseInt(slot.getAttribute('data-stage-tips'), 10);
+      const stageTips = allTips
+        .filter(function (t) { return t && t.active !== false && parseInt(t.stage, 10) === stageNum; })
+        .sort(function (a, b) { return (a.minor || 0) - (b.minor || 0); });
+
+      if (!stageTips.length) {
+        slot.innerHTML = '';
+        return;
+      }
+
+      slot.innerHTML = stageTips.map(function (tip, idx) {
+        const tipKey = String(tip.id || ('tdg-s' + stageNum + '-' + (idx + 1)));
+        return tipHelpers.renderTipCardHtml({
+          id: tipKey,
+          heading: tip.title || ('Stage ' + stageNum + ' Tip'),
+          body: tip.body,
+          page: 'test-day.html',
+          scope: 'test_day',
+          extraClass: 'tdg-stage-tip-card',
+          bodyIdPrefix: 'tdg-tip-body-',
+          ariaLabel: 'Instructor Tip for Stage ' + stageNum,
+          startOpen: openIds.has(tipKey),
+          managed: tip
+        });
+      }).join('');
+    });
+  }
+
+  if (tipHelpers && tipHelpers.bindTipContainer && stagesContainer) {
+    tipHelpers.bindTipContainer(stagesContainer);
+  }
+  window.addEventListener('pds:managed-tips-updated', renderStageTips);
+
+  // ====================================================================
+  // 3. Stage Stepper & View Mode Controller
+  // ====================================================================
+  let currentStage = 1;
+  let viewMode = 'step';
+  const totalStages = 6;
+
+  const stageCards = document.querySelectorAll('.tdg-stage-card');
+  const stepPills = document.querySelectorAll('.tdg-step-pill');
+  const btnModeStep = document.getElementById('btn-mode-step');
+  const btnModeAll = document.getElementById('btn-mode-all');
+  const btnPrevStage = document.getElementById('btn-prev-stage');
+  const btnNextStage = document.getElementById('btn-next-stage');
+  const stepNavControls = document.getElementById('step-nav-controls');
+  const stepIndicatorText = document.getElementById('step-indicator-text');
+
+  function dispatchStageStateChanged(method) {
+    window.dispatchEvent(new CustomEvent('pds:test-day-stage-changed', {
+      detail: {
+        stage: currentStage,
+        mode: viewMode,
+        method: method || null
+      }
+    }));
+  }
+
+  function renderStages(shouldScroll) {
+    stepPills.forEach(function (pill) {
+      const stepNum = parseInt(pill.getAttribute('data-step'), 10);
+      const isActive = viewMode === 'step' && stepNum === currentStage;
+      pill.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      pill.classList.toggle('is-active', isActive);
+    });
+
+    stageCards.forEach(function (card) {
+      const stageNum = parseInt(card.getAttribute('data-stage'), 10);
+      card.classList.toggle('is-hidden', !(viewMode === 'all' || stageNum === currentStage));
+    });
+
+    if (viewMode === 'step') {
+      if (btnModeStep) {
+        btnModeStep.className = 'btn btn-sm btn-sage';
+        btnModeStep.setAttribute('aria-pressed', 'true');
+      }
+      if (btnModeAll) {
+        btnModeAll.className = 'btn btn-sm btn-secondary';
+        btnModeAll.setAttribute('aria-pressed', 'false');
+      }
+      if (stepNavControls) {
+        stepNavControls.classList.remove('is-hidden');
+      }
+    } else {
+      if (btnModeAll) {
+        btnModeAll.className = 'btn btn-sm btn-sage';
+        btnModeAll.setAttribute('aria-pressed', 'true');
+      }
+      if (btnModeStep) {
+        btnModeStep.className = 'btn btn-sm btn-secondary';
+        btnModeStep.setAttribute('aria-pressed', 'false');
+      }
+      if (stepNavControls) {
+        stepNavControls.classList.add('is-hidden');
+      }
+    }
+
+    if (btnPrevStage) {
+      btnPrevStage.disabled = currentStage <= 1;
+    }
+    if (stepIndicatorText) {
+      stepIndicatorText.textContent = 'Stage ' + currentStage + ' of ' + totalStages;
+    }
+
+    if (shouldScroll) {
+      const targetEl = document.getElementById('stage-' + currentStage);
+      if (targetEl) {
+        const y = targetEl.getBoundingClientRect().top + window.pageYOffset - syncStickyOffsets();
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      }
     }
   }
 
-  function saveJsonStorage(key, obj) {
+  function goToStage(stageNum, shouldScroll, method) {
+    currentStage = Math.max(1, Math.min(totalStages, stageNum));
+    if (viewMode !== 'step') {
+      viewMode = 'step';
+    }
+    renderStages(shouldScroll);
+
+    if (method) {
+      dispatchStageStateChanged(method);
+    }
+
+    const activePill = document.querySelector('.tdg-step-pill[data-step="' + currentStage + '"]');
+    if (activePill && activePill.scrollIntoView) {
+      activePill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }
+
+  stepPills.forEach(function (pill) {
+    pill.addEventListener('click', function () {
+      goToStage(parseInt(this.getAttribute('data-step'), 10), true, 'stepper');
+    });
+  });
+
+  if (btnModeStep) {
+    btnModeStep.addEventListener('click', function () {
+      if (viewMode === 'step') return;
+      viewMode = 'step';
+      renderStages(false);
+      dispatchStageStateChanged('mode_step');
+    });
+  }
+
+  if (btnModeAll) {
+    btnModeAll.addEventListener('click', function () {
+      if (viewMode === 'all') return;
+      viewMode = 'all';
+      renderStages(false);
+      dispatchStageStateChanged('mode_all');
+    });
+  }
+
+  if (btnPrevStage) {
+    btnPrevStage.addEventListener('click', function () {
+      if (currentStage > 1) {
+        goToStage(currentStage - 1, true, 'prev');
+      }
+    });
+  }
+
+  if (btnNextStage) {
+    btnNextStage.addEventListener('click', function () {
+      if (currentStage < totalStages) {
+        goToStage(currentStage + 1, true, 'next');
+      } else {
+        dispatchStageStateChanged('next_finish');
+        const pitchSection = document.getElementById('mock-test-pitch');
+        if (pitchSection) {
+          pitchSection.scrollIntoView({ behavior: 'smooth' });
+        }
+      }
+    });
+  }
+
+  // ====================================================================
+  // 4. Test Day Readiness Checklist (localStorage Persisted)
+  // ====================================================================
+  const CHECKLIST_KEY = 'pds_test_day_checklist_v1';
+  const checkboxes = document.querySelectorAll('.tdg-check-input');
+  const checklistBadge = document.getElementById('checklist-badge');
+  const checklistProgressBar = document.getElementById('checklist-progress-bar');
+  const checklistCompleteMsg = document.getElementById('checklist-complete-msg');
+  const btnResetChecklist = document.getElementById('btn-reset-checklist');
+  const progressTrack = document.querySelector('.tdg-progress-track');
+
+  function loadChecklist() {
     try {
-      localStorage.setItem(key, JSON.stringify(obj || {}));
-    } catch (err) {}
+      const saved = JSON.parse(localStorage.getItem(CHECKLIST_KEY) || '{}');
+      checkboxes.forEach(function (box) {
+        const key = box.getAttribute('data-item');
+        if (key && saved[key]) {
+          box.checked = true;
+        }
+      });
+    } catch (e) { }
+    updateChecklist();
   }
 
-  function loadOverrides() {
-    return loadJsonStorage(TIPS_OVERRIDES_KEY);
-  }
-
-  function saveOverrides(overridesMap) {
-    saveJsonStorage(TIPS_OVERRIDES_KEY, overridesMap);
-  }
-
-  function resetOverrides() {
+  function saveChecklist() {
     try {
-      localStorage.removeItem(TIPS_OVERRIDES_KEY);
-    } catch (err) {}
+      const state = {};
+      checkboxes.forEach(function (box) {
+        const key = box.getAttribute('data-item');
+        if (key) {
+          state[key] = box.checked;
+        }
+      });
+      localStorage.setItem(CHECKLIST_KEY, JSON.stringify(state));
+    } catch (e) { }
   }
 
-  function getAllTips() {
-    const overrides = loadOverrides();
-    return DEFAULT_TIPS.map(function (tip) {
-      return Object.assign({}, tip, overrides[tip.id] || {}, { id: tip.id });
+  function updateChecklist() {
+    const total = checkboxes.length;
+    let checked = 0;
+
+    checkboxes.forEach(function (box) {
+      const label = box.closest('.tdg-check-label');
+      if (box.checked) {
+        checked++;
+        if (label) label.classList.add('is-checked');
+      } else {
+        if (label) label.classList.remove('is-checked');
+      }
     });
-  }
 
-  function getActiveTips(options) {
-    const opts = options || {};
-    const pageName = opts.page || getCurrentPageName();
-    const stageFilter = opts.stage != null ? Number(opts.stage) : null;
+    const pct = total > 0 ? Math.round((checked / total) * 100) : 0;
+    const isComplete = total > 0 && checked === total;
 
-    return getAllTips().filter(function (tip) {
-      if (!tip.active) return false;
-      const pageMatch = !Array.isArray(tip.pages) || tip.pages.length === 0 || tip.pages.indexOf(pageName) !== -1;
-      if (!pageMatch) return false;
-      if (stageFilter !== null && Number(tip.stage) !== stageFilter) return false;
-      return true;
-    });
-  }
-
-  function loadChecklistOverrides() {
-    return loadJsonStorage(CHECKLIST_OVERRIDES_KEY);
-  }
-
-  function saveChecklistOverrides(overridesMap) {
-    saveJsonStorage(CHECKLIST_OVERRIDES_KEY, overridesMap);
-  }
-
-  function getAllChecklistItems() {
-    const overrides = loadChecklistOverrides();
-    return DEFAULT_CHECKLIST_ITEMS.map(function (item) {
-      return Object.assign({}, item, overrides[item.id] || {}, { id: item.id });
-    });
-  }
-
-  function getActiveChecklistItems() {
-    return getAllChecklistItems().filter(function (item) {
-      return item.active !== false;
-    });
-  }
-
-  function loadVotes() {
-    return loadJsonStorage(VOTES_KEY);
-  }
-
-  function saveVotes(votesMap) {
-    saveJsonStorage(VOTES_KEY, votesMap);
-  }
-
-  function recordTipVote(tipId, voteType) {
-    const votes = loadVotes();
-    const current = votes[tipId] || { good: 0, bad: 0, lastVote: null };
-
-    if (current.lastVote === voteType) {
-      return current;
+    if (progressTrack) {
+      progressTrack.setAttribute('aria-valuenow', String(pct));
     }
-
-    if (current.lastVote === 'good' && current.good > 0) current.good -= 1;
-    if (current.lastVote === 'bad' && current.bad > 0) current.bad -= 1;
-
-    if (voteType === 'good') {
-      current.good += 1;
-      current.lastVote = 'good';
-    } else if (voteType === 'bad') {
-      current.bad += 1;
-      current.lastVote = 'bad';
+    if (checklistBadge) {
+      checklistBadge.textContent = checked + ' / ' + total + ' Ready';
     }
-
-    votes[tipId] = current;
-    saveVotes(votes);
-    return current;
+    if (checklistProgressBar) {
+      checklistProgressBar.style.width = pct + '%';
+    }
+    if (checklistCompleteMsg) {
+      checklistCompleteMsg.hidden = !isComplete;
+    }
   }
 
-  window.TestDayTips = {
-    DEFAULT_TIPS: DEFAULT_TIPS,
-    DEFAULT_CHECKLIST_ITEMS: DEFAULT_CHECKLIST_ITEMS,
-    getAllTips: getAllTips,
-    getActiveTips: getActiveTips,
-    loadOverrides: loadOverrides,
-    saveOverrides: saveOverrides,
-    resetOverrides: resetOverrides,
-    getAllChecklistItems: getAllChecklistItems,
-    getActiveChecklistItems: getActiveChecklistItems,
-    loadChecklistOverrides: loadChecklistOverrides,
-    saveChecklistOverrides: saveChecklistOverrides,
-    loadVotes: loadVotes,
-    recordTipVote: recordTipVote
-  };
+  checkboxes.forEach(function (box) {
+    box.addEventListener('change', function () {
+      saveChecklist();
+      updateChecklist();
+    });
+  });
+
+  if (btnResetChecklist) {
+    btnResetChecklist.addEventListener('click', function () {
+      checkboxes.forEach(function (box) {
+        box.checked = false;
+      });
+      saveChecklist();
+      updateChecklist();
+    });
+  }
+
+  // Initial render
+  renderStageTips();
+  loadChecklist();
+  renderStages(false);
 })(window);

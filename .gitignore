@@ -8,6 +8,7 @@ data/themes-manifest.json
 
 # Private live metrics, backups & lock files (keep admin/data/.htaccess & admin/data/config/*.json tracked)
 admin/data/metrics/*.json
+admin/data/metrics/
 admin/data/backups/*
 admin/data/.*.lock
 
@@ -26,3 +27,7 @@ router.php
 # RBAC/Auth credential hashing files
 admin/data/config/rbac-users.json
 admin/data/config/password-reset-tokens.json
+
+# PHP Unit Test Harness
+vendor/*
+.phpunit.result.cache

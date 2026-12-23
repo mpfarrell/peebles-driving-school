@@ -135,6 +135,19 @@
   if (promoTarget && offerHelpers) {
     const isCompact = promoTarget.getAttribute('data-promo-variant') === 'compact';
 
+    function setOfferActionsLocked(actionGroup, locked) {
+      if (!actionGroup) return;
+      actionGroup.classList.toggle('is-locked', locked);
+      actionGroup.querySelectorAll('[data-offer-claim]').forEach(function (btn) {
+        btn.setAttribute('aria-disabled', locked ? 'true' : 'false');
+        if (locked) {
+          btn.setAttribute('tabindex', '-1');
+        } else {
+          btn.removeAttribute('tabindex');
+        }
+      });
+    }
+
     function renderPromoBanner() {
       const liveOffers = offerHelpers.getLiveOffers();
 
@@ -176,14 +189,15 @@
           : '';
 
         const buttonsHTML = (offer.buttons && offer.buttons.length)
-          ? `<div id="${actionId}" class="hero-actions"${hasMore ? ' hidden' : ''}>
+          ? `<div id="${actionId}" class="hero-actions${hasMore ? ' is-locked' : ''}">
               ${offer.buttons.map(btn => {
             const btnClass = btn.style === 'sage'
               ? 'btn btn-sage'
               : btn.style === 'secondary'
                 ? 'btn btn-secondary'
                 : 'btn btn-primary';
-            return `<a href="${escapeHtml(withRoot(offerHelpers.getButtonLink(offer, btn.instructor)))}" class="${btnClass}" data-offer-id="${escapeHtml(offer.id)}" data-offer-claim="${escapeHtml(btn.instructor || 'general')}">${escapeHtml(btn.label)} &rarr;</a>`;
+            const lockedAttrs = hasMore ? ' aria-disabled="true" tabindex="-1"' : '';
+            return `<a href="${escapeHtml(withRoot(offerHelpers.getButtonLink(offer, btn.instructor)))}" class="${btnClass}" data-offer-id="${escapeHtml(offer.id)}" data-offer-claim="${escapeHtml(btn.instructor || 'general')}"${lockedAttrs}>${escapeHtml(btn.label)} &rarr;</a>`;
           }).join('')}
             </div>`
           : '';
@@ -194,7 +208,7 @@
             <span class="promo-card-badge">${escapeHtml(offer.badge)}</span>
             <div class="promo-card-actions">
               ${rulesHTML}
-              <button type="button" class="promo-dismiss-btn" aria-label="Dismiss offer" title="Dismiss offer">&times;</button>
+              <button type="button" class="promo-dismiss-btn" data-offer-id="${escapeHtml(offer.id)}" aria-label="Dismiss offer" title="Dismiss offer">&times;</button>
             </div>
           </div>
           <h2>${escapeHtml(offer.headline || offerHelpers.getTitle(offer))}</h2>
@@ -223,12 +237,12 @@
           const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
           if (isExpanded) {
             targetBody.hidden = true;
-            if (actionGroup) actionGroup.hidden = true;
+            setOfferActionsLocked(actionGroup, true);
             toggle.setAttribute('aria-expanded', 'false');
             toggle.innerHTML = 'Read more&hellip; &darr;';
           } else {
             targetBody.hidden = false;
-            if (actionGroup) actionGroup.hidden = false;
+            setOfferActionsLocked(actionGroup, false);
             toggle.setAttribute('aria-expanded', 'true');
             toggle.innerHTML = 'Show less &uarr;';
             offerHelpers.trackEvent(toggle.getAttribute('data-offer-id'), 'read_more');
@@ -237,7 +251,15 @@
       });
 
       promoTarget.querySelectorAll('[data-offer-claim]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
+        btn.addEventListener('click', function (e) {
+          const actionGroup = btn.closest('.hero-actions');
+          const isLocked = (actionGroup && actionGroup.classList.contains('is-locked'))
+            || btn.getAttribute('aria-disabled') === 'true';
+          if (isLocked) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
           offerHelpers.trackEvent(
             btn.getAttribute('data-offer-id'),
             'claim',
@@ -250,6 +272,14 @@
         btn.addEventListener('click', function () {
           const card = btn.closest('.promo-card');
           const section = promoTarget.querySelector('section');
+          const offerId = btn.getAttribute('data-offer-id');
+          const toggleBtn = card ? card.querySelector('.promo-more-toggle') : null;
+          const wasExpanded = toggleBtn && toggleBtn.getAttribute('aria-expanded') === 'true';
+
+          if (offerId && typeof offerHelpers.trackEvent === 'function') {
+            offerHelpers.trackEvent(offerId, 'dismiss', wasExpanded ? 'expanded' : 'collapsed');
+          }
+
           if (card) {
             card.remove();
           }
@@ -399,7 +429,7 @@
         }).join('');
 
         renderPaginationControls();
-        initReviewToggles(); 
+        initReviewToggles();
         requestAnimationFrame(initReviewToggles);
 
         if (shouldScroll) {
@@ -592,7 +622,7 @@
   updateHeaderHeightVar();
   window.addEventListener('resize', updateHeaderHeightVar);
 
- // ========================================================================
+  // ========================================================================
   // 7. Persistent Mobile Quick-Action Bar (< 768px via CSS)
   // ========================================================================
   const hideBarPages = ['contact-us.html', '404.html'];
@@ -1047,7 +1077,7 @@
                 sessionStorage.setItem(OPEN_SESSION_KEY, JSON.stringify(openedSet));
               } catch (err) { }
               self.sendTipBeacon({
-                category: 'instructor_tip',
+                category: 'tip',
                 event: 'open',
                 scope: tipScope,
                 tip_id: tipId,
@@ -1082,7 +1112,7 @@
 
           self.setVoteState(state);
           self.sendTipBeacon({
-            category: 'instructor_tip',
+            category: 'tip',
             event: nextVote === 'neutral' ? 'unvote' : 'vote',
             scope: tipScope,
             tip_id: tipId,

@@ -1,257 +1,359 @@
 <?php
-// ==========================================================================
-// api/track.php — Anonymous Telemetry, Funnel & Tip Vote/Unvote Ingestion
-// ==========================================================================
-// CONTENTS & SECTIONS:
-//   1. Storage Bootstrap, JSON Headers & Request Validation
-//   2. Input Sanitisers (pds_clean_key & pds_clean_variant)
-//   3. Instructor Tip Telemetry (open, vote, unvote + A/B variant -> tips-metrics.json + public-votes.json)
-//   4. Lead, Offer & Interactive Funnel Telemetry (site-metrics.json & offers-metrics.json)
-// ==========================================================================
-
 declare(strict_types=1);
 
-// --------------------------------------------------------------------------
-// 1. Storage Bootstrap, JSON Headers & Request Validation
-// --------------------------------------------------------------------------
-require_once __DIR__ . '/../admin/includes/storage.php';
-pds_ensure_directories();
+/**
+ * api/track.php
+ * Normalized metrics ingestion endpoint for Peebles Driving School.
+ * Enforces allowlists, strips PII, isolates tip utility/A/B metrics,
+ * and records multi-touch contact granularity (method x instructor x funnel).
+ */
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: no-store');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
-    echo json_encode(['ok' => false, 'error' => 'Method not allowed']);
+    echo json_encode(['ok' => false, 'error' => 'method_not_allowed']);
     exit;
 }
 
-$rawBody = file_get_contents('php://input');
-if (!$rawBody || strlen($rawBody) > 8192) {
+$storagePath = dirname(__DIR__) . '/admin/includes/storage.php';
+if (!is_file($storagePath)) {
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'storage_missing']);
+    exit;
+}
+require_once $storagePath;
+
+$raw = file_get_contents('php://input');
+if ($raw === false || $raw === '' || strlen($raw) > 8192) {
     http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Invalid payload']);
+    echo json_encode(['ok' => false, 'error' => 'invalid_payload_size']);
     exit;
 }
 
-$data = json_decode($rawBody, true);
+$data = json_decode($raw, true);
 if (!is_array($data)) {
     http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Malformed JSON']);
+    echo json_encode(['ok' => false, 'error' => 'invalid_json']);
     exit;
 }
 
-// --------------------------------------------------------------------------
-// 2. Input Sanitisers
-// --------------------------------------------------------------------------
-function pds_clean_key(string $val, int $maxLen = 64): string
-{
-    $clean = preg_replace('/[^a-zA-Z0-9_.\-]/', '', $val);
-    return substr((string)$clean, 0, $maxLen);
-}
+$allowedPages = [
+    'index.html',
+    'services.html',
+    'resources.html',
+    'test-day.html',
+    'show-me-tell-me.html',
+    'test-readiness.html',
+    'test-routes.html',
+    'instructor-coaching.html',
+    'ian.html',
+    'martin.html',
+    'reviews.html',
+    'contact-us.html',
+];
 
-function pds_clean_variant(mixed $val): string
-{
-    $v = strtoupper(trim((string)$val));
-    return in_array($v, ['A', 'B'], true) ? $v : 'A';
-}
-
-$category = pds_clean_key((string)($data['category'] ?? ''), 32);
-$event    = pds_clean_key((string)($data['event'] ?? ''), 32);
-$page     = pds_clean_key((string)($data['page'] ?? 'unknown'), 64);
-
-// --------------------------------------------------------------------------
-// 3. Instructor Tip Open / Vote / Unvote Handling (with A/B Variant Support)
-// --------------------------------------------------------------------------
-if ($category === 'instructor_tip') {
-    $allowedTipEvents = ['open', 'vote', 'unvote'];
-    if (!in_array($event, $allowedTipEvents, true)) {
-        http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'Unsupported tip event']);
+// --- Dedicated Tip Utility & A/B Branch (isolated from funnel/lead metrics) ---
+$categoryRaw = isset($data['category']) ? strtolower(trim((string) $data['category'])) : '';
+if ($categoryRaw === 'tip') {
+    $event = strtolower(trim((string) ($data['event'] ?? '')));
+    if (!in_array($event, ['open', 'vote', 'unvote'], true)) {
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'error' => 'unsupported_tip_event']);
         exit;
     }
 
-    $tipId = pds_clean_key((string)($data['tip_id'] ?? $page), 64);
+    $tipId = preg_replace('/[^a-z0-9_.\-]/', '', strtolower(trim((string) ($data['tip_id'] ?? ''))));
+    $tipId = substr((string) $tipId, 0, 64);
     if ($tipId === '') {
-        http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'Missing tip_id']);
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'error' => 'missing_tip_id']);
         exit;
     }
 
-    $variant = pds_clean_variant($data['variant'] ?? 'A');
+    $variantRaw = strtoupper(trim((string) ($data['variant'] ?? '')));
+    $variant    = in_array($variantRaw, ['A', 'B'], true) ? $variantRaw : null;
 
-    $lockFp = fopen(PDS_PRIVATE_DATA_DIR . '/.votes.lock', 'c');
-    if ($lockFp) {
-        flock($lockFp, LOCK_EX);
+    if (!defined('PDS_PRIVATE_VOTES_FILE')) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'votes_storage_unconfigured']);
+        exit;
     }
 
-    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
-    $votes       = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
-
-    if (!isset($votes[$tipId]) || !is_array($votes[$tipId])) {
-        $votes[$tipId] = ['opens' => 0, 'good' => 0, 'bad' => 0];
+    pds_ensure_directories();
+    $lockPath = (defined('PDS_PRIVATE_DATA_DIR') ? PDS_PRIVATE_DATA_DIR : dirname(PDS_PRIVATE_VOTES_FILE)) . '/.votes.lock';
+    $lockFp   = @fopen($lockPath, 'c');
+    if ($lockFp !== false) {
+        @flock($lockFp, LOCK_EX);
     }
 
-    // Backfill legacy opens from site-metrics.json into tips-metrics.json if needed
-    $legacySiteOpens = max(
-        (int)($siteMetrics['instructor_tip']['opens'][$tipId] ?? 0),
-        (int)($siteMetrics['instructor_tips']['by_tip'][$tipId]['opens'] ?? 0)
-    );
-    $baseOpens = max((int)($votes[$tipId]['opens'] ?? 0), $legacySiteOpens);
-    $votes[$tipId]['opens'] = $baseOpens;
-    $votes[$tipId]['good']  = max(0, (int)($votes[$tipId]['good'] ?? 0));
-    $votes[$tipId]['bad']   = max(0, (int)($votes[$tipId]['bad'] ?? 0));
+    try {
+        $votes = pds_read_json(PDS_PRIVATE_VOTES_FILE, []);
+        if (!is_array($votes)) {
+            $votes = [];
+        }
 
-    // Initialise variant buckets; attribute any pre-A/B historical totals to Variant A
-    if (!isset($votes[$tipId]['variants']) || !is_array($votes[$tipId]['variants'])) {
-        $votes[$tipId]['variants'] = [
-            'A' => [
-                'opens' => $votes[$tipId]['opens'],
-                'good'  => $votes[$tipId]['good'],
-                'bad'   => $votes[$tipId]['bad'],
-            ],
-            'B' => [
-                'opens' => 0,
-                'good'  => 0,
-                'bad'   => 0,
-            ],
-        ];
-    } else {
-        foreach (['A', 'B'] as $vk) {
-            if (!isset($votes[$tipId]['variants'][$vk]) || !is_array($votes[$tipId]['variants'][$vk])) {
-                $votes[$tipId]['variants'][$vk] = ['opens' => 0, 'good' => 0, 'bad' => 0];
-            } else {
-                $votes[$tipId]['variants'][$vk]['opens'] = max(0, (int)($votes[$tipId]['variants'][$vk]['opens'] ?? 0));
-                $votes[$tipId]['variants'][$vk]['good']  = max(0, (int)($votes[$tipId]['variants'][$vk]['good'] ?? 0));
-                $votes[$tipId]['variants'][$vk]['bad']   = max(0, (int)($votes[$tipId]['variants'][$vk]['bad'] ?? 0));
+        if (!isset($votes[$tipId]) || !is_array($votes[$tipId])) {
+            $votes[$tipId] = ['opens' => 0, 'good' => 0, 'bad' => 0];
+        }
+        $votes[$tipId]['opens'] = max(0, (int) ($votes[$tipId]['opens'] ?? 0));
+        $votes[$tipId]['good']  = max(0, (int) ($votes[$tipId]['good'] ?? 0));
+        $votes[$tipId]['bad']   = max(0, (int) ($votes[$tipId]['bad'] ?? 0));
+
+        if ($variant !== null) {
+            if (!isset($votes[$tipId]['variants']) || !is_array($votes[$tipId]['variants'])) {
+                $votes[$tipId]['variants'] = [];
+            }
+            if (!isset($votes[$tipId]['variants'][$variant]) || !is_array($votes[$tipId]['variants'][$variant])) {
+                $votes[$tipId]['variants'][$variant] = ['opens' => 0, 'good' => 0, 'bad' => 0];
+            }
+            $votes[$tipId]['variants'][$variant]['opens'] = max(0, (int) ($votes[$tipId]['variants'][$variant]['opens'] ?? 0));
+            $votes[$tipId]['variants'][$variant]['good']  = max(0, (int) ($votes[$tipId]['variants'][$variant]['good'] ?? 0));
+            $votes[$tipId]['variants'][$variant]['bad']   = max(0, (int) ($votes[$tipId]['variants'][$variant]['bad'] ?? 0));
+        }
+
+        if ($event === 'open') {
+            $votes[$tipId]['opens']++;
+            if ($variant !== null) {
+                $votes[$tipId]['variants'][$variant]['opens']++;
+            }
+            if (!pds_write_json_atomic(PDS_PRIVATE_VOTES_FILE, $votes)) {
+                http_response_code(500);
+                echo json_encode(['ok' => false, 'error' => 'persist_failed']);
+                exit;
+            }
+        } else {
+            $rating = $event === 'unvote'
+                ? 'neutral'
+                : preg_replace('/[^a-z0-9_.\-]/', '', strtolower(trim((string) ($data['rating'] ?? 'neutral'))));
+            $prev = preg_replace('/[^a-z0-9_.\-]/', '', strtolower(trim((string) ($data['prev'] ?? 'neutral'))));
+
+            $validRatings = ['good', 'bad', 'neutral'];
+            if (!in_array($rating, $validRatings, true) || !in_array($prev, $validRatings, true)) {
+                http_response_code(422);
+                echo json_encode(['ok' => false, 'error' => 'invalid_rating_value']);
+                exit;
+            }
+
+            if (($prev === 'good' || $prev === 'bad') && $prev !== $rating) {
+                $votes[$tipId][$prev] = max(0, (int) $votes[$tipId][$prev] - 1);
+                if ($variant !== null) {
+                    $votes[$tipId]['variants'][$variant][$prev] = max(0, (int) $votes[$tipId]['variants'][$variant][$prev] - 1);
+                }
+            }
+            if (($rating === 'good' || $rating === 'bad') && $rating !== $prev) {
+                $votes[$tipId][$rating] = (int) $votes[$tipId][$rating] + 1;
+                if ($variant !== null) {
+                    $votes[$tipId]['variants'][$variant][$rating] = (int) $votes[$tipId]['variants'][$variant][$rating] + 1;
+                }
+            }
+
+            if (!pds_write_json_atomic(PDS_PRIVATE_VOTES_FILE, $votes)) {
+                http_response_code(500);
+                echo json_encode(['ok' => false, 'error' => 'persist_failed']);
+                exit;
+            }
+            if (function_exists('pds_publish_public_votes')) {
+                pds_publish_public_votes($votes);
             }
         }
+    } finally {
+        if ($lockFp !== false) {
+            @flock($lockFp, LOCK_UN);
+            @fclose($lockFp);
+        }
     }
 
-    if ($event === 'open') {
-        $nextTotalOpens = $baseOpens + 1;
-        $siteMetrics['instructor_tip']['opens'][$tipId] = $nextTotalOpens;
-        $votes[$tipId]['opens'] = $nextTotalOpens;
-        $votes[$tipId]['variants'][$variant]['opens']++;
-
-        pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
-        pds_write_json_atomic(PDS_PRIVATE_VOTES_FILE, $votes);
-    } else {
-        $rating = pds_clean_key((string)($data['rating'] ?? 'neutral'), 16);
-        $prev   = pds_clean_key((string)($data['prev'] ?? 'neutral'), 16);
-
-        $validRatings = ['good', 'bad', 'neutral'];
-        if (!in_array($rating, $validRatings, true) || !in_array($prev, $validRatings, true)) {
-            if ($lockFp) {
-                flock($lockFp, LOCK_UN);
-                fclose($lockFp);
-            }
-            http_response_code(400);
-            echo json_encode(['ok' => false, 'error' => 'Invalid rating value']);
-            exit;
-        }
-
-        // Decrement previous vote if user changed or toggled off ("unvote")
-        if (($prev === 'good' || $prev === 'bad') && $prev !== $rating) {
-            $votes[$tipId][$prev] = max(0, (int)$votes[$tipId][$prev] - 1);
-            $votes[$tipId]['variants'][$variant][$prev] = max(0, (int)$votes[$tipId]['variants'][$variant][$prev] - 1);
-        }
-
-        // Increment new vote if rating is good or bad
-        if (($rating === 'good' || $rating === 'bad') && $rating !== $prev) {
-            $votes[$tipId][$rating] = max(0, (int)$votes[$tipId][$rating]) + 1;
-            $votes[$tipId]['variants'][$variant][$rating] = max(0, (int)$votes[$tipId]['variants'][$variant][$rating]) + 1;
-        }
-
-        pds_write_json_atomic(PDS_PRIVATE_VOTES_FILE, $votes);
-        pds_publish_public_votes($votes);
-    }
-
-    if ($lockFp) {
-        flock($lockFp, LOCK_UN);
-        fclose($lockFp);
-    }
-
-    echo json_encode([
-        'ok'      => true,
-        'tip_id'  => $tipId,
-        'variant' => $variant,
-        'counts'  => [
-            'good' => (int)$votes[$tipId]['good'],
-            'bad'  => (int)$votes[$tipId]['bad'],
+    $response = [
+        'ok'       => true,
+        'category' => 'tip',
+        'event'    => $event,
+        'tip_id'   => $tipId,
+        'counts'   => [
+            'opens' => (int) $votes[$tipId]['opens'],
+            'good'  => (int) $votes[$tipId]['good'],
+            'bad'   => (int) $votes[$tipId]['bad'],
         ],
-    ]);
-    exit;
-}
-
-// --------------------------------------------------------------------------
-// 4. General Lead, Offer & Funnel Telemetry
-// --------------------------------------------------------------------------
-$allowedCategories = ['lead', 'mock_funnel', 'readiness_funnel', 'offer', 'online_booking', 'adi_coaching'];
-if (!in_array($category, $allowedCategories, true)) {
-    http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Unsupported category']);
-    exit;
-}
-
-$instructor = pds_clean_key((string)($data['instructor'] ?? 'general'), 48);
-$skipPage   = !empty($data['skip_page']);
-
-$lockFp = fopen(PDS_PRIVATE_DATA_DIR . '/.metrics.lock', 'c');
-if ($lockFp) {
-    flock($lockFp, LOCK_EX);
-}
-
-if ($category === 'offer') {
-    $offerId      = pds_clean_key((string)($data['offer_id'] ?? 'unknown'), 64);
-    $offerMetrics = pds_read_json(PDS_PRIVATE_OFFER_METRICS_FILE, []);
-    $offerMetrics[$offerId][$event] = (int)($offerMetrics[$offerId][$event] ?? 0) + 1;
-    pds_write_json_atomic(PDS_PRIVATE_OFFER_METRICS_FILE, $offerMetrics);
-} elseif ($category === 'online_booking') {
-    $durationKey = pds_clean_key((string)($data['duration'] ?? '60'), 16);
-    $todayKey    = gmdate('Y-m-d');
-    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
-
-    $siteMetrics['online_booking']['total']                      = (int)($siteMetrics['online_booking']['total'] ?? 0) + 1;
-    $siteMetrics['online_booking']['by_duration'][$durationKey]  = (int)($siteMetrics['online_booking']['by_duration'][$durationKey] ?? 0) + 1;
-    $siteMetrics['online_booking']['by_instructor'][$instructor] = (int)($siteMetrics['online_booking']['by_instructor'][$instructor] ?? 0) + 1;
-    $siteMetrics['online_booking']['daily'][$todayKey]           = (int)($siteMetrics['online_booking']['daily'][$todayKey] ?? 0) + 1;
-
-    pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
-} elseif ($category === 'adi_coaching') {
-    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
-    $step        = pds_clean_key((string)($data['step'] ?? ''), 32);
-    $competency  = pds_clean_key((string)($data['competency'] ?? ''), 48);
-
-    if ($event === 'funnel_step' && $step !== '') {
-        $siteMetrics['adi_coaching']['funnel'][$step] = (int)($siteMetrics['adi_coaching']['funnel'][$step] ?? 0) + 1;
-    } else {
-        $siteMetrics['adi_coaching']['toggles']['total'] = (int)($siteMetrics['adi_coaching']['toggles']['total'] ?? 0) + 1;
-        $siteMetrics['adi_coaching']['toggles']['by_event'][$event] = (int)($siteMetrics['adi_coaching']['toggles']['by_event'][$event] ?? 0) + 1;
-        if ($competency !== '') {
-            $siteMetrics['adi_coaching']['toggles']['by_competency'][$competency] = (int)($siteMetrics['adi_coaching']['toggles']['by_competency'][$competency] ?? 0) + 1;
-        }
+    ];
+    if ($variant !== null) {
+        $response['variant'] = $variant;
     }
 
-    pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
+    http_response_code(202);
+    echo json_encode($response);
+    exit;
+}
+
+// --- Funnel Allowlists (server-authoritative) ---
+$allowedCategories = [
+    'test_day',
+    'smtm',
+    'test_readiness',
+    'test_routes',
+    'resources',
+    'resources_funnel',
+    'adi_coaching',
+    'instructor_page',
+    'online_booking',
+    'services',
+    'services_funnel',
+    'index',
+    'reviews',
+    'contact',
+    'book',
+];
+
+$allowedEvents = [
+    'guide_mode',
+    'checklist_progress',
+    'model_answer_shown',
+    'confident_count',
+    'readiness_tier',
+    'expand_card',
+    'expand_competency',
+    'resource_click',
+    'book_cta_click',
+    'dvsa_outbound_click',
+    'service_cta_click',
+    'cta_click',
+    'mock_cta',
+    'funnel_step',
+    'calendly_invoked',
+    'calendly_scheduled',
+    'transmission_select',
+    'google_review_cta',
+    'contact_attempt',
+    'contact_whatsapp',
+    'contact_tel',
+    'contact_form',
+    'lead_submitted',
+    'divert_whatsapp',
+    'divert_tel',
+    'click',
+];
+
+$allowedInstructors = ['ian', 'martin', 'both', 'unknown'];
+$allowedMethods     = ['whatsapp', 'tel', 'form'];
+$allowedDurations   = [60, 90, 120, 180];
+
+$category = $categoryRaw;
+$event    = isset($data['event']) ? strtolower(trim((string) $data['event'])) : '';
+$page     = isset($data['page']) ? basename(trim((string) $data['page'])) : 'index.html';
+
+if (!in_array($category, $allowedCategories, true) || !in_array($event, $allowedEvents, true)) {
+    http_response_code(422);
+    echo json_encode(['ok' => false, 'error' => 'disallowed_event_or_category']);
+    exit;
+}
+
+if (!in_array($page, $allowedPages, true)) {
+    $page = 'other';
+}
+
+$instructor = isset($data['instructor']) ? strtolower(trim((string) $data['instructor'])) : 'unknown';
+if (!in_array($instructor, $allowedInstructors, true)) {
+    $instructor = 'unknown';
+}
+
+$method = null;
+if (isset($data['method']) && $data['method'] !== '') {
+    $candidateMethod = strtolower(trim((string) $data['method']));
+    if (in_array($candidateMethod, $allowedMethods, true)) {
+        $method = $candidateMethod;
+    }
+}
+
+$dimension = null;
+if (isset($data['dimension']) && $data['dimension'] !== '') {
+    $dimension = preg_replace('/[^a-z0-9_:-]/i', '', substr((string) $data['dimension'], 0, 64));
+}
+
+$contextId = null;
+if (isset($data['context_id']) && is_string($data['context_id'])) {
+    if (preg_match('/^ctx_[a-z0-9_]{4,40}$/i', $data['context_id'])) {
+        $contextId = $data['context_id'];
+    }
+}
+
+// Sanitize safe meta keys only (no PII)
+$metaIn = is_array($data['meta'] ?? null) ? $data['meta'] : [];
+$meta   = [];
+
+foreach (['origin_funnel', 'origin_page', 'origin_card', 'transmission', 'centre', 'duration_label', 'invocation_mode'] as $k) {
+    if (isset($metaIn[$k]) && is_scalar($metaIn[$k])) {
+        $meta[$k] = preg_replace('/[^a-z0-9_:-]/i', '', substr((string) $metaIn[$k], 0, 48));
+    }
+}
+
+if (isset($metaIn['duration']) && is_numeric($metaIn['duration'])) {
+    $dur = (int) $metaIn['duration'];
+    if (in_array($dur, $allowedDurations, true)) {
+        $meta['duration'] = $dur;
+    }
+}
+
+// Optional numeric value (e.g., checklist count 0..8, readiness 0..6, confident count)
+$value = null;
+if (isset($data['value']) && is_numeric($data['value'])) {
+    $num = (float) $data['value'];
+    if (is_finite($num) && $num >= 0 && $num <= 100000) {
+        $value = $num;
+    }
+}
+
+// Lightweight per-IP rate limit (60 req / 60s) via temp file
+$ipHash = hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0') . '|' . ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+$rateFile = sys_get_temp_dir() . '/pds_track_rl_' . substr($ipHash, 0, 16) . '.json';
+$now = time();
+$bucket = ['reset' => $now + 60, 'count' => 0];
+if (is_file($rateFile)) {
+    $decoded = json_decode((string) file_get_contents($rateFile), true);
+    if (is_array($decoded) && isset($decoded['reset'], $decoded['count']) && $decoded['reset'] > $now) {
+        $bucket = $decoded;
+    }
+}
+$bucket['count']++;
+@file_put_contents($rateFile, json_encode($bucket), LOCK_EX);
+if ($bucket['count'] > 60) {
+    http_response_code(429);
+    echo json_encode(['ok' => false, 'error' => 'rate_limited']);
+    exit;
+}
+
+$record = [
+    'ts'         => $now,
+    'page'       => $page,
+    'category'   => $category,
+    'event'      => $event,
+    'instructor' => $instructor,
+    'method'     => $method,
+    'dimension'  => $dimension,
+    'value'      => $value,
+    'context_id' => $contextId,
+    'meta'       => $meta,
+];
+
+$persisted = false;
+if (function_exists('pds_metrics_append')) {
+    $persisted = (bool) pds_metrics_append($record);
 } else {
-    $siteMetrics = pds_read_json(PDS_PRIVATE_SITE_METRICS_FILE, []);
-    if ($category === 'lead') {
-        $siteMetrics['leads']['by_channel'][$event]          = (int)($siteMetrics['leads']['by_channel'][$event] ?? 0) + 1;
-        $siteMetrics['leads']['by_instructor'][$instructor]  = (int)($siteMetrics['leads']['by_instructor'][$instructor] ?? 0) + 1;
-        if (!$skipPage && $page !== '') {
-            $siteMetrics['leads']['by_page'][$page] = (int)($siteMetrics['leads']['by_page'][$page] ?? 0) + 1;
-        }
-    } else {
-        $siteMetrics[$category][$event]['total']       = (int)($siteMetrics[$category][$event]['total'] ?? 0) + 1;
-        $siteMetrics[$category][$event][$instructor] = (int)($siteMetrics[$category][$event][$instructor] ?? 0) + 1;
-    }
-    pds_write_json_atomic(PDS_PRIVATE_SITE_METRICS_FILE, $siteMetrics);
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'storage_writer_unavailable']);
+    exit;
 }
 
-if ($lockFp) {
-    flock($lockFp, LOCK_UN);
-    fclose($lockFp);
+if (!$persisted) {
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'persist_failed']);
+    exit;
 }
 
-echo json_encode(['ok' => true]);
+http_response_code(202);
+echo json_encode([
+    'ok'         => true,
+    'category'   => $category,
+    'event'      => $event,
+    'instructor' => $instructor,
+    'method'     => $method,
+]);

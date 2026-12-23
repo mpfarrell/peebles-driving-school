@@ -1,15 +1,18 @@
 <!DOCTYPE html>
 <html lang="en-GB">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pupil Reviews (5.0★) | Peebles Driving School</title>
-  <meta name="description" content="Read 5-star verified pupil reviews for Peebles Driving School across manual and electric automatic driving lessons in Peebles, Innerleithen, Galashiels, and the Scottish Borders.">
+  <meta name="description"
+    content="Read 5-star verified pupil reviews for Peebles Driving School across manual and electric automatic driving lessons in Peebles, Innerleithen, Galashiels, and the Scottish Borders.">
   <link rel="canonical" href="https://www.peeblesdrivingschool.com/reviews.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Peebles Driving School">
   <meta property="og:title" content="Pupil Reviews (5.0★) | Peebles Driving School">
-  <meta property="og:description" content="Read verified 5-star Google reviews from learners who passed with Peebles Driving School.">
+  <meta property="og:description"
+    content="Read verified 5-star Google reviews from learners who passed with Peebles Driving School.">
   <meta property="og:url" content="https://www.peeblesdrivingschool.com/reviews.html">
   <meta property="og:image" content="https://www.peeblesdrivingschool.com/images/peebles-hero-desktop.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -17,6 +20,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
   <script src="js/theme-loader.js"></script>
 </head>
+
 <body>
 
   <div id="global-header"></div>
@@ -26,7 +30,8 @@
       <div class="container">
         <span id="reviews-banner-eyebrow" class="eyebrow">Rated on Google</span>
         <h1>Pupil Reviews</h1>
-        <p>Feedback from learners across Peebles, Innerleithen, Galashiels, and the Scottish Borders who passed with Peebles Driving School.</p>
+        <p>Feedback from learners across Peebles, Innerleithen, Galashiels, and the Scottish Borders who passed with
+          Peebles Driving School.</p>
       </div>
     </section>
 
@@ -34,24 +39,23 @@
       <div class="container">
         <div class="review-cta-card">
           <div class="review-cta-brand">
-            <img src="images/pds-emblem.webp" 
-                aria-hidden="true"
-                alt="Peebles Driving School crest" 
-                class="review-cta-emblem" 
-                width="52" 
-                height="52">
-            <p class="review-cta-text"><strong>Passed with us recently?</strong> We&rsquo;d love to hear how you&rsquo;re getting on.</p>
+            <img src="images/pds-emblem.webp" aria-hidden="true" alt="Peebles Driving School crest"
+              class="review-cta-emblem" width="52" height="52">
+            <p class="review-cta-text"><strong>Passed with us recently?</strong> We&rsquo;d love to hear how
+              you&rsquo;re getting on.</p>
           </div>
-          <a id="google-profile-cta" href="reviews.html" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Leave a Review on Google &rarr;</a>
+          <a id="google-profile-cta" href="reviews.html" target="_blank" rel="noopener noreferrer"
+            class="btn btn-secondary btn-sm">Leave a Review on Google &rarr;</a>
         </div>
 
         <div id="reviews-grid" class="grid-2">
-        <noscript>
-          <article class="card card-accent-top">
-            <p>Rated 5.0 out of 5 stars across 11 verified Google reviews from pupils in Edinburgh, Peebles, Innerleithen, and Galashiels. Enable JavaScript to browse individual learner reviews.</p>
-          </article>
-        </noscript>
-      </div>
+          <noscript>
+            <article class="card card-accent-top">
+              <p>Rated 5.0 out of 5 stars across 11 verified Google reviews from pupils in Edinburgh, Peebles,
+                Innerleithen, and Galashiels. Enable JavaScript to browse individual learner reviews.</p>
+            </article>
+          </noscript>
+        </div>
         <nav id="reviews-pagination" class="reviews-pagination" aria-label="Reviews pages" hidden></nav>
       </div>
     </section>
@@ -62,7 +66,43 @@
   <script src="js/reviews.js"></script>
   <script src="js/instructors.js"></script>
   <script src="js/services-config.js"></script>
-<script src="js/layout.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/metrics.js"></script>
   <script src="js/main.js"></script>
+  <script>
+    (function () {
+      const cta = document.getElementById('google-profile-cta');
+      if (!cta) return;
+      cta.addEventListener('click', function () {
+        const href = cta.getAttribute('href') || '';
+        const metrics = window.PDSMetrics;
+        if (!metrics) return;
+        if (typeof metrics.setContext === 'function') {
+          metrics.setContext({
+            origin_funnel: 'reviews_funnel',
+            origin_page: 'reviews.html',
+            origin_card: 'google_profile_cta',
+            destination: href
+          });
+        }
+        if (typeof metrics.track === 'function') {
+          metrics.track({
+            category: 'reviews_funnel',
+            event: 'outbound_google_reviews',
+            page: 'reviews.html',
+            instructor: 'general',
+            dimension: href.includes('google.com') ? 'google_profile' : 'unhydrated_fallback',
+            meta: {
+              origin_funnel: 'reviews_funnel',
+              origin_page: 'reviews.html',
+              origin_card: 'google_profile_cta',
+              href: href
+            }
+          });
+        }
+      });
+    })();
+  </script>
 </body>
+
 </html>

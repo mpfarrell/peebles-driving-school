@@ -84,6 +84,16 @@ window.PDS_OFFER_HELPERS = {
 
     return true;
   },
+
+  hasClaimed(offerId) {
+    if (!offerId) return false;
+    try {
+      return sessionStorage.getItem(`pds_offer_claimed_${offerId}`) === '1';
+    } catch (e) {
+      return false;
+    }
+  },
+
   getLiveOffers() {
     return (window.PDS_OFFERS || []).filter(o => this.isLive(o));
   },
@@ -129,15 +139,44 @@ window.PDS_OFFER_HELPERS = {
       })
       .catch(() => window.PDS_OFFERS);
   },
+
   trackEvent(offerId, eventName, meta) {
     if (!this.trackingEndpoint || !offerId) return;
-    const sessionKey = `pds_tracked_${offerId}_${eventName}_${meta || ''}`;
-    try {
-      if (sessionStorage.getItem(sessionKey)) return;
-      sessionStorage.setItem(sessionKey, '1');
-    } catch (e) {}
 
-    const payload = JSON.stringify({ offer_id: offerId, event: eventName, meta: meta || '' });
+    if (eventName === 'claim' || eventName === 'form_submit') {
+      try {
+        sessionStorage.setItem(`pds_offer_claimed_${offerId}`, '1');
+      } catch (e) {}
+    }
+
+    if (eventName === 'dismiss' && this.hasClaimed(offerId)) {
+      return;
+    }
+
+    // Soft-engagement guard: deduplicate read_more once per session; keep claim/contact events independent
+    if (eventName === 'read_more') {
+      const readMoreKey = `pds_tracked_${offerId}_read_more`;
+      try {
+        if (sessionStorage.getItem(readMoreKey)) return;
+        sessionStorage.setItem(readMoreKey, '1');
+      } catch (e) {}
+    }
+
+    const metaStr = meta ? String(meta) : '';
+    const instructorVal = (eventName === 'claim' || eventName === 'whatsapp' || eventName === 'phone' || eventName === 'form_submit')
+      ? (metaStr || 'general')
+      : 'general';
+
+    const currentPage = window.location.pathname.split('/').pop() || 'index.html';
+    const payload = JSON.stringify({
+      category: 'offer',
+      offer_id: offerId,
+      event: eventName,
+      instructor: instructorVal,
+      meta: metaStr,
+      page: currentPage
+    });
+
     if (navigator.sendBeacon) {
       navigator.sendBeacon(this.trackingEndpoint, new Blob([payload], { type: 'application/json' }));
     } else {

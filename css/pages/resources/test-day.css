@@ -459,14 +459,55 @@
   accent-color: var(--brand-secondary, #6B8453);
 }
 
+/* Commanding Full-Checklist Praise Card */
 .tdg-checklist-complete {
-  margin-top: 0.85rem;
-  padding: 0.65rem 0.8rem;
-  border-radius: var(--radius-sm, 8px);
-  background-color: var(--brand-secondary-tint, #EBF0E6);
-  color: var(--brand-secondary-dark, #4E663B);
-  font-size: 0.88rem;
-  font-weight: 700;
+  margin-top: 0.95rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--radius-md, 12px);
+  background: linear-gradient(145deg, #F4F9EE 0%, #E3EED6 100%);
+  border: 1.5px solid var(--brand-secondary, #6B8453);
+  border-left: 5px solid var(--brand-secondary-dark, #4E663B);
+  box-shadow: 0 4px 14px rgba(78, 102, 59, 0.14);
+  color: var(--brand-primary, #2E261F);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.tdg-checklist-complete[hidden] {
+  display: none;
+}
+
+.tdg-complete-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background-color: var(--brand-secondary-dark, #4E663B);
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tdg-checklist-complete strong {
+  display: block;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--brand-secondary-dark, #384B29);
+  line-height: 1.3;
+}
+
+.tdg-checklist-complete span:last-child {
+  display: block;
+  margin-top: 0.18rem;
+  font-size: 0.84rem;
+  line-height: 1.38;
+  color: #3A322B;
+  font-weight: 600;
 }
 
 .tdg-reset-btn {
@@ -494,7 +535,42 @@
   margin-bottom: 0.5rem;
 }
 
-/* Mock Test Pitch Section */
+.tdg-centre-card p {
+  margin-bottom: 1rem;
+}
+
+.tdg-centre-card a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.58rem 0.9rem;
+  border-radius: 999px;
+  background-color: var(--brand-secondary-tint, #EBF0E6);
+  border: 1.5px solid var(--brand-secondary, #6B8453);
+  color: var(--brand-secondary-dark, #4E663B);
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.tdg-centre-card a:hover,
+.tdg-centre-card a:focus-visible {
+  background-color: var(--brand-secondary, #6B8453);
+  border-color: var(--brand-secondary, #6B8453);
+  color: #FFFFFF;
+  transform: translateY(1px);
+}
+
+.tdg-centre-card a:focus-visible {
+  outline: 2px solid var(--brand-secondary, #6B8453);
+  outline-offset: 2px;
+}
+
+/* Mock Test Pitch Section — Bottom-Aligned Right Card */
 .tdg-pitch-panel {
   display: grid;
   grid-template-columns: 1fr;
@@ -506,10 +582,18 @@
   box-shadow: var(--shadow-sm);
 }
 
+.tdg-pitch-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
 @media (min-width: 860px) {
   .tdg-pitch-panel {
     grid-template-columns: minmax(0, 1.4fr) minmax(270px, 1fr);
-    align-items: start;
+    align-items: end;
     gap: 2rem;
     padding: 2rem;
   }
@@ -518,7 +602,7 @@
 /* Mock Test Pitch Feature Items — Equal Row Height & Brand Sage Tick */
 .tdg-pitch-features {
   list-style: none;
-  margin: 1rem 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -560,16 +644,25 @@
 .tdg-pitch-cta-box {
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 1rem;
   padding: 1.3rem;
   border-radius: var(--radius-md, 12px);
   background-color: var(--bg-tint, #F1EFE6);
   border: 1px solid var(--border-subtle, #E2DDD0);
 }
 
-.tdg-pitch-cta-box h3,
+.tdg-pitch-cta-box h3 {
+  margin: 0 0 0.45rem;
+}
+
 .tdg-pitch-cta-box p {
   margin: 0;
+}
+
+.tdg-pitch-cta-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
 }
 
 .tdg-pitch-cta-box .btn {

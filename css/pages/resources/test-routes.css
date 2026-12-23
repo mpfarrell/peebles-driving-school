@@ -107,6 +107,38 @@
   color: var(--text-muted, #5C534B);
 }
 
+[data-spotlight-card] .spotlight-action {
+  margin-top: auto;
+  padding-top: 1.15rem;
+  transition: max-height 0.25s ease;
+}
+
+[data-spotlight-card] .spotlight-action.is-locked {
+  max-height: 68px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.72) 45%,
+    rgba(0, 0, 0, 0.25) 75%,
+    rgba(0, 0, 0, 0) 90%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.72) 45%,
+    rgba(0, 0, 0, 0.25) 75%,
+    rgba(0, 0, 0, 0) 90%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+[data-spotlight-card] .spotlight-action.is-locked .btn {
+  pointer-events: none;
+}
 /* Centre Cards & Metadata */
 .centre-card {
   display: flex;

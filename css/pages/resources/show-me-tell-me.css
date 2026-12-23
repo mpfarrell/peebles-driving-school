@@ -1,128 +1,455 @@
 /* ==========================================================================
-   css/pages/resources/show-me-tell-me.css — DVSA Show Me, Tell Me Revision Deck
+   css/pages/resources/show-me-tell-me.css — DVSA Show Me, Tell Me Trainer
    ========================================================================== */
 
-/* 1. Filter Toolbar & Progress Row */
-.smtm-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.85rem 1rem;
-  width: 100%;
-  padding-bottom: 1rem;
-  margin-bottom: 1rem;
-  border-bottom: 1px solid var(--border-subtle);
+.smtm-section {
+  padding-top: 1.25rem;
+  max-width: 100%;
 }
 
-.smtm-filters,
-.smtm-sim-actions {
+/* Lock trainer outer container to site container width */
+.smtm-section > .container {
+  max-width: var(--container-max, 1140px);
+  margin-inline: auto;
+  overflow-x: clip;
+}
+
+/* Sticky Top Control & Confidence Strip (scrolls with cards, docks below header) */
+.smtm-sticky-bar {
+  position: sticky;
+  top: calc(var(--pds-header-height, 76px) - 76px);
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 0.85rem 1.15rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: 2rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md, 12px);
+  background-color: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  box-shadow: 0 10px 20px -10px rgba(74, 55, 40, 0.18);
+}
+
+@media (max-width: 1020px) {
+  .smtm-sticky-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.smtm-bar-controls,
+.smtm-bar-matrix,
+.smtm-bar-summary {
+  min-width: 0;
+}
+
+/* Stack 2-stage toggle + New Random Pair above 3-stage bank toggle */
+.smtm-bar-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+
+.smtm-bar-row-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
 
-.smtm-progress-row {
-  display: flex;
-  flex-wrap: wrap;
+/* Switch Toggle (Test Day / Full List — modeled on .admin-peek-switch) */
+.smtm-mode-switch {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem 1rem;
+  gap: 0.5rem;
+  min-height: 36px;
+  padding: 0.25rem 0.7rem 0.25rem 0.45rem;
+  font-family: var(--font-sans, inherit);
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--brand-primary, #4A3728);
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  border-radius: var(--radius-pill, 999px);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.smtm-mode-switch:hover {
+  border-color: var(--brand-secondary, #6B8453);
+  background-color: var(--brand-secondary-tint, #EBF0E6);
+}
+
+.smtm-switch-track {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: var(--radius-pill, 999px);
+  background-color: var(--border-subtle, #D6CFC0);
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.smtm-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background-color: var(--brand-primary, #4A3728);
+  box-shadow: 0 1px 2px rgba(46, 38, 31, 0.25);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;
+}
+
+.smtm-mode-switch[aria-checked="true"] {
+  background-color: var(--brand-secondary-tint, #EBF0E6);
+  border-color: var(--brand-secondary, #6B8453);
+  color: var(--brand-secondary-dark, #4E663B);
+}
+
+.smtm-mode-switch[aria-checked="true"] .smtm-switch-track {
+  background-color: var(--brand-secondary, #6B8453);
+}
+
+.smtm-mode-switch[aria-checked="true"] .smtm-switch-thumb {
+  transform: translateX(13px);
+  background-color: var(--text-inverse, #FFFFFF);
+}
+
+/* 3-Stage Bank Switch (Tell Me / Show Me / All — stretched to match top controls) */
+.smtm-bank-switch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
   width: 100%;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-pill, 999px);
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1px solid var(--border-subtle, #E2DDD0);
 }
 
-.smtm-status-text {
+.smtm-bank-opt {
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-pill, 999px);
+  font-family: var(--font-sans, inherit);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted, #5C534B);
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: center;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.smtm-bank-opt:hover {
+  color: var(--brand-primary, #4A3728);
+  background-color: var(--bg-surface, #FFFFFF);
+}
+
+.smtm-bank-opt.is-active,
+.smtm-bank-opt[aria-pressed="true"] {
+  background-color: var(--brand-secondary-tint, #EBF0E6);
+  border-color: var(--brand-secondary, #6B8453);
+  color: var(--brand-secondary-dark, #4E663B);
+}
+
+/* 3x7 Chip Matrix */
+.smtm-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: 22px;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+}
+
+.smtm-matrix-grid .smtm-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  background-color: var(--bg-tint, #F1EFE6);
+  color: var(--text-muted, #5C534B);
+  font-family: var(--font-sans, inherit);
+  font-size: 0.64rem;
   font-weight: 700;
-  font-size: 0.94rem;
-  color: var(--text-muted);
+  line-height: 1;
+  cursor: pointer;
 }
 
-/* 2. Question Cards & "Mark Confident" Pill Toggle */
+.smtm-matrix-grid .smtm-chip.is-confident {
+  background-color: var(--brand-secondary-tint, #EBF0E6);
+  border-color: var(--brand-secondary, #6B8453);
+  color: var(--brand-secondary-dark, #4E663B);
+}
+
+/* Bar Summary: pills on top row, progress bar directly underneath */
+.smtm-bar-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.smtm-summary-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.smtm-confidence-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  border-radius: var(--radius-pill, 999px);
+}
+
+#smtmResetConfidenceBtn.smtm-reset-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0.25rem 0.75rem;
+  font-family: var(--font-sans, inherit);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--brand-primary, #4A3728);
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  border-radius: var(--radius-pill, 999px);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+#smtmResetConfidenceBtn.smtm-reset-pill:hover,
+#smtmResetConfidenceBtn.smtm-reset-pill:focus-visible {
+  background-color: var(--brand-secondary-tint, #EBF0E6);
+  border-color: var(--brand-secondary, #6B8453);
+  color: var(--brand-secondary-dark, #4E663B);
+}
+
+.smtm-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  overflow: hidden;
+}
+
+.smtm-progress-fill {
+  height: 100%;
+  width: 0%;
+  background-color: var(--brand-secondary, #6B8453);
+  transition: width 0.2s ease;
+}
+
+/* Shared Question Grid Base */
+.smtm-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.1rem;
+  margin-top: 0.25rem;
+  margin-bottom: 1.5rem;
+}
+
+/* 3x7 Question Grid (Full List) */
+@media (min-width: 720px) {
+  .smtm-grid--3x7 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1120px) {
+  .smtm-grid--3x7 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Test-Day mode: 1x2 side-by-side pair */
+@media (min-width: 720px) {
+  .smtm-grid--1x2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 #smtmGrid > .card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 1.25rem 1.35rem;
+  scroll-margin-top: calc(var(--pds-header-height, 76px) + 165px);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-#smtmGrid > .card.smtm-card-mastered {
-  border-color: var(--brand-secondary);
+#smtmGrid > .card .service-card-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
 }
 
-.smtm-master-btn {
+#smtmGrid > .card .service-card-header .area-tag {
+  margin-right: auto;
+}
+
+#smtmGrid > .card.smtm-card-mastered {
+  border-color: var(--brand-secondary, #6B8453);
+}
+
+/* Question copy: non-bold italic quote */
+#smtmGrid > .card .smtm-question-quote {
+  margin: 0 0 0.9rem;
+  font-size: 1.05rem;
+  font-weight: 400 !important;
+  font-style: italic !important;
+  line-height: 1.5;
+  color: var(--text-primary, var(--brand-primary, #4A3728));
+}
+
+/* Mark Confident Button Styling */
+#smtmGrid .smtm-master-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  min-height: 34px;
-  padding: 0.28rem 0.85rem;
-  font-family: var(--font-sans);
-  font-size: 0.82rem;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 32px;
+  padding: 0.25rem 0.8rem;
+  margin-left: auto;
+  font-family: var(--font-sans, inherit);
+  font-size: 0.8rem;
   font-weight: 800;
-  color: var(--brand-primary);
-  background-color: var(--bg-tint);
-  border: 1.5px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
+  color: var(--brand-primary, #4A3728);
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1.5px solid var(--border-subtle, #E2DDD0);
+  border-radius: var(--radius-pill, 999px);
   cursor: pointer;
   white-space: nowrap;
-  flex-shrink: 0;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
-.smtm-master-btn:hover {
-  border-color: var(--brand-secondary);
-  background-color: var(--brand-secondary-tint);
-  transform: translateY(-1px);
+#smtmGrid .smtm-master-btn:hover {
+  border-color: var(--brand-secondary, #6B8453);
+  background-color: var(--brand-secondary-tint, #EBF0E6);
 }
 
-.smtm-master-btn.is-mastered,
-.smtm-master-btn[aria-pressed="true"] {
-  background-color: var(--brand-secondary);
-  border-color: var(--brand-secondary);
-  color: var(--text-inverse);
+#smtmGrid .smtm-master-btn.is-mastered,
+#smtmGrid .smtm-master-btn[aria-pressed="true"] {
+  background-color: var(--brand-secondary, #6B8453);
+  border-color: var(--brand-secondary, #6B8453);
+  color: var(--text-inverse, #FFFFFF);
 }
 
-/* 3. Revealable Model Answer & Embedded Instructor Tip */
+/* Reveal Model Answer button: secondary colour, no border */
+#smtmGrid [data-smtm-reveal] {
+  background-color: var(--brand-secondary, #6B8453);
+  color: var(--text-inverse, #FFFFFF);
+  border: none;
+}
+
+#smtmGrid [data-smtm-reveal]:hover,
+#smtmGrid [data-smtm-reveal]:focus-visible {
+  background-color: var(--brand-secondary-dark, #4E663B);
+  color: var(--text-inverse, #FFFFFF);
+  border: none;
+}
+
+/* Model Answer & Tip Box (tip visuals/voting delegated to layout.js / tips.css) */
 .smtm-answer-box {
   width: 100%;
-  margin: 0.25rem 0 1.15rem;
-  padding: 1rem 1.1rem;
-  background-color: var(--bg-tint);
-  border: 1px solid var(--border-subtle);
-  border-left: 4px solid var(--brand-secondary);
-  border-radius: var(--radius-sm);
-  color: var(--text-main);
+  margin: 0.2rem 0 1rem;
+  padding: 0.9rem 1rem;
+  background-color: var(--bg-tint, #F1EFE6);
+  border: 1px solid var(--border-subtle, #E2DDD0);
+  border-left: 4px solid var(--brand-secondary, #6B8453);
+  border-radius: var(--radius-sm, 8px);
+}
+
+.smtm-answer-box:not([hidden]) {
+  display: block;
 }
 
 .smtm-answer-box[hidden] {
   display: none;
 }
 
-/* 4. Bottom Coaching & Mock Test Callout */
-.mock-pitch-card {
-  margin-top: 2.25rem;
-  border-left: 5px solid var(--brand-accent);
+.smtm-answer-box .instructor-tip-wrap {
+  margin-top: 0.65rem;
+}
+
+/* 1x2 Bottom Pair: Consistent Secondary Left Border + Gradient */
+.smtm-bottom-stack--1x2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+@media (min-width: 820px) {
+  .smtm-bottom-stack--1x2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.smtm-bottom-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.smtm-bottom-stack--1x2 .card.mock-pitch-card,
+.smtm-bottom-stack--1x2 .card.smtm-confidence-cta-card {
+  height: 100%;
+  padding: 1.45rem 1.55rem;
+  border-top: 1px solid var(--border-subtle, #E2DDD0);
+  border-right: 1px solid var(--border-subtle, #E2DDD0);
+  border-bottom: 1px solid var(--border-subtle, #E2DDD0);
+  border-left: 5px solid var(--brand-secondary, #6B8453);
+  background:
+    linear-gradient(
+      var(--card-gradient-angle, 165deg),
+      var(--bg-surface, #FFFFFF) 0%,
+      var(--brand-secondary-tint, #EBF0E6) 100%
+    );
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(74, 55, 40, 0.06));
 }
 
 .mock-pitch-body {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
-  gap: 1.25rem 1.75rem;
-  width: 100%;
-}
-
-.mock-pitch-copy {
-  flex: 1 1 380px;
-  min-width: 0;
+  align-items: stretch;
+  gap: 1rem;
+  height: 100%;
 }
 
 .mock-pitch-copy p {
   margin-bottom: 0;
-  color: var(--text-muted);
+  color: var(--text-muted, #5C534B);
 }
 
 .mock-pitch-cta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
+  gap: 0.65rem;
+  margin-top: auto;
 }

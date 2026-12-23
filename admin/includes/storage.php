@@ -150,6 +150,124 @@ function pds_read_json(string $filePath, mixed $default = []): mixed
     return is_array($decoded) ? $decoded : $default;
 }
 
+function pds_metrics_append(array $record): bool
+{
+    pds_ensure_directories();
+    $file = PDS_PRIVATE_SITE_METRICS_FILE;
+    $lockFile = $file . '.lock';
+
+    $fp = @fopen($lockFile, 'c+');
+    if ($fp === false) {
+        return false;
+    }
+
+    if (!@flock($fp, LOCK_EX)) {
+        @fclose($fp);
+        return false;
+    }
+
+    try {
+        $state = pds_read_json($file, [
+            'schema_version' => 2,
+            'updated_at'     => 0,
+            'totals'         => ['events' => 0],
+            'by_category'    => [],
+            'by_event'       => [],
+            'by_page'        => [],
+            'by_dimension'   => [],
+            'contacts'       => [
+                'by_method'     => [],
+                'by_instructor' => [],
+                'matrix'        => [],
+                'by_origin'     => [],
+            ],
+            'calendly'       => [
+                'by_duration' => [],
+            ],
+            'recent_contexts'=> [],
+        ]);
+
+        if (!is_array($state)) {
+            $state = [];
+        }
+
+        $category   = (string)($record['category'] ?? 'unknown');
+        $event      = (string)($record['event'] ?? 'unknown');
+        $page       = (string)($record['page'] ?? 'other');
+        $instructor = (string)($record['instructor'] ?? 'unknown');
+        $method     = isset($record['method']) && $record['method'] !== '' ? (string)$record['method'] : null;
+        $dimension  = isset($record['dimension']) && $record['dimension'] !== '' ? (string)$record['dimension'] : null;
+        $contextId  = isset($record['context_id']) && $record['context_id'] !== '' ? (string)$record['context_id'] : null;
+        $meta       = is_array($record['meta'] ?? null) ? $record['meta'] : [];
+        $ts         = (int)($record['ts'] ?? time());
+
+        // Totals & flat breakdowns
+        $state['schema_version'] = 2;
+        $state['updated_at'] = $ts;
+        $state['totals']['events'] = (int)($state['totals']['events'] ?? 0) + 1;
+
+        $state['by_category'][$category] = (int)($state['by_category'][$category] ?? 0) + 1;
+        $eventKey = $category . ':' . $event;
+        $state['by_event'][$eventKey] = (int)($state['by_event'][$eventKey] ?? 0) + 1;
+        $state['by_page'][$page] = (int)($state['by_page'][$page] ?? 0) + 1;
+
+        if ($dimension !== null) {
+            $dimKey = $category . ':' . $event . ':' . $dimension;
+            $state['by_dimension'][$dimKey] = (int)($state['by_dimension'][$dimKey] ?? 0) + 1;
+        }
+
+        // Multi-contact granularity: method x instructor x origin_funnel
+        if ($category === 'contact' && $method !== null) {
+            $state['contacts']['by_method'][$method] = (int)($state['contacts']['by_method'][$method] ?? 0) + 1;
+            $state['contacts']['by_instructor'][$instructor] = (int)($state['contacts']['by_instructor'][$instructor] ?? 0) + 1;
+
+            $matrixKey = $method . ':' . $instructor . ':' . $event;
+            $state['contacts']['matrix'][$matrixKey] = (int)($state['contacts']['matrix'][$matrixKey] ?? 0) + 1;
+
+            $origin = (string)($meta['origin_funnel'] ?? 'direct');
+            $originKey = $origin . '|' . $method . '|' . $instructor . '|' . $event;
+            $state['contacts']['by_origin'][$originKey] = (int)($state['contacts']['by_origin'][$originKey] ?? 0) + 1;
+        }
+
+        // Calendly duration breakdown (invoked vs scheduled)
+        if ($category === 'online_booking' && isset($meta['duration'])) {
+            $durKey = (string)(int)$meta['duration'];
+            if (!isset($state['calendly']['by_duration'][$durKey]) || !is_array($state['calendly']['by_duration'][$durKey])) {
+                $state['calendly']['by_duration'][$durKey] = ['invoked' => 0, 'scheduled' => 0];
+            }
+            if ($event === 'calendly_invoked') {
+                $state['calendly']['by_duration'][$durKey]['invoked']++;
+            } elseif ($event === 'calendly_scheduled') {
+                $state['calendly']['by_duration'][$durKey]['scheduled']++;
+            }
+        }
+
+        // Bounded context trail (no PII, capped at 200 entries for multi-lead inspection)
+        if ($contextId !== null) {
+            $contexts = is_array($state['recent_contexts'] ?? null) ? $state['recent_contexts'] : [];
+            $contexts[] = [
+                'ts'         => $ts,
+                'context_id' => $contextId,
+                'category'   => $category,
+                'event'      => $event,
+                'instructor' => $instructor,
+                'method'     => $method,
+                'origin'     => $meta['origin_funnel'] ?? null,
+                'card'       => $meta['origin_card'] ?? null,
+            ];
+            if (count($contexts) > 200) {
+                $contexts = array_slice($contexts, -200);
+            }
+            $state['recent_contexts'] = $contexts;
+        }
+
+        return pds_write_json_atomic($file, $state);
+    } finally {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+}
+
 // --------------------------------------------------------------------------
 // 3. Public Snapshot Publishers
 // --------------------------------------------------------------------------
