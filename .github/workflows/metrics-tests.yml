@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feat/stats-value-metrics, feat/metrics-rework]
   push:
-    branches: [feat/stats-value-metrics, feat/metrics-rework, "experiment/**", "test/**"]
+    branches: [main, "experiment/**", "test/**"]
   workflow_dispatch:
 
 permissions:
